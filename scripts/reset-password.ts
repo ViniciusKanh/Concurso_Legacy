@@ -4,7 +4,7 @@
  * A nova senha é digitada de forma oculta (não fica no histórico do terminal).
  * Encerra todas as sessões da conta e registra auditoria.
  */
-import readline from 'node:readline';
+import { askHidden, closePrompt } from './lib/prompt.js';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../server/db/client.js';
 import { getEnv } from '../server/env.js';
@@ -15,50 +15,6 @@ import { revokeAllSessions } from '../server/auth/session.js';
 import { audit } from '../server/services/audit.js';
 import { nowIso } from '../server/security/crypto.js';
 import { isPasswordValid, passwordChecks } from '../shared/domain/password.js';
-
-const rl = readline.createInterface({
-  input: process.stdin,
-  output: process.stdout,
-  terminal: process.stdin.isTTY,
-});
-let muted = false;
-// Enquanto a senha é digitada, nada é ecoado na tela.
-(rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = (s: string) => {
-  if (!muted) process.stdout.write(s);
-};
-const queue: string[] = [];
-let waiter: ((line: string | null) => void) | null = null;
-let closed = false;
-rl.on('line', (line) => {
-  if (waiter) {
-    const w = waiter;
-    waiter = null;
-    w(line);
-  } else queue.push(line);
-});
-rl.on('close', () => {
-  closed = true;
-  if (waiter) waiter(null);
-});
-
-function askHidden(question: string): Promise<string> {
-  process.stdout.write(question);
-  muted = true;
-  return new Promise((resolve) => {
-    const done = (line: string | null) => {
-      muted = false;
-      process.stdout.write('\n');
-      if (line === null) {
-        console.error('Entrada encerrada. Nada foi alterado.');
-        process.exit(1);
-      }
-      resolve(line);
-    };
-    if (queue.length) done(queue.shift()!);
-    else if (closed) done(null);
-    else waiter = done;
-  });
-}
 
 const email = process.argv
   .slice(2)
@@ -82,7 +38,7 @@ if (!user) {
 
 const pw = await askHidden('Nova senha: ');
 const confirm = await askHidden('Confirme a nova senha: ');
-rl.close();
+closePrompt();
 if (pw !== confirm) {
   console.error('As senhas não coincidem. Nada foi alterado.');
   process.exit(1);
