@@ -24,7 +24,7 @@ export type SignupInput = z.input<typeof signupSchema>;
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Informe a senha.').max(PASSWORD_MAX),
-  remember: z.boolean().optional().default(false),
+  remember: z.boolean().optional().default(true),
 });
 export type LoginInput = z.input<typeof loginSchema>;
 

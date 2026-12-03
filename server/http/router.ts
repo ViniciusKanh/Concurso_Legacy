@@ -24,14 +24,21 @@ import {
   MANAGED_SECRETS,
   setSecret,
 } from '../services/secrets-store.js';
-import { labGenerate, labListModels, labSetActiveModel, labYouTubeSearch } from '../services/lab.js';
-import { getActiveGeminiModel } from '../services/settings.js';
+import {
+  labGenerate,
+  labListModels,
+  labSetActiveModel,
+  labSetFallbackModel,
+  labYouTubeSearch,
+} from '../services/lab.js';
+import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
 import * as oracle from '../services/oracle.js';
 import { oracleSendSchema } from '../../shared/schemas/oracle.js';
 import {
   geminiConfigTestSchema,
   geminiTestSchema,
   secretValueSchema,
+  setGeminiFallbackSchema,
   setGeminiModelSchema,
   youtubeSearchSchema,
 } from '../../shared/schemas/admin.js';
@@ -289,6 +296,7 @@ route('GET', '/api/admin/config', { auth: true }, async ({ ctx, db, session }) =
     ...getSystemConfig(),
     secrets,
     geminiModel: await getActiveGeminiModel(db),
+    geminiFallback: await getFallbackGeminiModel(db),
     geminiKeyReady: !!gemini?.source && gemini.readable,
   });
 });
@@ -369,6 +377,11 @@ route('PUT', '/api/admin/settings/gemini-model', { auth: true }, async ({ ctx, d
   const admin = requireAdmin(session);
   const { model } = parse(setGeminiModelSchema, body);
   return ok(ctx, await labSetActiveModel(db, admin.id, model));
+});
+route('PUT', '/api/admin/settings/gemini-fallback', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const { model } = parse(setGeminiFallbackSchema, body);
+  return ok(ctx, await labSetFallbackModel(db, admin.id, model));
 });
 route('POST', '/api/admin/lab/gemini/generate', { auth: true }, async ({ ctx, db, session, body }) => {
   const admin = requireAdmin(session);
@@ -460,12 +473,16 @@ export async function handleApiRequest(request: Request): Promise<Response> {
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(`[api] ${err.message}`);
+      // No /api/health, informa QUAIS variáveis faltam (somente nomes) para facilitar o deploy.
+      const isHealth = new URL(request.url).pathname.replace(/\/$/, '') === '/api/health';
       return fail(
         ctx,
         new HttpError(
           503,
           'service_unavailable',
-          'Serviço temporariamente indisponível (configuração do servidor pendente).',
+          isHealth && err.variables.length
+            ? `Configuração do servidor pendente. Verifique na Vercel (Settings › Environment Variables) e faça Redeploy: ${err.variables.join(', ')}.`
+            : 'Serviço temporariamente indisponível (configuração do servidor pendente).',
         ),
       );
     }

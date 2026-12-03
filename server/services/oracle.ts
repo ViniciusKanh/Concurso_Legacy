@@ -9,11 +9,11 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { oracleConversations, oracleMessages } from '../db/schema.js';
 import { getProfile } from './profile.js';
-import { generate, GeminiError, type ChatTurn } from '../ai/gemini.js';
+import { generate, GeminiError, type ChatTurn, type GenerateResult } from '../ai/gemini.js';
 import { HttpError, notFound } from '../http/errors.js';
 import { newId } from '../security/crypto.js';
 import { getSecretStatus, getSecretValue } from './secrets-store.js';
-import { getActiveGeminiModel } from './settings.js';
+import { getActiveGeminiModel, getFallbackGeminiModel } from './settings.js';
 import { listContests } from './contests.js';
 import { recordUsage } from './usage.js';
 import type { OracleConversationDto, OracleMessageDto, OracleStatusDto } from '../../shared/api.js';
@@ -22,6 +22,8 @@ export const ORACLE_PROMPT_VERSION = 'mentor-v1';
 /** Quantas mensagens anteriores entram no contexto enviado ao modelo. */
 const HISTORY_WINDOW = 20;
 const MAX_OUTPUT_TOKENS = 2048;
+/** Falhas que justificam tentar o modelo reserva (não inclui bloqueio de conteúdo nem chave inválida). */
+const FALLBACK_CODES = new Set(['upstream', 'network', 'rate_limited', 'quota', 'not_found']);
 
 export function buildSystemInstruction(ctx: {
   displayName: string;
@@ -76,6 +78,14 @@ function toHttp(e: unknown): never {
         429,
         'oracle_quota',
         'O modelo configurado para o Oráculo está sem cota. O administrador precisa escolher outro modelo em Configurações.',
+      );
+    if (e.code === 'network')
+      throw new HttpError(504, 'oracle_timeout', 'O Oráculo demorou demais para responder. Tente novamente.');
+    if (e.code === 'upstream')
+      throw new HttpError(
+        503,
+        'oracle_overloaded',
+        'Os modelos da Gemini estão sobrecarregados agora. Tente de novo em instantes (o administrador pode definir um modelo reserva).',
       );
     if (e.code === 'rate_limited')
       throw new HttpError(
@@ -190,27 +200,39 @@ export async function sendMessage(
     ...history.map((h) => ({ role: h.role, text: h.content })),
     { role: 'user', text: input.content },
   ];
+  // Modelo ativo e, se ele falhar por indisponibilidade/cota, o modelo reserva configurado no painel.
+  const fallback = await getFallbackGeminiModel(db);
+  const chain = [active.model, ...(fallback && fallback !== active.model ? [fallback] : [])];
+  const key = await getSecretValue(db, 'GEMINI_API_KEY');
   const start = Date.now();
-  let result;
-  try {
-    result = await generate(
-      await getSecretValue(db, 'GEMINI_API_KEY'),
-      active.model,
-      { turns, systemInstruction, maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.6 },
-      fetchImpl,
-    );
-  } catch (e) {
-    await recordUsage(db, {
-      userId,
-      provider: 'gemini',
-      operation: 'generateContent.oracle',
-      model: active.model,
-      status: 'error',
-      errorCode: e instanceof GeminiError ? e.code : 'internal',
-      latencyMs: Date.now() - start,
-    });
-    toHttp(e);
+  let result: GenerateResult | null = null;
+  let lastError: unknown = null;
+  for (const model of chain) {
+    const t0 = Date.now();
+    try {
+      result = await generate(
+        key,
+        model,
+        { turns, systemInstruction, maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.6 },
+        fetchImpl,
+      );
+      break;
+    } catch (e) {
+      lastError = e;
+      await recordUsage(db, {
+        userId,
+        provider: 'gemini',
+        operation: 'generateContent.oracle',
+        model,
+        status: 'error',
+        errorCode: e instanceof GeminiError ? e.code : 'internal',
+        latencyMs: Date.now() - t0,
+      });
+      const switchable = e instanceof GeminiError && FALLBACK_CODES.has(e.code);
+      if (!switchable) break;
+    }
   }
+  if (!result) toHttp(lastError);
   await recordUsage(db, {
     userId,
     provider: 'gemini',

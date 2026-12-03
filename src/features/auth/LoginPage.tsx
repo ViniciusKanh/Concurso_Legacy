@@ -16,7 +16,7 @@ export function LoginPage() {
   const qc = useQueryClient();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const reset = params.get('redefinida') === '1';
 
@@ -43,9 +43,11 @@ export function LoginPage() {
 
   const serverError =
     mutation.error instanceof ApiRequestError
-      ? mutation.error.message
+      ? mutation.error.status === 503
+        ? 'O servidor do reino está em manutenção (configuração pendente). Tente novamente em alguns minutos.'
+        : mutation.error.message
       : mutation.error
-        ? 'Não foi possível entrar.'
+        ? 'Não foi possível entrar. Verifique sua conexão.'
         : null;
 
   return (
@@ -94,7 +96,7 @@ export function LoginPage() {
         </FormField>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Checkbox
-            label="Manter conectado por 30 dias"
+            label="Manter conectado neste dispositivo"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />
@@ -113,7 +115,9 @@ export function LoginPage() {
           Entrar
         </PixelButton>
         <p className="text-center text-xs text-ink-soft">
-          Login com Google: indisponível até a configuração das credenciais OAuth.
+          {remember
+            ? 'Você continua conectado até clicar em “Sair”. Desmarque em computadores compartilhados.'
+            : 'A sessão termina ao fechar o navegador.'}
         </p>
       </form>
     </AuthLayout>

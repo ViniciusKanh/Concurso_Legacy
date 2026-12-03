@@ -78,7 +78,7 @@ describe('login e logout', () => {
       remember: true,
     });
     expect(good.status).toBe(200);
-    expect(good.headers.getSetCookie()[0]).toMatch(/Max-Age=2592000/);
+    expect(good.headers.getSetCookie()[0]).toMatch(/Max-Age=34560000/); // 400 dias
     expect((await c.call('GET', '/api/auth/session')).json.data.user.email).toBe('davi@exemplo.com');
 
     const stolenCookie = c.cookie;
@@ -88,6 +88,34 @@ describe('login e logout', () => {
     const replay = new TestClient();
     replay.cookie = stolenCookie;
     expect((await replay.call('GET', '/api/profile')).status).toBe(401);
+  });
+
+  it('manter conectado: sessão deslizante renovada a cada dia de uso; sem marcar, cookie de navegador', async () => {
+    const { sessions } = await import('../../server/db/schema.js');
+    const { getDb } = await import('../../server/db/client.js');
+    await signupUser(new TestClient(), 'lia@exemplo.com');
+    const c = new TestClient('10.5.0.1');
+    const r = await c.call('POST', '/api/auth/login', { email: 'lia@exemplo.com', password: strongPassword });
+    expect(r.headers.getSetCookie()[0]).toMatch(/Max-Age=34560000/); // marcado por padrão
+    // Simula a sessão usada pela última vez há 3 dias: a próxima requisição renova o prazo e o cookie.
+    const db = getDb();
+    const soon = new Date(Date.now() + (400 - 3) * 86400_000).toISOString();
+    await db.update(sessions).set({ expiresAt: soon });
+    const again = await c.call('GET', '/api/auth/session');
+    expect(again.json.data.user.email).toBe('lia@exemplo.com');
+    expect(again.headers.getSetCookie()[0]).toMatch(/Max-Age=34560000/);
+    const latest = Math.max(
+      ...(await db.select().from(sessions)).map((x) => new Date(x.expiresAt).getTime()),
+    );
+    expect(latest).toBeGreaterThan(Date.now() + 399 * 86400_000);
+
+    const b = new TestClient('10.5.0.2');
+    const r2 = await b.call('POST', '/api/auth/login', {
+      email: 'lia@exemplo.com',
+      password: strongPassword,
+      remember: false,
+    });
+    expect(r2.headers.getSetCookie()[0]).not.toMatch(/Max-Age/);
   });
 
   it('limita tentativas de login por e-mail', async () => {

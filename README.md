@@ -160,7 +160,7 @@ npm run gemini:diagnose                     # lista os modelos de texto e testa 
 npm run gemini:diagnose -- gemini-2.5-flash # testa um modelo específico
 ```
 
-Mostra, para cada modelo, se respondeu ou o motivo exato enviado pelo Google. Causas comuns: **cota gratuita zerada** para o modelo (`RESOURCE_EXHAUSTED … limit: 0` — use um modelo Flash/Flash-Lite ou ative o faturamento no Google AI Studio), chave criada com restrição de API no Google Cloud, ou modelo que não gera texto (voz, imagem — esses já são escondidos da lista).
+Mostra, para cada modelo, se respondeu ou o motivo exato enviado pelo Google. **503 "high demand"** é sobrecarga momentânea do Google: o app repete automaticamente (até 2 vezes) e, se continuar, usa o **modelo reserva** definido em Configurações (“Usar como reserva”). Prefira um Flash-Lite ou `-latest` como ativo e outro como reserva. Causas comuns: **cota gratuita zerada** para o modelo (`RESOURCE_EXHAUSTED … limit: 0` — use um modelo Flash/Flash-Lite ou ative o faturamento no Google AI Studio), chave criada com restrição de API no Google Cloud, ou modelo que não gera texto (voz, imagem — esses já são escondidos da lista).
 
 ## GitHub
 
@@ -196,6 +196,7 @@ O deploy não passa pelo Actions: a integração Git da Vercel publica a cada pu
    O comando também cria a `SECRETS_ENCRYPTION_KEY` no seu `.env` (se faltar) e recifra com ela as chaves salvas no painel, para que funcionem igual no PC e na Vercel. Sem `--origin`, ele pergunta; pode deixar em branco e preencher depois.
 3. **Vercel:** _Add New › Project › Import_ o repositório do GitHub. O framework (Vite), o build (`npm run build`), a saída (`dist`) e a API (`api/index.ts`) já vêm do `vercel.json`. Em _Environment Variables_, use **Import .env** com o `.env.vercel` (marque Production e Preview). Node.js 22.x ou superior.
 4. **Deploy** e confira `https://SEU-PROJETO.vercel.app/api/health` → `{"status":"ok","database":"ok"}`.
+   Se aparecer **"configuração do servidor pendente"**, o `/api/health` lista as variáveis ausentes ou inválidas (só os nomes). Variáveis criadas ou alteradas **depois** de um deploy só valem após **Deployments › ⋯ › Redeploy**; confira também se foram marcadas para *Production*.
 5. Entre com a sua conta de administrador (é o mesmo banco). Se mudar o domínio, atualize `APP_ORIGIN` e faça _Redeploy_.
 
 Não cadastre `AUTH_DEV_EMAIL_LOG` na Vercel. Nunca versione `.env` nem `.env.vercel` (já estão no `.gitignore`).

@@ -2,7 +2,7 @@ import type { Db } from '../db/client.js';
 import { HttpError } from '../http/errors.js';
 import { GeminiError, generateText, getModel, listGenerativeModels, recommendedModel } from '../ai/gemini.js';
 import { searchVideos, YouTubeError } from '../research/youtube.js';
-import { getActiveGeminiModel, setSetting } from './settings.js';
+import { deleteSetting, getActiveGeminiModel, setSetting } from './settings.js';
 import { recordUsage } from './usage.js';
 import { getSecretValue } from './secrets-store.js';
 
@@ -57,6 +57,32 @@ export async function labSetActiveModel(
       );
     await setSetting(db, 'gemini.model', model, userId);
     return { active: await getActiveGeminiModel(db), model: info };
+  } catch (e) {
+    toHttp(e);
+  }
+}
+
+/** Define (ou limpa, com null) o modelo reserva, validando na API que ele gera conteúdo. */
+export async function labSetFallbackModel(
+  db: Db,
+  userId: string,
+  model: string | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  if (!model) {
+    await deleteSetting(db, 'gemini.fallbackModel', userId);
+    return { fallback: null };
+  }
+  try {
+    const info = await getModel(await getSecretValue(db, 'GEMINI_API_KEY'), model, fetchImpl);
+    if (!info.canGenerate)
+      throw new HttpError(
+        422,
+        'model_cannot_generate',
+        'Este modelo não suporta geração de conteúdo (generateContent).',
+      );
+    await setSetting(db, 'gemini.fallbackModel', model, userId);
+    return { fallback: model };
   } catch (e) {
     toHttp(e);
   }

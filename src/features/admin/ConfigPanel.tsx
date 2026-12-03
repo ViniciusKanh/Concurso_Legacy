@@ -41,6 +41,7 @@ interface SystemConfig {
   secrets: SecretStatus[];
   geminiModel: { model: string | null; source: 'painel' | 'env' | null };
   geminiKeyReady: boolean;
+  geminiFallback: string | null;
 }
 interface TestResult {
   ok: boolean;
@@ -271,7 +272,11 @@ export function ConfigPanel() {
           {g.note ? <p className="mt-2 text-sm text-ink-soft">{g.note}</p> : null}
           {g.id === 'gemini' ? (
             <div className="mt-3">
-              <GeminiModelPicker active={q.data.geminiModel} hasKey={q.data.geminiKeyReady} />
+              <GeminiModelPicker
+                active={q.data.geminiModel}
+                fallback={q.data.geminiFallback}
+                hasKey={q.data.geminiKeyReady}
+              />
             </div>
           ) : g.testable ? (
             <div className="mt-3">

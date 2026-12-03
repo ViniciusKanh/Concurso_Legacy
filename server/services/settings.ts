@@ -5,7 +5,7 @@ import { nowIso } from '../security/crypto.js';
 import { audit } from './audit.js';
 
 /** Chaves permitidas (lista fechada; nenhum segredo). */
-export type SettingKey = 'gemini.model';
+export type SettingKey = 'gemini.model' | 'gemini.fallbackModel';
 
 export async function getSetting(db: Db, key: SettingKey): Promise<string | null> {
   const rows = await db
@@ -14,6 +14,11 @@ export async function getSetting(db: Db, key: SettingKey): Promise<string | null
     .where(eq(systemSettings.key, key))
     .limit(1);
   return rows[0]?.value ?? null;
+}
+
+export async function deleteSetting(db: Db, key: SettingKey, actorId: string): Promise<void> {
+  await db.delete(systemSettings).where(eq(systemSettings.key, key));
+  await audit(db, { actorId, action: 'settings.cleared', resourceType: 'system_setting', resourceId: key });
 }
 
 export async function setSetting(db: Db, key: SettingKey, value: string, actorId: string): Promise<void> {
@@ -43,4 +48,9 @@ export async function getActiveGeminiModel(
   const fromEnv = process.env.GEMINI_MODEL?.trim();
   if (fromEnv) return { model: fromEnv, source: 'env' };
   return { model: null, source: null };
+}
+
+/** Modelo reserva: usado pelo Oráculo quando o ativo estiver sobrecarregado ou indisponível. */
+export async function getFallbackGeminiModel(db: Db): Promise<string | null> {
+  return getSetting(db, 'gemini.fallbackModel');
 }

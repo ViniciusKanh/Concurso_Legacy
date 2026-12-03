@@ -20,15 +20,27 @@ export type ServerEnv = z.infer<typeof envSchema> & { databaseUrl: string; isPro
 
 let cached: ServerEnv | null = null;
 
-export class ConfigError extends Error {}
+export class ConfigError extends Error {
+  /** Nomes das variáveis com problema (nunca os valores). */
+  constructor(
+    message: string,
+    public variables: string[] = [],
+  ) {
+    super(message);
+  }
+}
 
 export function getEnv(): ServerEnv {
   if (cached) return cached;
-  const parsed = envSchema.safeParse(process.env);
+  // Variáveis vazias (ex.: "APP_ORIGIN=" importado na Vercel) contam como ausentes, não como inválidas.
+  const raw = Object.fromEntries(
+    Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ''),
+  );
+  const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     // Nunca imprimir valores: apenas os nomes das variáveis inválidas.
-    const names = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new ConfigError(`Configuração de servidor inválida ou ausente: ${names}`);
+    const vars = [...new Set(parsed.error.issues.map((i) => i.path.join('.')))];
+    throw new ConfigError(`Configuração de servidor inválida ou ausente: ${vars.join(', ')}`, vars);
   }
   const env = parsed.data;
   const isProductionLike =
@@ -36,11 +48,13 @@ export function getEnv(): ServerEnv {
   let databaseUrl = env.TURSO_DATABASE_URL;
   if (!databaseUrl) {
     if (isProductionLike)
-      throw new ConfigError('Configuração de servidor inválida ou ausente: TURSO_DATABASE_URL');
+      throw new ConfigError('Configuração de servidor inválida ou ausente: TURSO_DATABASE_URL', [
+        'TURSO_DATABASE_URL',
+      ]);
     databaseUrl = 'file:.data/dev.db';
   }
   if (isProductionLike && databaseUrl.startsWith('file:')) {
-    throw new ConfigError('Banco local (file:) não é permitido em preview/produção.');
+    throw new ConfigError('Banco local (file:) não é permitido em preview/produção.', ['TURSO_DATABASE_URL']);
   }
   cached = { ...env, databaseUrl, isProductionLike };
   return cached;

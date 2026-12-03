@@ -28,7 +28,15 @@ interface TestResult {
  * Escolha do modelo Gemini direto em Configurações: a lista vem da API com a chave cadastrada,
  * o modelo pode ser testado antes de ativado e o teste final usa uma geração real mínima.
  */
-export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; hasKey: boolean }) {
+export function GeminiModelPicker({
+  active,
+  fallback,
+  hasKey,
+}: {
+  active: ActiveModel;
+  fallback: string | null;
+  hasKey: boolean;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const [selected, setSelected] = useState('');
@@ -56,6 +64,19 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
     onError: (e) => toast.push('error', errorMessage(e)),
   });
 
+  const reserve = useMutation({
+    mutationFn: (model: string | null) =>
+      api<{ fallback: string | null }>('/api/admin/settings/gemini-fallback', {
+        method: 'PUT',
+        body: { model },
+      }),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'config'] });
+      toast.push('success', d.fallback ? `Modelo reserva: ${d.fallback}.` : 'Modelo reserva removido.');
+    },
+    onError: (e) => toast.push('error', errorMessage(e)),
+  });
+
   const models = list.data?.models ?? [];
   const sel = models.find((m) => m.id === selected);
 
@@ -72,6 +93,26 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
           </>
         ) : (
           <StatusBadge tone="warning">nenhum — carregue a lista e escolha</StatusBadge>
+        )}
+      </p>
+      <p className="-mt-2 flex flex-wrap items-center gap-2">
+        <span className="font-display font-bold">Modelo reserva:</span>
+        {fallback ? (
+          <>
+            <StatusBadge tone="info">{fallback}</StatusBadge>
+            <PixelButton
+              size="sm"
+              variant="ghost"
+              onClick={() => reserve.mutate(null)}
+              loading={reserve.isPending}
+            >
+              Remover
+            </PixelButton>
+          </>
+        ) : (
+          <span className="text-sm text-ink-soft">
+            nenhum (o Oráculo para se o modelo ativo estiver sobrecarregado)
+          </span>
         )}
       </p>
 
@@ -142,6 +183,15 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
                 >
                   {sel.id === active.model ? 'Já é o ativo' : 'Usar este modelo'}
                 </PixelButton>
+                <PixelButton
+                  variant="ghost"
+                  icon="shield"
+                  onClick={() => reserve.mutate(sel.id)}
+                  loading={reserve.isPending}
+                  disabled={sel.id === fallback || sel.id === active.model}
+                >
+                  {sel.id === fallback ? 'Já é a reserva' : 'Usar como reserva'}
+                </PixelButton>
               </>
             ) : (
               <PixelButton
@@ -169,10 +219,11 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
             </p>
           ) : null}
           <p className="text-xs text-ink-soft">
-            A lista mostra só modelos de texto, com os “Flash” estáveis primeiro (costumam ter cota gratuita).
-            Se um teste falhar, a mensagem traz o motivo enviado pelo Google. “Testar” faz uma geração mínima
-            real (poucos tokens) com o modelo selecionado. A escolha vale para o ambiente atual: em produção,
-            repita pelo painel de produção.
+            A lista mostra só modelos de texto, com “Flash-Lite” e “-latest” primeiro (mais folga de
+            capacidade). Quando o Google responde “high demand” (503), o app tenta de novo e depois usa o
+            modelo reserva. Se um teste falhar, a mensagem traz o motivo enviado pelo Google. “Testar” faz uma
+            geração mínima real (poucos tokens) com o modelo selecionado. A escolha vale para o ambiente
+            atual: em produção, repita pelo painel de produção.
           </p>
         </>
       )}

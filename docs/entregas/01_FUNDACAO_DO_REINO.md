@@ -274,3 +274,13 @@ Validar: fidelidade visual (capturas 14, 20–22 vs. protótipo "Central da Jorn
 - **CI:** `.github/workflows/ci.yml` (verify + E2E) e `docs.yml` (captura).
 - **Deploy:** `npm run env:vercel` gera o `.env.vercel`, cria a `SECRETS_ENCRYPTION_KEY` e recifra as chaves do painel (o mesmo banco funciona no PC e na Vercel). CSP passa a permitir `blob:` em imagens (prévia do recorte de foto).
 - **Validação:** 64 testes, build, varredura de segredos e E2E desktop + mobile aprovados; captura executada com sucesso (vídeo não gerado neste ambiente por incompatibilidade local do ffmpeg).
+
+---
+
+## Adendo 4 (03/12/2026) — Deploy na Vercel, Gemini resiliente e login permanente
+
+- **Vercel:** `/api/health` informa os nomes das variáveis ausentes/inválidas (nunca valores); variáveis vazias passam a contar como ausentes.
+- **Gemini:** diagnóstico real do administrador mostrou chave válida e modelos sobrecarregados (503) ou aposentados (404). Agora: retentativas automáticas em 503 (até 2, com espera crescente), tempo limite menor, **modelo reserva** configurável usado pelo Oráculo, lista sem modelos de transcrição/imagem/agentes e ordenação com Flash-Lite e “-latest” primeiro.
+- **Sessão:** “Manter conectado” marcado por padrão; sessão deslizante de 400 dias renovada a cada dia de uso (permanece conectado até “Sair”).
+- **Login:** nova cena pixel art de fundo, cartão com estandarte e moldura dourada, alertas com ícone; mensagem amigável para manutenção do servidor (503).
+- **Validação:** 68 testes, build, varredura de segredos e E2E desktop + mobile aprovados.

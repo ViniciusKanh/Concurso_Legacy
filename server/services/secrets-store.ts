@@ -71,7 +71,8 @@ export async function getSecretStatus(db: Db, name: ManagedSecret): Promise<Secr
  * Retorna quantos foram migrados e quais não puderam ser lidos.
  */
 export async function rekeySecrets(db: Db): Promise<{ migrated: string[]; unreadable: string[] }> {
-  if (!process.env.SECRETS_ENCRYPTION_KEY?.trim()) throw new Error('Defina SECRETS_ENCRYPTION_KEY antes de recifrar.');
+  if (!process.env.SECRETS_ENCRYPTION_KEY?.trim())
+    throw new Error('Defina SECRETS_ENCRYPTION_KEY antes de recifrar.');
   const rows = await db.select().from(appSecrets);
   const migrated: string[] = [];
   const unreadable: string[] = [];
@@ -83,7 +84,10 @@ export async function rekeySecrets(db: Db): Promise<{ migrated: string[]; unread
       continue;
     }
     const enc = encryptSecret(plain);
-    await db.update(appSecrets).set({ ...enc }).where(eq(appSecrets.name, row.name));
+    await db
+      .update(appSecrets)
+      .set({ ...enc })
+      .where(eq(appSecrets.name, row.name));
     migrated.push(row.name);
   }
   return { migrated, unreadable };

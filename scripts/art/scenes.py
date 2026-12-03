@@ -537,7 +537,112 @@ def scroll():
     return cv.img
 
 
+def login_scene():
+    """Cena de fundo das telas de acesso (480×270, 16:9): castelo no alto, caminho, cachoeira e floresta."""
+    import math
+    cv = Canvas(480, 270)
+    dither_sky(cv, ['#1a1f52', '#232a66', '#33367a', '#4a3f8c', '#6a4796', '#8f5196', '#b8608c', '#df7f78', '#f2a66f', '#f7c97f'], 0, 175)
+    rnd = random.Random(17)
+    for _ in range(140):
+        x, y = rnd.randrange(480), rnd.randrange(0, 90)
+        cv.put(x, y, '#fff3d6' if rnd.random() < 0.25 else '#c9c3ff')
+        if rnd.random() < 0.06:
+            cv.put(x + 1, y, '#c9c3ff'); cv.put(x - 1, y, '#c9c3ff'); cv.put(x, y + 1, '#c9c3ff'); cv.put(x, y - 1, '#c9c3ff')
+    cv.disc(398, 46, 13, '#f7e6b8')
+    cv.disc(402, 43, 11, '#fff6dc')
+    cv.disc(394, 50, 2, '#e8d29a'); cv.disc(404, 47, 1.5, '#e8d29a')
+    for cx, cy, ln in [(40, 96, 70), (300, 70, 60), (150, 118, 54), (380, 112, 64)]:
+        cv.hline(cx, cx + ln, cy, '#f4b38a'); cv.hline(cx + 8, cx + ln - 10, cy - 1, '#f9cf9f'); cv.hline(cx + 5, cx + ln + 4, cy + 1, '#c9708b')
+    # montanhas em camadas
+    sub = Canvas(480, 270)
+    def ridge_full(base, amp, freq, color, seed, top=None):
+        r = random.Random(seed); ph = [r.random() * 6.28 for _ in range(3)]
+        for x in range(480):
+            h = base - amp * (0.55 * math.sin(x * freq + ph[0]) + 0.3 * math.sin(x * freq * 2.3 + ph[1]) + 0.15 * math.sin(x * freq * 5.1 + ph[2]))
+            t = int(h)
+            for y in range(t, 270):
+                cv.put(x, y, color)
+            if top:
+                cv.put(x, t, top)
+    ridge_full(150, 26, 0.018, '#5a4f99', 3, '#7468b5')
+    ridge_full(168, 16, 0.03, '#463f84', 4)
+    # colina do castelo
+    cv.disc(240, 236, 120, '#3d3a7a', 70)
+    # castelo central
+    cx = 196
+    cv.rect(cx, 128, cx + 88, 176, '#c9c3dc'); cv.rect(cx + 84, 128, cx + 88, 176, '#9e97bb')
+    for x in range(cx, cx + 89, 4):
+        cv.rect(x, 125, x + 1, 127, '#c9c3dc')
+    tower(cv, cx - 10, 112, cx + 6, 176)
+    tower(cv, cx + 82, 112, cx + 98, 176)
+    tower(cv, cx + 33, 92, cx + 55, 176, flagc='#e9b95e')
+    tower(cv, cx + 16, 116, cx + 26, 128)
+    tower(cv, cx + 62, 116, cx + 72, 128)
+    cv.rect(cx + 38, 150, cx + 50, 176, '#5b3b2a'); cv.hline(cx + 38, cx + 50, 150, '#3a2a40')
+    for x in range(cx + 39, cx + 50, 3):
+        cv.vline(x, 152, 175, '#4a2f22')
+    for wx, wy in [(cx + 12, 140), (cx + 24, 140), (cx + 64, 140), (cx + 76, 140), (cx + 44, 104), (cx + 44, 116)]:
+        cv.rect(wx, wy, wx + 1, wy + 3, '#ffd46b')
+    # floresta média
+    rnd = random.Random(29)
+    for x in range(0, 480, 5):
+        if 170 <= x <= 310:
+            continue
+        pine(cv, x + rnd.randint(0, 3), 190 + rnd.randint(-3, 3), rnd.randint(14, 22), '#203a46', '#2c5160', '#3e6b72')
+    # campo
+    ridge_full(200, 6, 0.02, '#2f6b45', 31, '#5fa863')
+    for y in range(201, 270):
+        for x in range(480):
+            if (x * 7 + y * 13) % 29 == 0 and cv.get(x, y)[:3] == (0x2f, 0x6b, 0x45):
+                cv.put(x, y, '#275a3b')
+    # caminho sinuoso até o portão
+    for y in range(176, 270):
+        t = (y - 176) / 94
+        cxp = 240 + int(26 * math.sin(t * 3.2)) - int(10 * t)
+        half = 3 + int(t * 16)
+        for x in range(cxp - half, cxp + half + 1):
+            c = '#c9a46a' if (x + y) % 7 else '#b08a52'
+            if x in (cxp - half, cxp + half):
+                c = '#8a6a3a'
+            cv.put(x, y, c)
+    # penhasco e cachoeira à esquerda
+    rock = [(0, 270), (0, 150), (20, 140), (54, 146), (78, 160), (92, 182), (98, 270)]
+    poly = Image.new('L', (480, 270), 0); ImageDraw.Draw(poly).polygon(rock, fill=255); pm = poly.load()
+    for y in range(270):
+        for x in range(0, 100):
+            if pm[x, y]:
+                n = ((x * 73856093) ^ (y * 19349663)) % 100
+                c = '#6d6487'
+                if x > 84 or n < 14: c = '#564e74'
+                if n > 92: c = '#8a82a6'
+                cv.put(x, y, c)
+    for x in range(0, 70):
+        cv.put(x, 140 + (x // 10) % 3 if x < 22 else 143 + (x - 22) // 6, '#7cc46f')
+    for y in range(150, 236):
+        for x in range(52, 64):
+            cv.put(x, y, '#e7f4ff' if (y * 3 + x) % 5 == 0 else ('#9cc9f2' if x % 2 else '#6ea5e3'))
+    for x in range(44, 74):
+        cv.put(x, 236, '#ffffff' if x % 2 else '#cfe8ff'); cv.put(x, 237, '#cfe8ff')
+    for x in range(40, 150):
+        yc = 238 + int(4 * math.sin(x * 0.05))
+        for y in range(yc, min(270, yc + 7)):
+            cv.put(x, y, '#5a8fd6' if (x + y) % 6 else '#a8d2ff')
+    # árvores grandes nas bordas
+    round_tree(cv, 430, 200, 26, '#24543a', '#2f7a4a', '#7cc46f', trunk_h=30, seed=8)
+    round_tree(cv, 120, 214, 18, '#1f4532', '#2b6743', '#68b36a', trunk_h=24, seed=9)
+    rnd = random.Random(55)
+    for x in list(range(0, 480, 11)):
+        pine(cv, x + rnd.randint(0, 4), 269, rnd.randint(16, 26), '#183a2b', '#22513a', '#3d7d55')
+    for _ in range(80):
+        x = rnd.randrange(150, 470); y = rnd.randint(205, 262)
+        p = cv.get(x, y)
+        if p and p[1] > 90 and p[0] < 120:
+            cv.put(x, y, rnd.choice(['#f7c97f', '#e9b95e', '#ffffff', '#d96c68', '#a48cd9']))
+    return cv.img
+
+
 if __name__ == '__main__':
+    login_scene().save(OUT / 'login-scene.png', optimize=True)
     landscape().save(OUT / 'hud-landscape.png', optimize=True)
     library().save(OUT / 'hud-library.png', optimize=True)
     stone_tile().save(OUT / 'stone-tile.png', optimize=True)

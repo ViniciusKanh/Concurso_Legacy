@@ -175,3 +175,52 @@ describe('erros da Gemini', () => {
     ).toBe('gemini-2.5-flash');
   });
 });
+
+describe('resiliência da Gemini', () => {
+  it('repete em 503 e, se persistir, usa o modelo reserva', async () => {
+    const gem = await import('../../server/ai/gemini.js');
+    const original = gem.retryDelay.ms;
+    gem.retryDelay.ms = () => 0;
+    try {
+      await setSetting(db, 'gemini.model', 'modelo-a', userId);
+      await setSetting(db, 'gemini.fallbackModel', 'modelo-b', userId);
+      const urls: string[] = [];
+      const busyThenReserve = (async (url: string) => {
+        urls.push(url);
+        if (url.includes('modelo-a'))
+          return new Response(
+            JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'high demand' } }),
+            { status: 503 },
+          );
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'Resposta da reserva' }] }, finishReason: 'STOP' }],
+          }),
+        );
+      }) as unknown as typeof fetch;
+      const r = await sendMessage(db, userId, { content: 'Olá, Oráculo' }, busyThenReserve);
+      expect(r.reply.content).toBe('Resposta da reserva');
+      expect(urls.filter((u) => u.includes('modelo-a'))).toHaveLength(3); // 1 + 2 retentativas
+      expect(urls.filter((u) => u.includes('modelo-b'))).toHaveLength(1);
+
+      // Sem reserva: erro claro de sobrecarga, nada gravado além da conversa anterior.
+      await setSetting(db, 'gemini.fallbackModel', 'modelo-a', userId);
+      await expect(sendMessage(db, userId, { content: 'De novo' }, busyThenReserve)).rejects.toMatchObject({
+        code: 'oracle_overloaded',
+      });
+    } finally {
+      gem.retryDelay.ms = original;
+    }
+  });
+
+  it('não repete erros definitivos (chave inválida)', async () => {
+    await setSetting(db, 'gemini.model', 'modelo-a', userId);
+    let calls = 0;
+    const denied = (async () => {
+      calls++;
+      return new Response('{}', { status: 403 });
+    }) as unknown as typeof fetch;
+    await expect(sendMessage(db, userId, { content: 'Oi' }, denied)).rejects.toBeTruthy();
+    expect(calls).toBe(1);
+  });
+});

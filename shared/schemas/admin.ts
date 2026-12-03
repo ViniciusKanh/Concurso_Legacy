@@ -7,6 +7,7 @@ export const geminiModelIdSchema = z
   .pipe(z.string().regex(/^[a-zA-Z0-9.\-_]{2,120}$/, 'Identificador de modelo inválido.'));
 
 export const setGeminiModelSchema = z.object({ model: geminiModelIdSchema });
+export const setGeminiFallbackSchema = z.object({ model: geminiModelIdSchema.nullable() });
 
 export const geminiTestSchema = z.object({
   prompt: z.string().trim().min(1, 'Escreva um prompt.').max(2000, 'Máximo de 2.000 caracteres.'),

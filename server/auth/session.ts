@@ -4,9 +4,15 @@ import { profiles, sessions, users } from '../db/schema.js';
 import { addSeconds, hashToken, newId, newToken, nowIso } from '../security/crypto.js';
 import type { SessionUser } from '../../shared/api.js';
 
-/** Sessão "lembrar de mim": 30 dias; sessão comum: 12 horas (cookie de sessão do navegador). */
-export const PERSISTENT_TTL_S = 60 * 60 * 24 * 30;
+/**
+ * "Manter conectado": sessão deslizante de 400 dias (limite máximo de cookie aceito pelos navegadores),
+ * renovada a cada dia de uso — na prática, fica conectado enquanto usar o app e até clicar em "Sair".
+ * Sessão comum: 12 horas (cookie de sessão do navegador).
+ */
+export const PERSISTENT_TTL_S = 60 * 60 * 24 * 400;
 export const BROWSER_TTL_S = 60 * 60 * 12;
+/** Intervalo mínimo entre renovações da sessão persistente (evita escrita no banco a cada requisição). */
+export const RENEW_EVERY_S = 60 * 60 * 24;
 
 export async function createSession(
   db: Db,
@@ -61,7 +67,8 @@ export async function resolveSession(db: Db, token: string | undefined): Promise
   let renewedMaxAge: number | null = null;
   const remaining = (new Date(row.expiresAt).getTime() - now.getTime()) / 1000;
   const ttl = row.persistent ? PERSISTENT_TTL_S : BROWSER_TTL_S;
-  if (remaining < ttl / 2) {
+  const renewThreshold = row.persistent ? ttl - RENEW_EVERY_S : ttl / 2;
+  if (remaining < renewThreshold) {
     await db
       .update(sessions)
       .set({ expiresAt: addSeconds(now, ttl).toISOString(), lastSeenAt: now.toISOString() })

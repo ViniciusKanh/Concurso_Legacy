@@ -9,7 +9,7 @@
 import { getDb } from '../server/db/client.js';
 import { generate, GeminiError, listGenerativeModels, modelRank } from '../server/ai/gemini.js';
 import { getSecretStatus, getSecretValue } from '../server/services/secrets-store.js';
-import { getActiveGeminiModel } from '../server/services/settings.js';
+import { getActiveGeminiModel, getFallbackGeminiModel } from '../server/services/settings.js';
 
 const args = process.argv.slice(2);
 const all = args.includes('--all');
@@ -28,6 +28,7 @@ if (!key) {
 }
 console.info(`Chave: origem ${status.source}, final ••••${key.slice(-4)}`);
 const active = await getActiveGeminiModel(db);
+const fallback = await getFallbackGeminiModel(db);
 console.info(`Modelo ativo: ${active.model ?? '(nenhum)'}${active.source ? ` [${active.source}]` : ''}\n`);
 
 let models: string[];
@@ -43,6 +44,7 @@ try {
       : [
           ...new Set([
             ...(active.model ? [active.model] : []),
+            ...(fallback ? [fallback] : []),
             ...list
               .map((m) => m.id)
               .sort((a, b) => modelRank(a) - modelRank(b))
@@ -62,6 +64,8 @@ for (const model of models) {
       turns: [{ role: 'user', text: 'Responda apenas com a palavra OK.' }],
       maxOutputTokens: 64,
       temperature: 0,
+      timeoutMs: 20_000,
+      retries: 1,
     });
     okCount++;
     console.info(

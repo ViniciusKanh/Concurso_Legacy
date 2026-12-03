@@ -173,26 +173,44 @@ export async function listGenerativeModels(
 
 /**
  * Modelos que aceitam generateContent mas não servem para chat de texto
- * (voz/TTS, geração de imagem, áudio nativo/live, embeddings, robótica, uso de computador).
+ * (voz/TTS, transcrição, imagem, áudio nativo/live, embeddings, robótica, agentes e pesquisas longas).
  */
-const NON_CHAT = /(tts|image|imagen|native-audio|live|audio|embedding|aqa|robotics|computer-use|veo|lyria)/i;
+const NON_CHAT =
+  /(tts|transcribe|image|imagen|banana|native-audio|live|audio|embedding|aqa|robotics|computer-use|customtools|antigravity|deep-research|veo|lyria)/i;
 export function isTextChatModel(id: string): boolean {
   return !NON_CHAT.test(id);
 }
 
-/** Ordem sugerida: estáveis "flash"/"flash-lite" primeiro (têm cota gratuita na maioria das contas). */
+/** Versão numérica do id (ex.: gemini-3.5-flash → 3.5); 0 quando não houver. */
+function versionOf(id: string): number {
+  const m = /gemini-(\d+(?:\.\d+)?)/i.exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
+/**
+ * Ordem sugerida (menor = melhor). "Flash-Lite" costuma ter mais folga de capacidade e cota gratuita;
+ * apelidos "-latest" acompanham o modelo atual; versões mais novas vêm antes; prévias por último.
+ */
 export function modelRank(id: string): number {
-  const preview = /(preview|exp|experimental)/i.test(id) ? 10 : 0;
-  if (/flash-lite/i.test(id)) return 1 + preview;
-  if (/flash/i.test(id)) return 0 + preview;
-  if (/^gemini-.*pro/i.test(id)) return 3 + preview;
-  if (/^gemma/i.test(id)) return 6 + preview;
-  return 8 + preview;
+  const preview = /(preview|exp|experimental)/i.test(id) ? 20 : 0;
+  // fração para ordenar por versão decrescente dentro do mesmo grupo
+  const v = versionOf(id);
+  const byVersion = v ? (10 - Math.min(v, 9.9)) / 10 : 0.99;
+  let group: number;
+  if (/flash-lite-latest/i.test(id)) group = 0;
+  else if (/flash-lite/i.test(id)) group = 1;
+  else if (/flash-latest/i.test(id)) group = 2;
+  else if (/^gemini-[\d.]+-flash$/i.test(id)) group = 3;
+  else if (/pro-latest/i.test(id)) group = 5;
+  else if (/^gemini-[\d.]+-pro$/i.test(id)) group = 6;
+  else if (/^gemma/i.test(id)) group = 7;
+  else group = 9;
+  return group + byVersion * 0.9 + preview;
 }
 
 /** Sugestão de modelo para começar: o primeiro estável "flash" da lista. */
 export function recommendedModel(models: GeminiModelInfo[]): string | null {
-  return models.find((m) => modelRank(m.id) <= 1)?.id ?? models[0]?.id ?? null;
+  return [...models].sort((a, b) => modelRank(a.id) - modelRank(b.id))[0]?.id ?? null;
 }
 
 export async function getModel(
@@ -226,11 +244,51 @@ export interface GenerateResult {
 }
 
 /** Geração com histórico e instrução de sistema. maxOutputTokens limita custo. */
+/** Espera entre tentativas (substituível nos testes). */
+export const retryDelay: { ms: (attempt: number) => number } = {
+  ms: (attempt) => (attempt === 1 ? 1500 : 4000),
+};
+
+/**
+ * Geração com retentativas limitadas apenas para falhas transitórias do Google
+ * (503 sobrecarga / 500), com espera crescente. Timeouts e erros de cota/chave não são repetidos.
+ */
 export async function generate(
   key: string | null,
   model: string,
-  input: { turns: ChatTurn[]; systemInstruction?: string; maxOutputTokens: number; temperature?: number },
+  input: {
+    turns: ChatTurn[];
+    systemInstruction?: string;
+    maxOutputTokens: number;
+    temperature?: number;
+    timeoutMs?: number;
+    retries?: number;
+  },
   fetchImpl: typeof fetch = fetch,
+): Promise<GenerateResult> {
+  const retries = input.retries ?? 2;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await generateOnce(key, model, input, fetchImpl);
+    } catch (e) {
+      const transient = e instanceof GeminiError && e.code === 'upstream';
+      if (!transient || attempt >= retries) throw e;
+      await new Promise((r) => setTimeout(r, retryDelay.ms(attempt + 1)));
+    }
+  }
+}
+
+async function generateOnce(
+  key: string | null,
+  model: string,
+  input: {
+    turns: ChatTurn[];
+    systemInstruction?: string;
+    maxOutputTokens: number;
+    temperature?: number;
+    timeoutMs?: number;
+  },
+  fetchImpl: typeof fetch,
 ): Promise<GenerateResult> {
   if (!MODEL_ID_RE.test(model)) throw new GeminiError('bad_request', 'Identificador de modelo inválido.');
   const body = (await call(
@@ -250,7 +308,7 @@ export async function generate(
       }),
     },
     fetchImpl,
-    60_000,
+    input.timeoutMs ?? 45_000,
   )) as {
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };

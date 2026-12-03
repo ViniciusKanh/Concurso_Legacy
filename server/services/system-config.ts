@@ -212,6 +212,8 @@ export async function testGemini(
         turns: [{ role: 'user', text: 'Responda apenas com a palavra OK.' }],
         maxOutputTokens: 64,
         temperature: 0,
+        timeoutMs: 20_000,
+        retries: 1,
       },
       fetchImpl,
     );
