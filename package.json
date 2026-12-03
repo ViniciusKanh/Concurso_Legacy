@@ -23,6 +23,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "admin:grant": "tsx --env-file-if-exists=.env scripts/grant-admin.ts",
+    "user:password": "tsx --env-file-if-exists=.env scripts/reset-password.ts",
     "check:secrets": "node scripts/check-bundle-secrets.mjs",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:secrets"
   },
