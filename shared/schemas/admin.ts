@@ -19,3 +19,12 @@ export const youtubeSearchSchema = z.object({
   maxResults: z.number().int().min(1).max(10).optional().default(5),
   embeddableOnly: z.boolean().optional().default(true),
 });
+
+export const secretValueSchema = z.object({
+  value: z
+    .string()
+    .trim()
+    .min(10, 'Chave muito curta.')
+    .max(400, 'Chave muito longa.')
+    .regex(/^[\x21-\x7E]+$/, 'A chave não pode conter espaços ou caracteres especiais invisíveis.'),
+});

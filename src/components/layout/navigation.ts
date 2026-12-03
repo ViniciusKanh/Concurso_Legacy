@@ -95,9 +95,6 @@ export const NAV: NavGroup[] = [
         label: 'Oráculo IA',
         to: '/app/oraculo',
         icon: 'wizard',
-        release: 'v0.7',
-        description:
-          'Tutor com Gemini, contextualizado nas suas aulas, com fontes e sem revelar respostas em avaliações.',
       },
     ],
   },

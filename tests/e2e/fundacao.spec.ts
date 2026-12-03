@@ -48,6 +48,13 @@ test('cadastro → onboarding → Central → concurso → logout → login', as
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
 
+  // Oráculo: abre pela navegação; mostra o chat (IA configurada) ou o estado honesto de indisponível.
+  await page.goto('/app/oraculo');
+  await expect(page.getByRole('heading', { name: 'Oráculo IA', level: 1 })).toBeVisible();
+  await expect(
+    page.getByText('O Oráculo está adormecido').or(page.getByRole('button', { name: 'Consultar' })),
+  ).toBeVisible();
+
   await page.goto('/app/configuracoes');
   await page.getByRole('tab', { name: 'Privacidade e conta' }).click();
   await page.getByRole('button', { name: 'Encerrar sessão' }).click();

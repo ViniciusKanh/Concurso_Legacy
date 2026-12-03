@@ -1,6 +1,6 @@
 import { desc, eq, sum } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { achievements, userAchievements, xpEvents } from '../db/schema.js';
+import { achievements, userAchievements, users, xpEvents } from '../db/schema.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
 import type { DashboardDto } from '../../shared/api.js';
@@ -44,11 +44,23 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
     .limit(3);
 
   const minutes = profile.availability?.minutesByWeekday ?? null;
+  const userRow = await db
+    .select({ createdAt: users.createdAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const joined = userRow[0] ? todayInTimezone(profile.timezone, new Date(userRow[0].createdAt)) : today;
+  const allAchievements = await db
+    .select({ id: userAchievements.achievementId })
+    .from(userAchievements)
+    .where(eq(userAchievements.userId, userId));
 
   return {
     hero: {
       displayName: profile.displayName,
       avatar: profile.avatar,
+      avatarDisplay: profile.photoUpdatedAt ? profile.avatarDisplay : 'avatar',
+      photoUpdatedAt: profile.photoUpdatedAt,
       xp: prog.xp,
       level: prog.level,
       title: titleForLevel(prog.level),
@@ -57,6 +69,12 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
       // Moedas e cristais ainda não implementados (gamificação avançada, v0.9).
       coins: null,
       crystals: null,
+      stats: {
+        daysOnJourney: daysBetweenCivil(joined, today) + 1,
+        contests: contestsList.filter((c) => c.status === 'active').length,
+        weeklyMinutes: minutes ? minutes.reduce((a, b) => a + b, 0) : null,
+        achievements: allAchievements.length,
+      },
     },
     primaryContest: primary
       ? { ...primary, daysUntilExam: primary.examDate ? daysBetweenCivil(today, primary.examDate) : null }
@@ -65,7 +83,7 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
       ? { minutesByWeekday: minutes, weeklyMinutes: minutes.reduce((a, b) => a + b, 0) }
       : null,
     // Sem aulas/avaliações nesta versão: ausência de dados ≠ desempenho zero.
-    performance: { accuracy: null, lessonsCompleted: null, syllabusCoverage: null },
+    performance: { accuracy: null, lessonsCompleted: null, syllabusCoverage: null, last7Days: null },
     achievements: earned,
     setupMissions: [
       {

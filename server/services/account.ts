@@ -2,10 +2,14 @@ import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
   aiUsage,
+  appSecrets,
   auditEvents,
   authTokens,
   contests,
   positions,
+  profilePhotos,
+  oracleConversations,
+  oracleMessages,
   profiles,
   progressEvents,
   sessions,
@@ -15,6 +19,7 @@ import {
   xpEvents,
 } from '../db/schema.js';
 import { audit } from './audit.js';
+import { exportOracle } from './oracle.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
 
@@ -32,7 +37,12 @@ export async function exportAccount(db: Db, userId: string) {
     format: 'concurso-legacy-export-v1',
     account: user,
     profile: await getProfile(db, userId),
+    photo: await (async () => {
+      const p = await db.select().from(profilePhotos).where(eq(profilePhotos.userId, userId)).limit(1);
+      return p[0] ? `data:${p[0].mime};base64,${Buffer.from(p[0].data).toString('base64')}` : null;
+    })(),
     contests: await listContests(db, userId),
+    oracle: await exportOracle(db, userId),
     progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
     xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
     achievements: await db.select().from(userAchievements).where(eq(userAchievements.userId, userId)),
@@ -67,10 +77,25 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
     }
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(authTokens).where(eq(authTokens.userId, userId));
+    const convs = await tx
+      .select({ id: oracleConversations.id })
+      .from(oracleConversations)
+      .where(eq(oracleConversations.userId, userId));
+    if (convs.length) {
+      await tx.delete(oracleMessages).where(
+        inArray(
+          oracleMessages.conversationId,
+          convs.map((c) => c.id),
+        ),
+      );
+      await tx.delete(oracleConversations).where(eq(oracleConversations.userId, userId));
+    }
+    await tx.delete(profilePhotos).where(eq(profilePhotos.userId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));
     await tx.update(auditEvents).set({ actorId: null }).where(eq(auditEvents.actorId, userId));
     await tx.update(aiUsage).set({ userId: null }).where(eq(aiUsage.userId, userId));
     await tx.update(systemSettings).set({ updatedBy: null }).where(eq(systemSettings.updatedBy, userId));
+    await tx.update(appSecrets).set({ updatedBy: null }).where(eq(appSecrets.updatedBy, userId));
     await tx.delete(users).where(eq(users.id, userId));
   });
   await audit(db, { actorId: null, action: 'account.deleted', resourceType: 'user', resourceId: userId });

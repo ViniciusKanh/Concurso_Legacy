@@ -2,6 +2,7 @@ import { NavLink } from 'react-router';
 import { cn } from '@/lib/cn';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
 import { Logo } from '@/components/brand/Logo';
+import { CastleGate } from '@/components/pixel/CastleGate';
 import { useSession } from '@/lib/session';
 import { ADMIN_ITEM, NAV } from './navigation';
 
@@ -105,13 +106,11 @@ export function Sidebar({
       <div className="flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:thin]">
         <SidebarNav collapsed={collapsed} />
       </div>
-      <div className="decor relative h-16 shrink-0 border-t-4 border-outline bg-night/80" aria-hidden="true">
-        <div className="absolute inset-x-0 bottom-0 flex justify-center gap-6 pb-1">
-          <PixelIcon name="flag" size={32} className="anim-float" />
-          {!collapsed ? <PixelIcon name="castle" size={40} /> : null}
-          {!collapsed ? <PixelIcon name="flag" size={32} className="anim-float" /> : null}
+      {!collapsed ? (
+        <div className="decor shrink-0 border-t-4 border-outline" aria-hidden="true">
+          <CastleGate className="block h-[96px] w-full" />
         </div>
-      </div>
+      ) : null}
       <button
         type="button"
         onClick={onLogout}

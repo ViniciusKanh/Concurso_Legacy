@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { avatarSchema } from '../domain/avatar.js';
 
 export const EDUCATION = {
   medio: 'Ensino médio',
@@ -37,6 +38,36 @@ export const GOALS = {
   outro: 'Outro objetivo',
 } as const;
 
+export const UFS = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+] as const;
+
 export const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'] as const;
 
 const keysOf = <T extends Record<string, string>>(o: T) =>
@@ -55,13 +86,7 @@ export const availabilitySchema = z.object({
 });
 export type Availability = z.infer<typeof availabilitySchema>;
 
-export const avatarSchema = z.object({
-  skin: z.enum(['clara', 'media', 'morena', 'escura']),
-  hair: z.enum(['castanho', 'preto', 'loiro', 'ruivo', 'grisalho']),
-  cape: z.enum(['rubi', 'safira', 'esmeralda', 'ametista']),
-});
-export type AvatarConfig = z.infer<typeof avatarSchema>;
-export const DEFAULT_AVATAR: AvatarConfig = { skin: 'media', hair: 'castanho', cape: 'rubi' };
+export { avatarSchema, DEFAULT_AVATAR, normalizeAvatar, type AvatarConfig } from '../domain/avatar.js';
 
 export const preferencesSchema = z.object({
   sound: z.boolean(),
@@ -86,6 +111,13 @@ export const profileUpdateSchema = z
     goal: goalSchema.nullable(),
     goalNote: z.string().trim().max(200, 'Máximo de 200 caracteres.').nullable(),
     timezone: z.string().trim().min(3).max(64),
+    fullName: z.string().trim().max(120, 'Máximo de 120 caracteres.').nullable(),
+    bio: z.string().trim().max(280, 'Máximo de 280 caracteres.').nullable(),
+    city: z.string().trim().max(80, 'Máximo de 80 caracteres.').nullable(),
+    state: z.enum(UFS).nullable(),
+    occupation: z.string().trim().max(100, 'Máximo de 100 caracteres.').nullable(),
+    studyField: z.string().trim().max(100, 'Máximo de 100 caracteres.').nullable(),
+    avatarDisplay: z.enum(['avatar', 'photo']),
   })
   .partial();
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;

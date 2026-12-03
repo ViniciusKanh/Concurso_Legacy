@@ -4,6 +4,7 @@ import { GeminiError, generateText, getModel, listGenerativeModels } from '../ai
 import { searchVideos, YouTubeError } from '../research/youtube.js';
 import { getActiveGeminiModel, setSetting } from './settings.js';
 import { recordUsage } from './usage.js';
+import { getSecretValue } from './secrets-store.js';
 
 function toHttp(e: unknown): never {
   if (e instanceof GeminiError || e instanceof YouTubeError) {
@@ -17,7 +18,7 @@ function toHttp(e: unknown): never {
 export async function labListModels(db: Db, userId: string, fetchImpl: typeof fetch = fetch) {
   const start = Date.now();
   try {
-    const models = await listGenerativeModels(fetchImpl);
+    const models = await listGenerativeModels(await getSecretValue(db, 'GEMINI_API_KEY'), fetchImpl);
     await recordUsage(db, {
       userId,
       provider: 'gemini',
@@ -47,7 +48,7 @@ export async function labSetActiveModel(
   fetchImpl: typeof fetch = fetch,
 ) {
   try {
-    const info = await getModel(model, fetchImpl);
+    const info = await getModel(await getSecretValue(db, 'GEMINI_API_KEY'), model, fetchImpl);
     if (!info.canGenerate)
       throw new HttpError(
         422,
@@ -77,7 +78,13 @@ export async function labGenerate(
     );
   const start = Date.now();
   try {
-    const r = await generateText(model, input.prompt, input.maxOutputTokens, fetchImpl);
+    const r = await generateText(
+      await getSecretValue(db, 'GEMINI_API_KEY'),
+      model,
+      input.prompt,
+      input.maxOutputTokens,
+      fetchImpl,
+    );
     const latencyMs = Date.now() - start;
     await recordUsage(db, {
       userId,
@@ -113,7 +120,7 @@ export async function labYouTubeSearch(
 ) {
   const start = Date.now();
   try {
-    const r = await searchVideos(input.q, input, fetchImpl);
+    const r = await searchVideos(await getSecretValue(db, 'YOUTUBE_API_KEY'), input.q, input, fetchImpl);
     const latencyMs = Date.now() - start;
     await recordUsage(db, {
       userId,

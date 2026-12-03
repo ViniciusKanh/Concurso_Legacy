@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /** Timestamps em ISO-8601 UTC gerados no servidor. Datas civis (prova) em AAAA-MM-DD sem fuso. */
 const createdAt = () =>
@@ -100,6 +100,15 @@ export const profiles = sqliteTable('profiles', {
   availabilityJson: text('availability_json'),
   avatarJson: text('avatar_json'),
   preferencesJson: text('preferences_json'),
+  fullName: text('full_name'),
+  bio: text('bio'),
+  city: text('city'),
+  state: text('state'),
+  occupation: text('occupation'),
+  studyField: text('study_field'),
+  avatarDisplay: text('avatar_display', { enum: ['avatar', 'photo'] })
+    .notNull()
+    .default('avatar'),
   activePositionId: text('active_position_id').references(() => positions.id, { onDelete: 'set null' }),
   onboardingCompletedAt: text('onboarding_completed_at'),
   createdAt: createdAt(),
@@ -223,4 +232,66 @@ export const aiUsage = sqliteTable(
     index('ai_usage_created_idx').on(t.createdAt),
     index('ai_usage_provider_idx').on(t.provider, t.createdAt),
   ],
+);
+
+/**
+ * Segredos de integrações cadastrados pelo administrador (D013).
+ * Valor cifrado com AES-256-GCM; a chave de cifra fica fora do banco (SECRETS_ENCRYPTION_KEY ou derivada de AUTH_SECRET).
+ * Somente os 4 últimos caracteres são guardados em claro para identificação.
+ */
+export const appSecrets = sqliteTable('app_secrets', {
+  name: text('name').primaryKey(),
+  ciphertext: text('ciphertext').notNull(),
+  iv: text('iv').notNull(),
+  tag: text('tag').notNull(),
+  keySource: text('key_source', { enum: ['dedicated', 'derived'] }).notNull(),
+  last4: text('last4').notNull(),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** Foto de perfil (já recortada/reduzida no navegador, até 400 KB), separada para não pesar as consultas de perfil. */
+export const profilePhotos = sqliteTable('profile_photos', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mime: text('mime', { enum: ['image/webp', 'image/jpeg', 'image/png'] }).notNull(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  bytes: integer('bytes').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** Oráculo (Mentor): conversas de tutoria do usuário. */
+export const oracleConversations = sqliteTable(
+  'oracle_conversations',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('oracle_conv_user_idx').on(t.userId, t.updatedAt)],
+);
+
+/** Mensagens do Oráculo. As do modelo guardam modelo e tokens para auditoria de custo. */
+export const oracleMessages = sqliteTable(
+  'oracle_messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => oracleConversations.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['user', 'model'] }).notNull(),
+    content: text('content').notNull(),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    finishReason: text('finish_reason'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('oracle_msg_conv_idx').on(t.conversationId, t.createdAt)],
 );

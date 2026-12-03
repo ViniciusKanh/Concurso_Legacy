@@ -3,6 +3,27 @@ import basePalette from '@/assets/sprites/palette.json';
 
 export type Palette = Record<string, string>;
 
+/** Converte uma grade de caracteres em caminhos SVG agrupados por cor (um <path> por cor). */
+export function spritePaths(rows: readonly string[], pal: Palette): Array<[string, string]> {
+  const byColor = new Map<string, string>();
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x]!;
+      if (ch === '.' || ch === ' ') {
+        x++;
+        continue;
+      }
+      let end = x + 1;
+      while (end < row.length && row[end] === ch) end++;
+      const color = pal[ch];
+      if (color) byColor.set(color, (byColor.get(color) ?? '') + `M${x} ${y}h${end - x}v1h-${end - x}z`);
+      x = end;
+    }
+  });
+  return [...byColor.entries()];
+}
+
 interface PixelSpriteProps {
   rows: readonly string[];
   palette?: Palette;

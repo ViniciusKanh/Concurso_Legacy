@@ -37,9 +37,17 @@ export function parseIsoDuration(iso: string | undefined): number | null {
   return Number(d ?? 0) * 86400 + Number(h ?? 0) * 3600 + Number(min ?? 0) * 60 + Number(s ?? 0);
 }
 
-async function get(path: string, params: Record<string, string>, fetchImpl: typeof fetch): Promise<unknown> {
-  const key = process.env.YOUTUBE_API_KEY?.trim();
-  if (!key) throw new YouTubeError('not_configured', 'YOUTUBE_API_KEY não configurada no servidor.');
+async function get(
+  key: string | null,
+  path: string,
+  params: Record<string, string>,
+  fetchImpl: typeof fetch,
+): Promise<unknown> {
+  if (!key)
+    throw new YouTubeError(
+      'not_configured',
+      'Chave do YouTube não configurada (cadastre no painel administrativo).',
+    );
   const qs = new URLSearchParams({ ...params, key });
   let res: Response;
   try {
@@ -72,11 +80,13 @@ async function get(path: string, params: Record<string, string>, fetchImpl: type
 
 /** Busca vídeos reais e completa com duração e permissão de incorporação (search.list + videos.list). */
 export async function searchVideos(
+  key: string | null,
   q: string,
   opts: { maxResults: number; embeddableOnly: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ results: VideoResult[] }> {
   const search = (await get(
+    key,
     'search',
     {
       part: 'snippet',
@@ -95,6 +105,7 @@ export async function searchVideos(
     .filter((id): id is string => !!id && VIDEO_ID_RE.test(id));
   if (ids.length === 0) return { results: [] };
   const details = (await get(
+    key,
     'videos',
     { part: 'snippet,contentDetails,status', id: ids.join(',') },
     fetchImpl,
@@ -133,4 +144,9 @@ export async function searchVideos(
     });
   // search.list consome a cota de buscas do projeto (limite diário próprio); videos.list usa a cota geral.
   return { results };
+}
+
+/** Valida a chave com uma chamada leve (i18nLanguages), sem usar a cota de buscas. */
+export async function validateYouTubeKey(key: string | null, fetchImpl: typeof fetch = fetch): Promise<void> {
+  await get(key, 'i18nLanguages', { part: 'snippet', hl: 'pt_BR' }, fetchImpl);
 }

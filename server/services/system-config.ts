@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { getEnv } from '../env.js';
+import { validateYouTubeKey, YouTubeError } from '../research/youtube.js';
 
 /**
  * Central de configuração do servidor (somente administradores).
@@ -102,9 +103,9 @@ export function getSystemConfig(): SystemConfigDto {
       {
         id: 'gemini',
         title: 'Inteligência artificial (Gemini API)',
-        usedFrom: 'v0.2',
+        usedFrom: 'v0.1 (Oráculo)',
         testable: true,
-        note: 'Ainda não utilizada pelas funcionalidades da v0.1; o teste apenas valida a chave e o modelo.',
+        note: 'Usada pelo Oráculo e pelo Laboratório de APIs. A chave pode ser cadastrada abaixo (fica criptografada no banco) ou no .env/Vercel.',
         vars: [
           v(
             'GEMINI_API_KEY',
@@ -116,7 +117,7 @@ export function getSystemConfig(): SystemConfigDto {
             'GEMINI_MODEL',
             false,
             false,
-            'Identificador do modelo (consulte a lista de modelos na documentação do Gemini).',
+            'Opcional: modelo padrão. O modelo ativo escolhido no Laboratório de APIs tem prioridade.',
           ),
         ],
       },
@@ -124,7 +125,7 @@ export function getSystemConfig(): SystemConfigDto {
         id: 'youtube',
         title: 'YouTube Data API',
         usedFrom: 'v0.5',
-        testable: false,
+        testable: true,
         vars: [
           v('YOUTUBE_API_KEY', true, false, 'Chave do Google Cloud com a YouTube Data API v3 habilitada.'),
         ],
@@ -149,7 +150,7 @@ export function getSystemConfig(): SystemConfigDto {
 }
 
 export interface ConnectionTestResult {
-  target: 'database' | 'gemini';
+  target: 'database' | 'gemini' | 'youtube';
   ok: boolean;
   message: string;
   latencyMs: number;
@@ -180,11 +181,12 @@ export async function testDatabase(db: Db): Promise<ConnectionTestResult> {
 export async function testGemini(
   fetchImpl: typeof fetch = fetch,
   activeModel?: string | null,
+  apiKey?: string | null,
 ): Promise<ConnectionTestResult> {
   const start = Date.now();
-  const key = process.env.GEMINI_API_KEY?.trim();
+  const key = apiKey === undefined ? process.env.GEMINI_API_KEY?.trim() : apiKey;
   const model = activeModel ?? process.env.GEMINI_MODEL?.trim();
-  if (!key) return { target: 'gemini', ok: false, message: 'GEMINI_API_KEY não configurada.', latencyMs: 0 };
+  if (!key) return { target: 'gemini', ok: false, message: 'Chave da Gemini não configurada.', latencyMs: 0 };
   if (!model)
     return {
       target: 'gemini',
@@ -235,6 +237,32 @@ export async function testGemini(
       target: 'gemini',
       ok: false,
       message: 'Não foi possível contatar a API do Gemini (rede ou tempo esgotado).',
+      latencyMs: Date.now() - start,
+    };
+  }
+}
+
+/** Valida a chave do YouTube com i18nLanguages (não consome a cota de buscas). */
+export async function testYouTube(
+  apiKey: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ConnectionTestResult> {
+  const start = Date.now();
+  if (!apiKey)
+    return { target: 'youtube', ok: false, message: 'Chave do YouTube não configurada.', latencyMs: 0 };
+  try {
+    await validateYouTubeKey(apiKey, fetchImpl);
+    return {
+      target: 'youtube',
+      ok: true,
+      message: 'Chave do YouTube válida.',
+      latencyMs: Date.now() - start,
+    };
+  } catch (e) {
+    return {
+      target: 'youtube',
+      ok: false,
+      message: e instanceof YouTubeError ? e.message : 'Falha ao validar a chave do YouTube.',
       latencyMs: Date.now() - start,
     };
   }

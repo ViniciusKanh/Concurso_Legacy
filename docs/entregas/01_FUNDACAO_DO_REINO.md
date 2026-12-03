@@ -235,3 +235,22 @@ Validar: fidelidade visual (capturas 14, 20–22 vs. protótipo "Central da Jorn
 - APIs: `GET /api/admin/config`, `POST /api/admin/config/test/:target` (admin, rate limit 20/10 min).
 - `npm run setup`: assistente de terminal que grava o `.env` local, oculta segredos, valida formatos e gera `AUTH_SECRET`.
 - Testes: 34 (novos: nenhum segredo no payload, 403 para não admin, chave Gemini fora da URL, mapeamento de erros 403/404, modelo inválido). Captura `29-admin-configuracao-1440.webp`.
+
+---
+
+## Adendo 03/12/2026 — Central fiel ao protótipo, perfil, avatar, chaves no painel e Oráculo
+
+**Pedido:** guardar as chaves na conta (painel), foto e mais dados no perfil, avatar mais rico, Central igual ao protótipo e Oráculo real (escopo escolhido: "Central + Oráculo real").
+
+**Entregue**
+- **Chaves no painel (D013):** `GEMINI_API_KEY` e `YOUTUBE_API_KEY` cadastradas em Administração › Configurações, cifradas (AES-256-GCM) na tabela `app_secrets`; interface somente escrita (mostra os 4 últimos caracteres); prioridade sobre o `.env`.
+- **Perfil:** foto (PNG/JPEG/WebP, recorte e redução no navegador, ≤ 400 KB, verificação de assinatura no servidor, servida só ao dono), escolha avatar/foto, nome completo, bio, cidade/UF, ocupação e formação.
+- **Forja do Herói:** avatar 32×40 por camadas com contorno automático — 6 tons de pele, 7 cabelos × 7 cores, olhos, 4 trajes × 7 cores primária/secundária, capa, 7 acessórios, 6 itens; Aleatório/Padrão; formato antigo convertido automaticamente.
+- **Central da Jornada:** composição do protótipo — faixa de título com data, Minha Jornada (nicho de pedra, XP, dias na jornada, concursos, horas/semana, conquistas), Concurso Principal, Desempenho Geral (anéis + últimos 7 dias, sem fingir dados), Missões com barra segmentada, Semana de Estudos, Conquistas e 7 atalhos (Oráculo em destaque; módulos futuros identificados). HUD com cenário (árvore, herói, castelo) e lema.
+- **Oráculo IA (D014):** chat com Gemini no servidor, histórico persistido, contexto do candidato tratado como dados, limites por usuário, consumo em `ai_usage`, Markdown seguro sem HTML, estados de indisponível/carregando/erro/vazio, exclusão de conversa com confirmação, layout responsivo.
+
+**Banco:** migrações `0003_segredos_painel`, `0004_perfil_foto`, `0005_oraculo` — rodar `npm run db:migrate` no Turso antes de usar.
+
+**Validação executada:** `npm run verify` (lint, typecheck, 59 testes unitários/integração, build, varredura de segredos no bundle) e E2E Playwright desktop + mobile — todos aprovados. A Gemini real não foi chamada a partir deste ambiente (sem rede para a API); os testes do Oráculo usam resposta simulada e o teste real deve ser feito pelo administrador após cadastrar a chave e escolher o modelo.
+
+**Evidências:** `docs/screenshots/31` a `35`.

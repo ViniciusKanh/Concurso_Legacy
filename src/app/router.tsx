@@ -25,6 +25,9 @@ const NewContestPage = lazy(() =>
   import('@/features/contests/NewContestPage').then((m) => ({ default: m.NewContestPage })),
 );
 const HeroPage = lazy(() => import('@/features/hero/HeroPage').then((m) => ({ default: m.HeroPage })));
+const OraclePage = lazy(() =>
+  import('@/features/oracle/OraclePage').then((m) => ({ default: m.OraclePage })),
+);
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -94,6 +97,7 @@ export const router = createBrowserRouter([
           { path: 'concursos', element: <ContestsPage /> },
           { path: 'concursos/novo', element: <NewContestPage /> },
           { path: 'heroi', element: <HeroPage /> },
+          { path: 'oraculo', element: <OraclePage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
           { path: 'perfil', element: <Navigate to="/app/configuracoes" replace /> },
           ...FUTURE_ITEMS.map((i) => ({ path: i.to.replace('/app/', ''), element: <FuturePage /> })),

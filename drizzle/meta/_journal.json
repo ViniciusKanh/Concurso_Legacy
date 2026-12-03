@@ -22,6 +22,27 @@
       "when": 1796318536038,
       "tag": "0002_laboratorio_apis",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796322060937,
+      "tag": "0003_segredos_painel",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796322509252,
+      "tag": "0004_perfil_foto",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796322997043,
+      "tag": "0005_oraculo",
+      "breakpoints": true
     }
   ]
 }

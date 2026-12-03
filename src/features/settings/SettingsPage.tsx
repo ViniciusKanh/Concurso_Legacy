@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { EDUCATION, EXPERIENCE, GOALS, INTEREST_AREAS, type Preferences } from '@shared/schemas/profile';
+import { EDUCATION, EXPERIENCE, GOALS, INTEREST_AREAS, UFS, type Preferences } from '@shared/schemas/profile';
 import type { ProfileDto } from '@shared/api';
 import { api, ApiRequestError, errorMessage, fieldErrors } from '@/lib/api';
 import { keys, useLogout, useProfile, useSession } from '@/lib/session';
@@ -44,6 +44,12 @@ function ProfileTab({ p }: { p: ProfileDto }) {
     interests: In[];
     goal: Go | null;
     goalNote: string;
+    fullName: string;
+    bio: string;
+    city: string;
+    state: string;
+    occupation: string;
+    studyField: string;
   }>({
     displayName: p.displayName,
     timezone: p.timezone,
@@ -52,13 +58,28 @@ function ProfileTab({ p }: { p: ProfileDto }) {
     interests: p.interests as In[],
     goal: (p.goal as Go) ?? null,
     goalNote: p.goalNote ?? '',
+    fullName: p.fullName ?? '',
+    bio: p.bio ?? '',
+    city: p.city ?? '',
+    state: p.state ?? '',
+    occupation: p.occupation ?? '',
+    studyField: p.studyField ?? '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const m = useMutation({
     mutationFn: () =>
       api<ProfileDto>('/api/profile', {
         method: 'PATCH',
-        body: { ...f, goalNote: f.goalNote.trim() || null },
+        body: {
+          ...f,
+          goalNote: f.goalNote.trim() || null,
+          fullName: f.fullName.trim() || null,
+          bio: f.bio.trim() || null,
+          city: f.city.trim() || null,
+          state: f.state || null,
+          occupation: f.occupation.trim() || null,
+          studyField: f.studyField.trim() || null,
+        },
       }),
     onSuccess: (d) => saved(d, 'Perfil atualizado.'),
     onError: (e) => setErrors(fieldErrors(e)),
@@ -103,6 +124,38 @@ function ProfileTab({ p }: { p: ProfileDto }) {
           )}
         </FormField>
       </div>
+      <fieldset className="grid gap-3 border-2 border-parchment-3 bg-[#fbf3de] p-3 sm:grid-cols-2">
+        <legend className="px-1 font-display text-lg font-bold">Sobre você</legend>
+        <FormField label="Nome completo (opcional)" error={errors.fullName}>
+          {({ id, describedBy, invalid }) => <Input id={id} value={f.fullName} maxLength={120} autoComplete="name" onChange={(e) => setF({ ...f, fullName: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+        </FormField>
+        <FormField label="Ocupação atual" error={errors.occupation}>
+          {({ id, describedBy, invalid }) => <Input id={id} value={f.occupation} maxLength={100} placeholder="Ex.: Analista de dados" onChange={(e) => setF({ ...f, occupation: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+        </FormField>
+        <FormField label="Cidade" error={errors.city}>
+          {({ id, describedBy, invalid }) => <Input id={id} value={f.city} maxLength={80} autoComplete="address-level2" onChange={(e) => setF({ ...f, city: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+        </FormField>
+        <FormField label="Estado (UF)" error={errors.state}>
+          {({ id, describedBy }) => (
+            <Select id={id} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} aria-describedby={describedBy}>
+              <option value="">Não informar</option>
+              {UFS.map((uf) => (
+                <option key={uf} value={uf}>
+                  {uf}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+        <FormField label="Curso / área de formação" error={errors.studyField} className="sm:col-span-2">
+          {({ id, describedBy, invalid }) => <Input id={id} value={f.studyField} maxLength={100} placeholder="Ex.: Engenharia de Computação" onChange={(e) => setF({ ...f, studyField: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+        </FormField>
+        <FormField label="Lema ou apresentação" hint={`${f.bio.length}/280`} error={errors.bio} className="sm:col-span-2">
+          {({ id, describedBy, invalid }) => (
+            <textarea id={id} className="pixel-input min-h-[80px]" maxLength={280} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid || undefined} />
+          )}
+        </FormField>
+      </fieldset>
       <ChoiceGrid
         legend="Formação"
         options={EDUCATION}

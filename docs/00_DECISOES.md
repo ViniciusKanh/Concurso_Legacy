@@ -41,3 +41,19 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Contexto:** necessidade de um local, acessível ao administrador, para cadastrar chave Gemini, Turso e demais integrações.
 - **Decisão:** segredos não são digitados no navegador nem gravados no banco (regra de `08_BANCO_DE_DADOS`; além disso, as credenciais do Turso não podem estar dentro do próprio Turso). Local: `.env` via `npm run setup`; preview/produção: Environment Variables da Vercel. O painel `/admin › Configuração do servidor` mostra se cada variável está definida (sem valores) e testa banco e Gemini.
 - **Consequência:** alterar uma chave exige reiniciar o servidor local ou novo deploy na Vercel.
+- **Situação:** parcialmente substituída pela D013 para as chaves Gemini e YouTube.
+
+## D013 — Chaves de integração cadastradas pelo painel (substitui parcialmente a D012)
+
+- **Data:** 03/12/2026 · **Autor:** Vinicius.
+- **Contexto:** o administrador quer configurar e guardar as chaves na própria conta, sem editar `.env` nem refazer deploy.
+- **Decisão:** `GEMINI_API_KEY` e `YOUTUBE_API_KEY` podem ser cadastradas em **Administração › Configurações** e ficam na tabela `app_secrets` (migração `0003`), cifradas com AES-256-GCM. A chave de cifra fica fora do banco: `SECRETS_ENCRYPTION_KEY` (recomendada) ou derivada de `AUTH_SECRET` via HKDF. A interface é somente escrita: o navegador nunca recebe o valor, apenas os 4 últimos caracteres e a origem (`painel` ou `env`). O valor do painel tem prioridade sobre o ambiente; remover do painel volta a usar o `.env`/Vercel.
+- **Permanece no ambiente:** credenciais do Turso, `AUTH_SECRET` e `SECRETS_ENCRYPTION_KEY` — o servidor precisa delas antes de abrir o banco.
+- **Consequências:** exceção explícita à regra "segredos não vão para o banco" de `08_BANCO_DE_DADOS`; trocar `AUTH_SECRET` sem `SECRETS_ENCRYPTION_KEY` torna as chaves cifradas ilegíveis (o painel sinaliza "ilegível" e pede novo cadastro). Alterações são auditadas sem o valor.
+
+## D014 — Oráculo (Mentor) entregue antecipadamente, de forma mínima
+
+- **Data:** 03/12/2026 · **Autor:** Vinicius (escopo "Central + Oráculo real").
+- **Decisão:** o Oráculo sai da v0.7 para uma primeira versão funcional: chat com Gemini no servidor, histórico persistido (`oracle_conversations`, `oracle_messages`, migração `0005`), modelo ativo escolhido no Laboratório, contexto mínimo do candidato (nome, concurso principal, disponibilidade) tratado como dados na instrução de sistema, prompt versionado (`mentor-v1`), limites de 6 mensagens/min e 100/dia por usuário, registro em `ai_usage`, conversas incluídas em exportação e exclusão de conta.
+- **Ainda não inclui:** contexto de aulas/edital (dependem de v0.2–v0.5), citação de fontes verificadas, streaming e bloqueio automático durante avaliações (não há avaliações formais ainda; a regra está na instrução de sistema e será reforçada no servidor quando a Arena existir).
+- **Renderização:** respostas exibidas por um renderizador Markdown próprio que gera somente elementos React (sem `dangerouslySetInnerHTML`, sem HTML, imagens ou links clicáveis).

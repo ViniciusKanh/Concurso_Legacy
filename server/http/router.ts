@@ -15,10 +15,25 @@ import * as contestsSvc from '../services/contests.js';
 import * as account from '../services/account.js';
 import { getDashboard } from '../services/dashboard.js';
 import { getAdminOverview } from '../services/admin.js';
-import { getSystemConfig, testDatabase, testGemini } from '../services/system-config.js';
+import { getSystemConfig, testDatabase, testGemini, testYouTube } from '../services/system-config.js';
+import {
+  deleteSecret,
+  getSecretStatus,
+  getSecretValue,
+  isManagedSecret,
+  MANAGED_SECRETS,
+  setSecret,
+} from '../services/secrets-store.js';
 import { labGenerate, labListModels, labSetActiveModel, labYouTubeSearch } from '../services/lab.js';
 import { getActiveGeminiModel } from '../services/settings.js';
-import { geminiTestSchema, setGeminiModelSchema, youtubeSearchSchema } from '../../shared/schemas/admin.js';
+import * as oracle from '../services/oracle.js';
+import { oracleSendSchema } from '../../shared/schemas/oracle.js';
+import {
+  geminiTestSchema,
+  secretValueSchema,
+  setGeminiModelSchema,
+  youtubeSearchSchema,
+} from '../../shared/schemas/admin.js';
 import {
   deleteAccountSchema,
   forgotPasswordSchema,
@@ -54,11 +69,18 @@ interface Route {
   pattern: RegExp;
   keys: string[];
   auth: boolean;
+  /** Corpo binário (ex.: imagem) com limite próprio, em vez de JSON. */
+  rawMaxBytes?: number;
   handler: Handler;
 }
 
 const routes: Route[] = [];
-function route(method: string, path: string, opts: { auth: boolean }, handler: Handler) {
+function route(
+  method: string,
+  path: string,
+  opts: { auth: boolean; rawMaxBytes?: number },
+  handler: Handler,
+) {
   const keys: string[] = [];
   const pattern = new RegExp(
     '^' +
@@ -68,7 +90,7 @@ function route(method: string, path: string, opts: { auth: boolean }, handler: H
       }) +
       '/?$',
   );
-  routes.push({ method, pattern, keys, auth: opts.auth, handler });
+  routes.push({ method, pattern, keys, auth: opts.auth, rawMaxBytes: opts.rawMaxBytes, handler });
 }
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
@@ -178,6 +200,39 @@ route('PUT', '/api/profile/avatar', { auth: true }, async ({ ctx, db, session, b
 route('PUT', '/api/profile/preferences', { auth: true }, async ({ ctx, db, session, body }) =>
   ok(ctx, await profile.setPreferences(db, requireUser(session).id, parse(preferencesSchema, body))),
 );
+route(
+  'PUT',
+  '/api/profile/photo',
+  { auth: true, rawMaxBytes: profile.PHOTO_MAX_BYTES },
+  async ({ request, ctx, db, session, body }) => {
+    const user = requireUser(session);
+    await consumeRateLimit(db, `photo:${user.id}`, 20, 3600);
+    return ok(
+      ctx,
+      await profile.setPhoto(db, user.id, body as Uint8Array, request.headers.get('content-type') ?? ''),
+    );
+  },
+);
+route('DELETE', '/api/profile/photo', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await profile.deletePhoto(db, requireUser(session).id)),
+);
+// Foto servida somente ao próprio dono (sessão), sem cache compartilhado.
+route('GET', '/api/profile/photo', { auth: true }, async ({ request, ctx, db, session }) => {
+  const photo = await profile.getPhoto(db, requireUser(session).id);
+  if (!photo) throw notFound('Sem foto de perfil.');
+  const etag = `"${photo.updatedAt}"`;
+  const headers = new Headers({
+    'content-type': photo.mime,
+    'cache-control': 'private, max-age=0, must-revalidate',
+    etag,
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'",
+    'x-request-id': ctx.requestId,
+  });
+  for (const c of ctx.cookies) headers.append('set-cookie', c);
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(new Uint8Array(photo.data), { status: 200, headers });
+});
 route('POST', '/api/onboarding/complete', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await profile.completeOnboarding(db, requireUser(session).id)),
 );
@@ -225,9 +280,10 @@ route('GET', '/api/admin/overview', { auth: true }, async ({ ctx, db, session })
   return ok(ctx, await getAdminOverview(db));
 });
 
-route('GET', '/api/admin/config', { auth: true }, async ({ ctx, session }) => {
+route('GET', '/api/admin/config', { auth: true }, async ({ ctx, db, session }) => {
   requireAdmin(session);
-  return ok(ctx, getSystemConfig());
+  const secrets = await Promise.all(MANAGED_SECRETS.map((n) => getSecretStatus(db, n)));
+  return ok(ctx, { ...getSystemConfig(), secrets });
 });
 
 route('POST', '/api/admin/config/test/:target', { auth: true }, async ({ ctx, db, session, params }) => {
@@ -235,11 +291,62 @@ route('POST', '/api/admin/config/test/:target', { auth: true }, async ({ ctx, db
   await consumeRateLimit(db, `config-test:${admin.id}`, 20, 600);
   const target = params.target;
   if (target === 'database') return ok(ctx, await testDatabase(db));
-  if (target === 'gemini') return ok(ctx, await testGemini(fetch, (await getActiveGeminiModel(db)).model));
+  if (target === 'gemini')
+    return ok(
+      ctx,
+      await testGemini(
+        fetch,
+        (await getActiveGeminiModel(db)).model,
+        await getSecretValue(db, 'GEMINI_API_KEY'),
+      ),
+    );
+  if (target === 'youtube') return ok(ctx, await testYouTube(await getSecretValue(db, 'YOUTUBE_API_KEY')));
   throw notFound('Teste inexistente.');
 });
 
+// Segredos de integração: somente escrita (o valor nunca volta ao navegador).
+route('PUT', '/api/admin/secrets/:name', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const admin = requireAdmin(session);
+  const name = params.name ?? '';
+  if (!isManagedSecret(name)) throw notFound('Segredo não gerenciável pelo painel.');
+  const { value } = parse(secretValueSchema, body);
+  await consumeRateLimit(db, `secret-set:${admin.id}`, 20, 600);
+  await setSecret(db, name, value, admin.id);
+  return ok(ctx, await getSecretStatus(db, name));
+});
+
+route('DELETE', '/api/admin/secrets/:name', { auth: true }, async ({ ctx, db, session, params }) => {
+  const admin = requireAdmin(session);
+  const name = params.name ?? '';
+  if (!isManagedSecret(name)) throw notFound('Segredo não gerenciável pelo painel.');
+  await deleteSecret(db, name, admin.id);
+  return ok(ctx, await getSecretStatus(db, name));
+});
+
 // ---------- Laboratório de APIs (admin) ----------
+// ---------- Oráculo (Mentor) ----------
+route('GET', '/api/oracle/status', { auth: true }, async ({ ctx, db, session }) => {
+  requireUser(session);
+  return ok(ctx, await oracle.getOracleStatus(db));
+});
+route('GET', '/api/oracle/conversations', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await oracle.listConversations(db, requireUser(session).id)),
+);
+route('GET', '/api/oracle/conversations/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await oracle.getConversation(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('DELETE', '/api/oracle/conversations/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await oracle.deleteConversation(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('POST', '/api/oracle/messages', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(oracleSendSchema, body);
+  // Controle de consumo de IA por usuário: rajada curta e teto diário.
+  await consumeRateLimit(db, `oracle:min:${user.id}`, 6, 60);
+  await consumeRateLimit(db, `oracle:day:${user.id}`, 100, 86400);
+  return ok(ctx, await oracle.sendMessage(db, user.id, input));
+});
+
 route('GET', '/api/admin/lab/gemini/models', { auth: true }, async ({ ctx, db, session }) => {
   const admin = requireAdmin(session);
   await consumeRateLimit(db, `lab-models:${admin.id}`, 20, 600);
@@ -262,6 +369,15 @@ route('POST', '/api/admin/lab/youtube/search', { auth: true }, async ({ ctx, db,
   await consumeRateLimit(db, `lab-youtube:${admin.id}`, 10, 600);
   return ok(ctx, await labYouTubeSearch(db, admin.id, input));
 });
+
+async function readRawBody(request: Request, max: number): Promise<Uint8Array> {
+  const len = Number(request.headers.get('content-length') ?? '0');
+  if (len > max) throw new HttpError(413, 'payload_too_large', 'Arquivo muito grande.');
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (buf.length > max) throw new HttpError(413, 'payload_too_large', 'Arquivo muito grande.');
+  if (buf.length === 0) throw new HttpError(400, 'empty_body', 'Arquivo vazio.');
+  return buf;
+}
 
 async function readJsonBody(request: Request): Promise<unknown> {
   const m = request.method.toUpperCase();
@@ -315,7 +431,9 @@ export async function handleApiRequest(request: Request): Promise<Response> {
     const m = matched.pattern.exec(url.pathname)!;
     const params: Record<string, string> = {};
     matched.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1]!)));
-    const body = await readJsonBody(request);
+    const body = matched.rawMaxBytes
+      ? await readRawBody(request, matched.rawMaxBytes)
+      : await readJsonBody(request);
     return await matched.handler({
       request,
       ctx,

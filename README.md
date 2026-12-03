@@ -43,7 +43,9 @@ npm run setup      # assistente: pergunta cada chave, oculta a digitação e gra
 npm run db:migrate # se informou o Turso: cria as tabelas no banco remoto
 ```
 
-Depois de reiniciar o `npm run dev`, confira em **Painel Administrativo › Configuração do servidor** se cada variável aparece como configurada e use **Testar conexão**. Os valores nunca são exibidos. Em preview/produção, cadastre as mesmas variáveis em Vercel › Project › Settings › Environment Variables.
+Depois de reiniciar o `npm run dev`, confira em **Painel Administrativo › Configurações** se cada variável aparece como configurada e use **Testar conexão**. Os valores nunca são exibidos. Em preview/produção, cadastre as variáveis do servidor em Vercel › Project › Settings › Environment Variables.
+
+**Gemini e YouTube direto no painel (D013):** em **Painel Administrativo › Configurações**, use **Cadastrar/Substituir chave**. A chave é cifrada (AES-256-GCM) e guardada no banco do ambiente; o navegador só vê os 4 últimos caracteres. O valor do painel tem prioridade sobre o `.env`. Turso, `AUTH_SECRET` e `SECRETS_ENCRYPTION_KEY` continuam obrigatoriamente no ambiente. Defina `SECRETS_ENCRYPTION_KEY` (32 bytes em base64) para poder trocar o `AUTH_SECRET` sem perder as chaves cadastradas.
 
 ## Laboratório de APIs (admin)
 
@@ -52,6 +54,16 @@ Em **Painel Administrativo › Laboratório de APIs**:
 - **Gemini:** "Carregar modelos da conta" lista, direto da API, os modelos que a sua chave pode usar com `generateContent`. "Usar este" valida o modelo e o grava como **modelo ativo** no banco do ambiente atual (prioridade sobre `GEMINI_MODEL`). Em produção, faça a escolha no painel de produção. Há um prompt de teste que mostra resposta, tokens (entrada, saída, raciocínio) e latência.
 - **YouTube:** busca real de videoaulas (pt-BR), com duração, permissão de incorporação e pré-visualização no player oficial (`youtube-nocookie.com`).
 - Cada chamada fica registrada na tabela `ai_usage` (sem prompts nem chaves) e há limite de 10 testes a cada 10 minutos por administrador.
+
+## Oráculo IA
+
+Chat de tutoria em **/app/oraculo**, com a Gemini chamada somente no servidor. Requer a chave Gemini (painel ou `.env`) e um **modelo ativo** escolhido no Laboratório de APIs; sem isso, a tela mostra que o Oráculo está "adormecido". As conversas ficam no banco (migração `0005`), podem ser apagadas pelo usuário e entram na exportação/exclusão de conta. Limites: 6 mensagens por minuto e 100 por dia por usuário.
+
+## Meu Herói (perfil, foto e avatar)
+
+- **Forja do Herói:** avatar em pixel art por camadas — pele, cabelo (7 estilos, 7 cores), olhos, traje (cavaleiro, mago, guardião, erudito) com cores primária/secundária, capa, acessório e item; botões Aleatório e Padrão.
+- **Retrato:** envio de foto (PNG, JPEG ou WebP), recortada em quadrado e reduzida no navegador (sem metadados de localização), até 400 KB, servida só ao dono. É possível escolher se o jogo exibe o avatar ou a foto.
+- **Sobre mim:** nome completo, bio, cidade/UF, ocupação e formação, editáveis em Configurações › Perfil.
 
 ## Primeiro acesso e administrador
 

@@ -13,7 +13,8 @@ export class GeminiError extends Error {
       | 'rate_limited'
       | 'bad_request'
       | 'network'
-      | 'upstream',
+      | 'upstream'
+      | 'blocked',
     message: string,
   ) {
     super(message);
@@ -31,12 +32,6 @@ export interface GeminiModelInfo {
 
 export const MODEL_ID_RE = /^[a-zA-Z0-9.\-_]{2,120}$/;
 
-function apiKey(): string {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) throw new GeminiError('not_configured', 'GEMINI_API_KEY não configurada no servidor.');
-  return key;
-}
-
 function mapStatus(status: number): GeminiError {
   if (status === 400)
     return new GeminiError(
@@ -52,24 +47,25 @@ function mapStatus(status: number): GeminiError {
 }
 
 async function call(
+  key: string | null,
   path: string,
   init: RequestInit,
   fetchImpl: typeof fetch,
   timeoutMs = 20_000,
 ): Promise<unknown> {
+  if (!key)
+    throw new GeminiError(
+      'not_configured',
+      'Chave da Gemini não configurada (cadastre no Painel Administrativo).',
+    );
   let res: Response;
   try {
     res = await fetchImpl(`${BASE}/${path}`, {
       ...init,
-      headers: {
-        'x-goog-api-key': apiKey(),
-        'content-type': 'application/json',
-        ...(init.headers as Record<string, string> | undefined),
-      },
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch (e) {
-    if (e instanceof GeminiError) throw e;
+  } catch {
     throw new GeminiError('network', 'Não foi possível contatar a Gemini API (rede ou tempo esgotado).');
   }
   if (!res.ok) throw mapStatus(res.status);
@@ -86,28 +82,34 @@ interface RawModel {
   supportedGenerationMethods?: string[];
 }
 
+function toInfo(id: string, m: RawModel): GeminiModelInfo {
+  return {
+    id,
+    displayName: m.displayName ?? id,
+    description: (m.description ?? '').slice(0, 300),
+    inputTokenLimit: m.inputTokenLimit ?? null,
+    outputTokenLimit: m.outputTokenLimit ?? null,
+    thinking: Boolean(m.thinking),
+  };
+}
+
 /** Lista os modelos da conta que suportam generateContent (dados reais da API, sem lista fixa). */
-export async function listGenerativeModels(fetchImpl: typeof fetch = fetch): Promise<GeminiModelInfo[]> {
+export async function listGenerativeModels(
+  key: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GeminiModelInfo[]> {
   const out: GeminiModelInfo[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < 5; page++) {
     const qs = new URLSearchParams({ pageSize: '1000', ...(pageToken ? { pageToken } : {}) });
-    const body = (await call(`models?${qs}`, { method: 'GET' }, fetchImpl)) as {
+    const body = (await call(key, `models?${qs}`, { method: 'GET' }, fetchImpl)) as {
       models?: RawModel[];
       nextPageToken?: string;
     };
     for (const m of body.models ?? []) {
       if (!m.name || !m.supportedGenerationMethods?.includes('generateContent')) continue;
       const id = m.name.replace(/^models\//, '');
-      if (!MODEL_ID_RE.test(id)) continue;
-      out.push({
-        id,
-        displayName: m.displayName ?? id,
-        description: (m.description ?? '').slice(0, 300),
-        inputTokenLimit: m.inputTokenLimit ?? null,
-        outputTokenLimit: m.outputTokenLimit ?? null,
-        thinking: Boolean(m.thinking),
-      });
+      if (MODEL_ID_RE.test(id)) out.push(toInfo(id, m));
     }
     pageToken = body.nextPageToken;
     if (!pageToken) break;
@@ -116,20 +118,21 @@ export async function listGenerativeModels(fetchImpl: typeof fetch = fetch): Pro
 }
 
 export async function getModel(
+  key: string | null,
   model: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<GeminiModelInfo & { canGenerate: boolean }> {
   if (!MODEL_ID_RE.test(model)) throw new GeminiError('bad_request', 'Identificador de modelo inválido.');
-  const m = (await call(`models/${model}`, { method: 'GET' }, fetchImpl)) as RawModel;
+  const m = (await call(key, `models/${model}`, { method: 'GET' }, fetchImpl)) as RawModel;
   return {
-    id: model,
-    displayName: m.displayName ?? model,
-    description: (m.description ?? '').slice(0, 300),
-    inputTokenLimit: m.inputTokenLimit ?? null,
-    outputTokenLimit: m.outputTokenLimit ?? null,
-    thinking: Boolean(m.thinking),
+    ...toInfo(model, m),
     canGenerate: Boolean(m.supportedGenerationMethods?.includes('generateContent')),
   };
+}
+
+export interface ChatTurn {
+  role: 'user' | 'model';
+  text: string;
 }
 
 export interface GenerateResult {
@@ -144,21 +147,28 @@ export interface GenerateResult {
   };
 }
 
-/** Geração de texto simples (usado pelo laboratório). maxOutputTokens limita custo. */
-export async function generateText(
+/** Geração com histórico e instrução de sistema. maxOutputTokens limita custo. */
+export async function generate(
+  key: string | null,
   model: string,
-  prompt: string,
-  maxOutputTokens: number,
+  input: { turns: ChatTurn[]; systemInstruction?: string; maxOutputTokens: number; temperature?: number },
   fetchImpl: typeof fetch = fetch,
 ): Promise<GenerateResult> {
   if (!MODEL_ID_RE.test(model)) throw new GeminiError('bad_request', 'Identificador de modelo inválido.');
   const body = (await call(
+    key,
     `models/${model}:generateContent`,
     {
       method: 'POST',
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens },
+        ...(input.systemInstruction
+          ? { systemInstruction: { parts: [{ text: input.systemInstruction }] } }
+          : {}),
+        contents: input.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+        generationConfig: {
+          maxOutputTokens: input.maxOutputTokens,
+          ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
+        },
       }),
     },
     fetchImpl,
@@ -168,6 +178,7 @@ export async function generateText(
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       finishReason?: string;
     }>;
+    promptFeedback?: { blockReason?: string };
     usageMetadata?: {
       promptTokenCount?: number;
       candidatesTokenCount?: number;
@@ -175,6 +186,8 @@ export async function generateText(
       totalTokenCount?: number;
     };
   };
+  if (body.promptFeedback?.blockReason)
+    throw new GeminiError('blocked', 'A mensagem foi bloqueada pelos filtros de segurança do Gemini.');
   const cand = body.candidates?.[0];
   const text = (cand?.content?.parts ?? [])
     .filter((p) => !p.thought)
@@ -193,4 +206,14 @@ export async function generateText(
       totalTokens: u.totalTokenCount ?? null,
     },
   };
+}
+
+export function generateText(
+  key: string | null,
+  model: string,
+  prompt: string,
+  maxOutputTokens: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GenerateResult> {
+  return generate(key, model, { turns: [{ role: 'user', text: prompt }], maxOutputTokens }, fetchImpl);
 }
