@@ -189,3 +189,38 @@ export const rateLimits = sqliteTable('rate_limits', {
   windowStart: integer('window_start').notNull(),
   count: integer('count').notNull(),
 });
+
+/**
+ * Configurações NÃO secretas editáveis pelo administrador (ex.: modelo Gemini ativo).
+ * Segredos nunca ficam aqui (D012): apenas em variáveis de ambiente.
+ */
+export const systemSettings = sqliteTable('system_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** Consumo de IA para controle de custos (11_INTEGRACAO_GEMINI / 08_BANCO_DE_DADOS). */
+export const aiUsage = sqliteTable(
+  'ai_usage',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    provider: text('provider', { enum: ['gemini', 'youtube'] }).notNull(),
+    operation: text('operation').notNull(),
+    model: text('model'),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    thoughtsTokens: integer('thoughts_tokens'),
+    quotaUnits: integer('quota_units'),
+    status: text('status', { enum: ['ok', 'error'] }).notNull(),
+    errorCode: text('error_code'),
+    latencyMs: integer('latency_ms').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('ai_usage_created_idx').on(t.createdAt),
+    index('ai_usage_provider_idx').on(t.provider, t.createdAt),
+  ],
+);

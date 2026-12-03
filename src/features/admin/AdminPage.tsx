@@ -5,6 +5,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PageHeader, Tabs } from '@/components/ui/Navigation';
 import { ConfigPanel } from './ConfigPanel';
+import { ApiLab } from './ApiLab';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/Feedback';
@@ -107,6 +108,7 @@ export function AdminPage() {
         items={[
           { id: 'geral', label: 'Visão geral', icon: 'chart', content: <Overview /> },
           { id: 'config', label: 'Configuração do servidor', icon: 'gear', content: <ConfigPanel /> },
+          { id: 'lab', label: 'Laboratório de APIs', icon: 'wizard', content: <ApiLab /> },
         ]}
       />
     </>

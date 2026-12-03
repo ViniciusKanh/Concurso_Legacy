@@ -1,6 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
+  aiUsage,
   auditEvents,
   authTokens,
   contests,
@@ -8,6 +9,7 @@ import {
   profiles,
   progressEvents,
   sessions,
+  systemSettings,
   userAchievements,
   users,
   xpEvents,
@@ -67,6 +69,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
     await tx.delete(authTokens).where(eq(authTokens.userId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));
     await tx.update(auditEvents).set({ actorId: null }).where(eq(auditEvents.actorId, userId));
+    await tx.update(aiUsage).set({ userId: null }).where(eq(aiUsage.userId, userId));
+    await tx.update(systemSettings).set({ updatedBy: null }).where(eq(systemSettings.updatedBy, userId));
     await tx.delete(users).where(eq(users.id, userId));
   });
   await audit(db, { actorId: null, action: 'account.deleted', resourceType: 'user', resourceId: userId });

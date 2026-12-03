@@ -15,6 +15,13 @@
       "when": 1796317462605,
       "tag": "0001_papel_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796318536038,
+      "tag": "0002_laboratorio_apis",
+      "breakpoints": true
     }
   ]
 }

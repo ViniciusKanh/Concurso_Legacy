@@ -16,6 +16,9 @@ import * as account from '../services/account.js';
 import { getDashboard } from '../services/dashboard.js';
 import { getAdminOverview } from '../services/admin.js';
 import { getSystemConfig, testDatabase, testGemini } from '../services/system-config.js';
+import { labGenerate, labListModels, labSetActiveModel, labYouTubeSearch } from '../services/lab.js';
+import { getActiveGeminiModel } from '../services/settings.js';
+import { geminiTestSchema, setGeminiModelSchema, youtubeSearchSchema } from '../../shared/schemas/admin.js';
 import {
   deleteAccountSchema,
   forgotPasswordSchema,
@@ -232,8 +235,32 @@ route('POST', '/api/admin/config/test/:target', { auth: true }, async ({ ctx, db
   await consumeRateLimit(db, `config-test:${admin.id}`, 20, 600);
   const target = params.target;
   if (target === 'database') return ok(ctx, await testDatabase(db));
-  if (target === 'gemini') return ok(ctx, await testGemini());
+  if (target === 'gemini') return ok(ctx, await testGemini(fetch, (await getActiveGeminiModel(db)).model));
   throw notFound('Teste inexistente.');
+});
+
+// ---------- Laboratório de APIs (admin) ----------
+route('GET', '/api/admin/lab/gemini/models', { auth: true }, async ({ ctx, db, session }) => {
+  const admin = requireAdmin(session);
+  await consumeRateLimit(db, `lab-models:${admin.id}`, 20, 600);
+  return ok(ctx, await labListModels(db, admin.id));
+});
+route('PUT', '/api/admin/settings/gemini-model', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const { model } = parse(setGeminiModelSchema, body);
+  return ok(ctx, await labSetActiveModel(db, admin.id, model));
+});
+route('POST', '/api/admin/lab/gemini/generate', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const input = parse(geminiTestSchema, body);
+  await consumeRateLimit(db, `lab-gemini:${admin.id}`, 10, 600);
+  return ok(ctx, await labGenerate(db, admin.id, input));
+});
+route('POST', '/api/admin/lab/youtube/search', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const input = parse(youtubeSearchSchema, body);
+  await consumeRateLimit(db, `lab-youtube:${admin.id}`, 10, 600);
+  return ok(ctx, await labYouTubeSearch(db, admin.id, input));
 });
 
 async function readJsonBody(request: Request): Promise<unknown> {

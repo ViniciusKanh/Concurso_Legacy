@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const geminiModelIdSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/^models\//, ''))
+  .pipe(z.string().regex(/^[a-zA-Z0-9.\-_]{2,120}$/, 'Identificador de modelo inválido.'));
+
+export const setGeminiModelSchema = z.object({ model: geminiModelIdSchema });
+
+export const geminiTestSchema = z.object({
+  prompt: z.string().trim().min(1, 'Escreva um prompt.').max(2000, 'Máximo de 2.000 caracteres.'),
+  model: geminiModelIdSchema.optional(),
+  maxOutputTokens: z.number().int().min(16).max(2048).optional().default(512),
+});
+
+export const youtubeSearchSchema = z.object({
+  q: z.string().trim().min(2, 'Digite ao menos 2 caracteres.').max(150, 'Máximo de 150 caracteres.'),
+  maxResults: z.number().int().min(1).max(10).optional().default(5),
+  embeddableOnly: z.boolean().optional().default(true),
+});

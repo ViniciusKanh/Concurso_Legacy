@@ -32,7 +32,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm run dev            # http://localhost:5173 (frontend + API no mesmo servidor)
 ```
 
-Sem `TURSO_DATABASE_URL`, o desenvolvimento usa um banco libSQL local em `.data/dev.db` (mesmo motor do Turso), migrado automaticamente na primeira chamada à API. Com `AUTH_DEV_EMAIL_LOG=true`, links de verificação e recuperação de senha aparecem no terminal (nenhum provedor de e-mail configurado ainda).
+Se o `.env` apontar para o Turso, rode `npm run db:migrate` antes do `npm run dev` (o servidor avisa quando faltar migração). Sem `TURSO_DATABASE_URL`, o desenvolvimento usa um banco libSQL local em `.data/dev.db` (mesmo motor do Turso), migrado automaticamente na primeira chamada à API. Com `AUTH_DEV_EMAIL_LOG=true`, links de verificação e recuperação de senha aparecem no terminal (nenhum provedor de e-mail configurado ainda).
 
 > No Windows, se `node_modules` tiver sido instalado em outro sistema, execute `npm ci` novamente (o cliente libSQL usa binário nativo por plataforma).
 
@@ -44,6 +44,14 @@ npm run db:migrate # se informou o Turso: cria as tabelas no banco remoto
 ```
 
 Depois de reiniciar o `npm run dev`, confira em **Painel Administrativo › Configuração do servidor** se cada variável aparece como configurada e use **Testar conexão**. Os valores nunca são exibidos. Em preview/produção, cadastre as mesmas variáveis em Vercel › Project › Settings › Environment Variables.
+
+## Laboratório de APIs (admin)
+
+Em **Painel Administrativo › Laboratório de APIs**:
+
+- **Gemini:** "Carregar modelos da conta" lista, direto da API, os modelos que a sua chave pode usar com `generateContent`. "Usar este" valida o modelo e o grava como **modelo ativo** no banco do ambiente atual (prioridade sobre `GEMINI_MODEL`). Em produção, faça a escolha no painel de produção. Há um prompt de teste que mostra resposta, tokens (entrada, saída, raciocínio) e latência.
+- **YouTube:** busca real de videoaulas (pt-BR), com duração, permissão de incorporação e pré-visualização no player oficial (`youtube-nocookie.com`).
+- Cada chamada fica registrada na tabela `ai_usage` (sem prompts nem chaves) e há limite de 10 testes a cada 10 minutos por administrador.
 
 ## Primeiro acesso e administrador
 

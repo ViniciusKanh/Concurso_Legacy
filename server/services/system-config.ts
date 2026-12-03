@@ -177,12 +177,21 @@ export async function testDatabase(db: Db): Promise<ConnectionTestResult> {
 }
 
 /** Valida a chave e o modelo com models.get (corpo vazio, sem geração de conteúdo). A chave vai no cabeçalho, nunca na URL. */
-export async function testGemini(fetchImpl: typeof fetch = fetch): Promise<ConnectionTestResult> {
+export async function testGemini(
+  fetchImpl: typeof fetch = fetch,
+  activeModel?: string | null,
+): Promise<ConnectionTestResult> {
   const start = Date.now();
   const key = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim();
+  const model = activeModel ?? process.env.GEMINI_MODEL?.trim();
   if (!key) return { target: 'gemini', ok: false, message: 'GEMINI_API_KEY não configurada.', latencyMs: 0 };
-  if (!model) return { target: 'gemini', ok: false, message: 'GEMINI_MODEL não configurado.', latencyMs: 0 };
+  if (!model)
+    return {
+      target: 'gemini',
+      ok: false,
+      message: 'Nenhum modelo escolhido: defina-o no Laboratório de APIs.',
+      latencyMs: 0,
+    };
   if (!/^[a-zA-Z0-9.\-_]+$/.test(model.replace(/^models\//, ''))) {
     return {
       target: 'gemini',

@@ -20,10 +20,27 @@ function devApi(): Plugin {
           const adapter = await server.ssrLoadModule('/server/http/node-adapter.ts');
           if (!migrated) {
             const { getEnv } = await server.ssrLoadModule('/server/env.ts');
+            const { getDb } = await server.ssrLoadModule('/server/db/client.ts');
+            const { runMigrations, getMigrationStatus } = await server.ssrLoadModule('/server/db/migrate.ts');
             if (getEnv().databaseUrl.startsWith('file:')) {
-              const { getDb } = await server.ssrLoadModule('/server/db/client.ts');
-              const { runMigrations } = await server.ssrLoadModule('/server/db/migrate.ts');
               await runMigrations(getDb());
+            } else {
+              // Banco remoto (Turso): nunca migrar automaticamente; avisar com clareza.
+              const status = await getMigrationStatus(getDb());
+              if (status.pending.length > 0) {
+                const msg = `Banco Turso sem as migrações: ${status.pending.join(', ')}. Pare o servidor, rode "npm run db:migrate" e inicie de novo.`;
+                server.config.logger.error(`\n[db] ${msg}\n`);
+                res.statusCode = 503;
+                res.setHeader('content-type', 'application/json; charset=utf-8');
+                res.end(
+                  JSON.stringify({
+                    data: null,
+                    error: { code: 'migrations_pending', message: msg },
+                    requestId: 'dev',
+                  }),
+                );
+                return;
+              }
             }
             migrated = true;
           }
