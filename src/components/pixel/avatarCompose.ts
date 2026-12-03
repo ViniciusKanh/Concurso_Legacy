@@ -8,9 +8,29 @@ const H = 40;
 
 /** Cores fixas de materiais (metal, ouro, madeira, couro, folhas, cristal, papel). */
 const FIXED: Palette = {
-  O: '#1b1530', x: '#ffffff', w: '#F3E7C9', W: '#cdb88a', g: '#E9B95E', G: '#9a6b25', y: '#ffe9a8', r: '#b5574f', q: '#f2a08f',
-  b: '#9fd0f5', Y: '#eef1f8', M: '#a9afc4', m: '#6b7190', D: '#8a5a2b', d: '#5c3a1a', n: '#7a4a24', N: '#4e2d14',
-  L: '#3d4166', l: '#272a46', f: '#65B987', F: '#2f7d55', c: '#7ff3ff', C: '#0a8fb0',
+  O: '#1b1530',
+  x: '#ffffff',
+  w: '#F3E7C9',
+  W: '#cdb88a',
+  g: '#E9B95E',
+  G: '#9a6b25',
+  y: '#ffe9a8',
+  r: '#b5574f',
+  q: '#f2a08f',
+  b: '#9fd0f5',
+  Y: '#eef1f8',
+  M: '#a9afc4',
+  m: '#6b7190',
+  D: '#8a5a2b',
+  d: '#5c3a1a',
+  n: '#7a4a24',
+  N: '#4e2d14',
+  L: '#3d4166',
+  l: '#272a46',
+  f: '#65B987',
+  F: '#2f7d55',
+  c: '#7ff3ff',
+  C: '#0a8fb0',
 };
 
 /** Ordem de desenho (de trás para a frente). */
@@ -44,7 +64,11 @@ export function composeAvatar(a: AvatarConfig): string[] {
   for (let r = 0; r < H; r++) {
     for (let c = 0; c < W; c++) {
       if (grid[r]![c] !== '.') continue;
-      const near = (grid[r - 1]?.[c] ?? '.') !== '.' || (grid[r + 1]?.[c] ?? '.') !== '.' || (grid[r]![c - 1] ?? '.') !== '.' || (grid[r]![c + 1] ?? '.') !== '.';
+      const near =
+        (grid[r - 1]?.[c] ?? '.') !== '.' ||
+        (grid[r + 1]?.[c] ?? '.') !== '.' ||
+        (grid[r]![c - 1] ?? '.') !== '.' ||
+        (grid[r]![c + 1] ?? '.') !== '.';
       if (near) out[r]![c] = 'O';
     }
   }

@@ -55,6 +55,16 @@ Em **Painel Administrativo › Laboratório de APIs**:
 - **YouTube:** busca real de videoaulas (pt-BR), com duração, permissão de incorporação e pré-visualização no player oficial (`youtube-nocookie.com`).
 - Cada chamada fica registrada na tabela `ai_usage` (sem prompts nem chaves) e há limite de 10 testes a cada 10 minutos por administrador.
 
+## Gemini: escolher o modelo e testar
+
+Em **Painel Administrativo › Configuração do servidor › Inteligência artificial**:
+
+1. Cadastre a chave da Gemini.
+2. **Carregar modelos da API** — a lista vem da própria Gemini, só com os modelos que a sua chave pode usar para gerar conteúdo.
+3. Selecione um modelo e use **Testar este modelo** (faz uma geração mínima real, poucos tokens) e **Usar este modelo** para ativá-lo. O Oráculo passa a usar o modelo ativo imediatamente.
+
+Sem modelo escolhido, **Testar conexão** valida a chave listando os modelos. A escolha vale para o ambiente atual (local, preview ou produção).
+
 ## Oráculo IA
 
 Chat de tutoria em **/app/oraculo**, com a Gemini chamada somente no servidor. Requer a chave Gemini (painel ou `.env`) e um **modelo ativo** escolhido no Laboratório de APIs; sem isso, a tela mostra que o Oráculo está "adormecido". As conversas ficam no banco (migração `0005`), podem ser apagadas pelo usuário e entram na exportação/exclusão de conta. Limites: 6 mensagens por minuto e 100 por dia por usuário.
@@ -62,8 +72,12 @@ Chat de tutoria em **/app/oraculo**, com a Gemini chamada somente no servidor. R
 ## Meu Herói (perfil, foto e avatar)
 
 - **Forja do Herói:** avatar em pixel art por camadas — pele, cabelo (7 estilos, 7 cores), olhos, traje (cavaleiro, mago, guardião, erudito) com cores primária/secundária, capa, acessório e item; botões Aleatório e Padrão.
-- **Retrato:** envio de foto (PNG, JPEG ou WebP), recortada em quadrado e reduzida no navegador (sem metadados de localização), até 400 KB, servida só ao dono. É possível escolher se o jogo exibe o avatar ou a foto.
+- **Retrato:** envio de foto (PNG, JPEG ou WebP) com **ajuste de enquadramento** — arrastar (mouse/toque/setas), zoom (controle, roda do mouse, + e −), grade de terços e prévia nos tamanhos usados no jogo. A foto é recortada em quadrado 384×384 no navegador (sem metadados de localização), até 400 KB, servida só ao dono. É possível escolher se o jogo exibe o avatar ou a foto.
 - **Sobre mim:** nome completo, bio, cidade/UF, ocupação e formação, editáveis em Configurações › Perfil.
+
+## Identidade visual da moldura
+
+Cenas em pixel art originais geradas por `python3 scripts/art/scenes.py` (paisagem ao entardecer e biblioteca do reino no cabeçalho, pedra da sidebar, muralha de fundo, estandartes e pergaminho), exibidas em escala inteira sem suavização. O herói do jogador é sobreposto à cena; telas de estudo (Oráculo, Academia, Biblioteca) usam a biblioteca.
 
 ## Primeiro acesso e administrador
 

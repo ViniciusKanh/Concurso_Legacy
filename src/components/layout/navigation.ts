@@ -6,6 +6,8 @@ export interface NavItem {
   icon: IconName;
   /** Versão do roadmap em que o módulo será entregue; ausente = disponível. */
   release?: string;
+  /** Subitem exibido recuado, com seta (ex.: seções do Meu Herói). */
+  sub?: boolean;
   description?: string;
 }
 
@@ -146,6 +148,7 @@ export const NAV: NavGroup[] = [
       {
         label: 'Árvore de Habilidades',
         to: '/app/heroi/habilidades',
+        sub: true,
         icon: 'tree',
         release: 'v0.9',
         description:

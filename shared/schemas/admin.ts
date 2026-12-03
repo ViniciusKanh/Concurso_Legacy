@@ -14,6 +14,8 @@ export const geminiTestSchema = z.object({
   maxOutputTokens: z.number().int().min(16).max(2048).optional().default(512),
 });
 
+export const geminiConfigTestSchema = z.object({ model: geminiModelIdSchema.optional() });
+
 export const youtubeSearchSchema = z.object({
   q: z.string().trim().min(2, 'Digite ao menos 2 caracteres.').max(150, 'Máximo de 150 caracteres.'),
   maxResults: z.number().int().min(1).max(10).optional().default(5),

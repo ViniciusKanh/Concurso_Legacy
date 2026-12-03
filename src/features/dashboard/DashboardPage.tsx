@@ -63,7 +63,7 @@ const STATS: Array<{
   icon: IconName;
   fmt: (v: number | null) => string;
 }> = [
-  { key: 'daysOnJourney', label: 'Dias na jornada', icon: 'flag', fmt: (v) => String(v ?? 0) },
+  { key: 'daysOnJourney', label: 'Dias de jornada', icon: 'flag', fmt: (v) => String(v ?? 0) },
   { key: 'contests', label: 'Concursos', icon: 'temple', fmt: (v) => String(v ?? 0) },
   {
     key: 'weeklyMinutes',
@@ -85,15 +85,16 @@ function HeroCard({ hero }: { hero: DashboardDto['hero'] }) {
       <div className="flex flex-col gap-4 sm:flex-row">
         <Link
           to="/app/heroi"
-          className="frame frame-sm frame-stone mx-auto block shrink-0"
+          className={`frame frame-sm mx-auto block shrink-0 self-start p-0 ${hero.avatarDisplay === 'photo' ? 'frame-gold' : 'frame-stone'}`}
           aria-label="Abrir Meu Herói"
         >
           {hero.avatarDisplay === 'photo' ? (
+            // Retrato quadrado (o recorte é escolhido pelo usuário), sem cortes adicionais.
             <HeroPortrait
               avatar={hero.avatar}
               display="photo"
               photoVersion={hero.photoUpdatedAt}
-              size={152}
+              size={168}
               spriteScale={3}
               label={`Retrato de ${hero.displayName}`}
             />
@@ -111,15 +112,19 @@ function HeroCard({ hero }: { hero: DashboardDto['hero'] }) {
           <div className="bg-surface p-2 text-parchment">
             <XPBar xp={hero.xp} currentLevelXp={hero.currentLevelXp} nextLevelXp={hero.nextLevelXp} compact />
           </div>
-          <ul className="grid grid-cols-4 gap-1">
+          <ul className="grid grid-cols-2 gap-1.5">
             {STATS.map((s) => (
               <li
                 key={s.key}
-                className="flex flex-col items-center gap-0.5 border-2 border-parchment-3 bg-[#fbf3de] px-1 py-1.5 text-center"
+                className="flex min-w-0 items-center gap-1.5 border-2 border-parchment-3 bg-[#fbf3de] px-1.5 py-1.5"
               >
-                <PixelIcon name={s.icon} size={28} />
-                <span className="text-[0.7rem] leading-tight font-semibold text-ink-soft">{s.label}</span>
-                <span className="font-display text-lg font-bold">{s.fmt(hero.stats[s.key])}</span>
+                <PixelIcon name={s.icon} size={24} className="shrink-0" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-display text-lg leading-none font-bold">
+                    {s.fmt(hero.stats[s.key])}
+                  </span>
+                  <span className="text-[0.7rem] leading-tight font-semibold text-ink-soft">{s.label}</span>
+                </span>
               </li>
             ))}
           </ul>

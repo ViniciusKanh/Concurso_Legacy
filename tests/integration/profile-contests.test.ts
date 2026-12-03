@@ -232,38 +232,52 @@ describe('central de configuração (admin)', () => {
     }
   });
 
-  it('teste do Gemini envia a chave no cabeçalho e interpreta respostas', async () => {
+  it('teste do Gemini: valida a chave sem modelo e faz geração mínima com modelo', async () => {
     const { testGemini } = await import('../../server/services/system-config.js');
-    process.env.GEMINI_API_KEY = 'chave-de-teste-abcdefghijklmnop';
-    process.env.GEMINI_MODEL = 'modelo-x';
-    try {
-      const calls: Array<{ url: string; headers: Record<string, string> }> = [];
-      const okFetch = (async (url: string, init: RequestInit) => {
-        calls.push({ url, headers: init.headers as Record<string, string> });
+    const key = 'chave-de-teste-abcdefghijklmnop';
+    const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+    const okFetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, headers: init.headers as Record<string, string> });
+      if (url.includes(':generateContent'))
         return new Response(
-          JSON.stringify({ displayName: 'Modelo X', supportedGenerationMethods: ['generateContent'] }),
-          { status: 200 },
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }],
+            modelVersion: 'modelo-x',
+          }),
         );
-      }) as unknown as typeof fetch;
-      const ok = await testGemini(okFetch);
-      expect(ok.ok).toBe(true);
-      expect(calls[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/modelo-x');
-      expect(calls[0]!.url).not.toContain('chave');
-      expect(calls[0]!.headers['x-goog-api-key']).toBe('chave-de-teste-abcdefghijklmnop');
-      const bad = await testGemini(
-        (async () => new Response('{}', { status: 403 })) as unknown as typeof fetch,
+      return new Response(
+        JSON.stringify({
+          models: [{ name: 'models/modelo-x', supportedGenerationMethods: ['generateContent'] }],
+        }),
       );
-      expect(bad).toMatchObject({ ok: false, message: 'Chave inválida ou sem permissão.' });
-      const notFoundModel = await testGemini(
-        (async () => new Response('{}', { status: 404 })) as unknown as typeof fetch,
-      );
-      expect(notFoundModel.message).toMatch(/Modelo não encontrado/);
-      process.env.GEMINI_MODEL = '../../etc';
-      expect((await testGemini(okFetch)).ok).toBe(false);
-    } finally {
-      delete process.env.GEMINI_API_KEY;
-      delete process.env.GEMINI_MODEL;
-    }
+    }) as unknown as typeof fetch;
+
+    const semModelo = await testGemini(okFetch, null, key);
+    expect(semModelo.ok).toBe(true);
+    expect(semModelo.message).toMatch(/Chave válida: 1 modelo/);
+    expect(calls[0]!.url).toContain('/v1beta/models');
+    expect(calls[0]!.url).not.toContain('chave');
+    expect(calls[0]!.headers['x-goog-api-key']).toBe(key);
+
+    const comModelo = await testGemini(okFetch, 'modelo-x', key);
+    expect(comModelo).toMatchObject({ ok: true });
+    expect(comModelo.message).toMatch(/modelo-x respondeu/);
+    expect(calls.at(-1)!.url).toContain('models/modelo-x:generateContent');
+
+    const bad = await testGemini(
+      (async () => new Response('{}', { status: 403 })) as unknown as typeof fetch,
+      'modelo-x',
+      key,
+    );
+    expect(bad).toMatchObject({ ok: false, message: 'Chave da Gemini inválida ou sem permissão.' });
+    const notFound = await testGemini(
+      (async () => new Response('{}', { status: 404 })) as unknown as typeof fetch,
+      'modelo-y',
+      key,
+    );
+    expect(notFound.message).toMatch(/Modelo não encontrado/);
+    expect((await testGemini(okFetch, '../../etc', key)).ok).toBe(false);
+    expect((await testGemini(okFetch, null, null)).message).toMatch(/não configurada/);
   });
 });
 

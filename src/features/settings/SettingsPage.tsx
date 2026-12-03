@@ -127,17 +127,52 @@ function ProfileTab({ p }: { p: ProfileDto }) {
       <fieldset className="grid gap-3 border-2 border-parchment-3 bg-[#fbf3de] p-3 sm:grid-cols-2">
         <legend className="px-1 font-display text-lg font-bold">Sobre você</legend>
         <FormField label="Nome completo (opcional)" error={errors.fullName}>
-          {({ id, describedBy, invalid }) => <Input id={id} value={f.fullName} maxLength={120} autoComplete="name" onChange={(e) => setF({ ...f, fullName: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              value={f.fullName}
+              maxLength={120}
+              autoComplete="name"
+              onChange={(e) => setF({ ...f, fullName: e.target.value })}
+              aria-describedby={describedBy}
+              invalid={invalid}
+            />
+          )}
         </FormField>
         <FormField label="Ocupação atual" error={errors.occupation}>
-          {({ id, describedBy, invalid }) => <Input id={id} value={f.occupation} maxLength={100} placeholder="Ex.: Analista de dados" onChange={(e) => setF({ ...f, occupation: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              value={f.occupation}
+              maxLength={100}
+              placeholder="Ex.: Analista de dados"
+              onChange={(e) => setF({ ...f, occupation: e.target.value })}
+              aria-describedby={describedBy}
+              invalid={invalid}
+            />
+          )}
         </FormField>
         <FormField label="Cidade" error={errors.city}>
-          {({ id, describedBy, invalid }) => <Input id={id} value={f.city} maxLength={80} autoComplete="address-level2" onChange={(e) => setF({ ...f, city: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              value={f.city}
+              maxLength={80}
+              autoComplete="address-level2"
+              onChange={(e) => setF({ ...f, city: e.target.value })}
+              aria-describedby={describedBy}
+              invalid={invalid}
+            />
+          )}
         </FormField>
         <FormField label="Estado (UF)" error={errors.state}>
           {({ id, describedBy }) => (
-            <Select id={id} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} aria-describedby={describedBy}>
+            <Select
+              id={id}
+              value={f.state}
+              onChange={(e) => setF({ ...f, state: e.target.value })}
+              aria-describedby={describedBy}
+            >
               <option value="">Não informar</option>
               {UFS.map((uf) => (
                 <option key={uf} value={uf}>
@@ -148,11 +183,34 @@ function ProfileTab({ p }: { p: ProfileDto }) {
           )}
         </FormField>
         <FormField label="Curso / área de formação" error={errors.studyField} className="sm:col-span-2">
-          {({ id, describedBy, invalid }) => <Input id={id} value={f.studyField} maxLength={100} placeholder="Ex.: Engenharia de Computação" onChange={(e) => setF({ ...f, studyField: e.target.value })} aria-describedby={describedBy} invalid={invalid} />}
-        </FormField>
-        <FormField label="Lema ou apresentação" hint={`${f.bio.length}/280`} error={errors.bio} className="sm:col-span-2">
           {({ id, describedBy, invalid }) => (
-            <textarea id={id} className="pixel-input min-h-[80px]" maxLength={280} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid || undefined} />
+            <Input
+              id={id}
+              value={f.studyField}
+              maxLength={100}
+              placeholder="Ex.: Engenharia de Computação"
+              onChange={(e) => setF({ ...f, studyField: e.target.value })}
+              aria-describedby={describedBy}
+              invalid={invalid}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Lema ou apresentação"
+          hint={`${f.bio.length}/280`}
+          error={errors.bio}
+          className="sm:col-span-2"
+        >
+          {({ id, describedBy, invalid }) => (
+            <textarea
+              id={id}
+              className="pixel-input min-h-[80px]"
+              maxLength={280}
+              value={f.bio}
+              onChange={(e) => setF({ ...f, bio: e.target.value })}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+            />
           )}
         </FormField>
       </fieldset>

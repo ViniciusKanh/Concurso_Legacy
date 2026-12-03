@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Feedback';
 import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
+import { GeminiModelPicker } from './GeminiModelPicker';
 
 interface ConfigVar {
   name: string;
@@ -38,6 +39,8 @@ interface SystemConfig {
   databaseMode: 'local-libsql' | 'turso-remote';
   groups: ConfigGroup[];
   secrets: SecretStatus[];
+  geminiModel: { model: string | null; source: 'painel' | 'env' | null };
+  geminiKeyReady: boolean;
 }
 interface TestResult {
   ok: boolean;
@@ -206,8 +209,8 @@ export function ConfigPanel() {
           As chaves do <strong>Gemini</strong> e do <strong>YouTube</strong> podem ser cadastradas aqui: ficam
           no banco com criptografia (AES-256-GCM), nunca voltam para o navegador (você vê só os 4 últimos
           caracteres) e têm prioridade sobre o .env. As credenciais do <strong>Turso</strong> e o{' '}
-          <strong>segredo de sessão</strong> continuam no .env/Vercel, porque o servidor precisa deles antes de
-          abrir o banco.
+          <strong>segredo de sessão</strong> continuam no .env/Vercel, porque o servidor precisa deles antes
+          de abrir o banco.
         </p>
         <ul className="mt-2 list-disc pl-5 text-sm">
           <li>
@@ -266,7 +269,11 @@ export function ConfigPanel() {
             })}
           </ul>
           {g.note ? <p className="mt-2 text-sm text-ink-soft">{g.note}</p> : null}
-          {g.testable ? (
+          {g.id === 'gemini' ? (
+            <div className="mt-3">
+              <GeminiModelPicker active={q.data.geminiModel} hasKey={q.data.geminiKeyReady} />
+            </div>
+          ) : g.testable ? (
             <div className="mt-3">
               <TestButton target={g.id as 'database' | 'gemini' | 'youtube'} />
             </div>

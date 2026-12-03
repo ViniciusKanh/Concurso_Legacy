@@ -23,9 +23,18 @@ export function HeroPortrait({
 }) {
   const url = display === 'photo' ? photoUrl(photoVersion ?? null) : null;
   return (
-    <div className={cn('flex items-end justify-center overflow-hidden bg-surface-2', className)} style={{ width: size, height: size }}>
+    <div
+      className={cn('flex items-end justify-center overflow-hidden bg-surface-2', className)}
+      style={{ width: size, height: size }}
+    >
       {url ? (
-        <img src={url} alt={label ?? 'Foto do herói'} width={size} height={size} className="h-full w-full object-cover" />
+        <img
+          src={url}
+          alt={label ?? 'Foto do herói'}
+          width={size}
+          height={size}
+          className="h-full w-full object-cover"
+        />
       ) : (
         <HeroSprite avatar={avatar} scale={spriteScale} title={label} />
       )}

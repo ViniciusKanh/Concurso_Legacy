@@ -1,0 +1,552 @@
+"""
+Gerador das cenas em pixel art do Concurso Legacy (arte original, procedural e determinística).
+
+Saídas (em src/assets/scenes/), desenhadas em resolução nativa e exibidas a 2x com image-rendering: pixelated:
+  hud-landscape.png  — entardecer: floresta, grande árvore, penhasco (o herói do jogador é sobreposto na interface),
+                       cachoeira, castelo e montanhas.
+  hud-library.png    — biblioteca do reino: estantes, vitral, velas, o Oráculo lendo à mesa, globo e luneta.
+  stone-tile.png     — pedra da moldura (sidebar).
+  wall-tile.png      — muralha escura e sutil para o fundo do app.
+  banners.png        — dois estandartes rubros com brasão dourado (rodapé da sidebar).
+  scroll.png         — pergaminho com pontas enroladas (lema do cabeçalho).
+
+Uso: python3 scripts/art/scenes.py
+"""
+import json
+import random
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+OUT = Path(__file__).resolve().parents[2] / 'src' / 'assets' / 'scenes'
+OUT.mkdir(parents=True, exist_ok=True)
+W, H = 600, 56
+
+
+def hx(c):
+    c = c.lstrip('#')
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+class Canvas:
+    def __init__(self, w, h, bg=(0, 0, 0, 0)):
+        self.img = Image.new('RGBA', (w, h), bg)
+        self.px = self.img.load()
+        self.w, self.h = w, h
+
+    def put(self, x, y, c):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.px[x, y] = hx(c) if isinstance(c, str) else c
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(max(0, y0), min(self.h, y1 + 1)):
+            for x in range(max(0, x0), min(self.w, x1 + 1)):
+                self.put(x, y, c)
+
+    def hline(self, x0, x1, y, c):
+        self.rect(x0, y, x1, y, c)
+
+    def vline(self, x, y0, y1, c):
+        self.rect(x, y0, x, y1, c)
+
+    def disc(self, cx, cy, r, c, ry=None):
+        ry = ry or r
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - r) - 1, int(cx + r) + 2):
+                if ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 <= 1.0:
+                    self.put(x, y, c)
+
+    def get(self, x, y):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            return self.px[x, y]
+        return None
+
+
+def dither_sky(cv, bands, y0=0, y1=None):
+    """Céu em faixas com transição em xadrez (dithering clássico de 16 bits)."""
+    y1 = y1 if y1 is not None else cv.h - 1
+    n = len(bands)
+    span = (y1 - y0 + 1) / n
+    for y in range(y0, y1 + 1):
+        t = (y - y0) / span
+        i = min(n - 1, int(t))
+        frac = t - i
+        for x in range(cv.w):
+            c = bands[i]
+            if i + 1 < n and frac > 0.72 and (x + y) % 2 == 0:
+                c = bands[i + 1]
+            cv.put(x, y, c)
+
+
+def ridge(cv, base, amp, freq, color, seed, top_color=None, jag=1):
+    rnd = random.Random(seed)
+    phase = [rnd.random() * 6.28 for _ in range(3)]
+    import math
+    for x in range(cv.w):
+        hgt = base - (amp * (0.55 * math.sin(x * freq + phase[0]) + 0.3 * math.sin(x * freq * 2.3 + phase[1]) + 0.15 * math.sin(x * freq * 5.1 + phase[2])))
+        hgt += rnd.randint(0, jag) if jag else 0
+        top = int(hgt)
+        for y in range(top, cv.h):
+            cv.put(x, y, color)
+        if top_color:
+            cv.put(x, top, top_color)
+
+
+def pine(cv, x, base, h, dark, mid, light=None):
+    for i in range(h):
+        y = base - i
+        half = max(0, int((h - i) * 0.42))
+        if i % 3 == 0 and i > 1:
+            half += 1
+        for dx in range(-half, half + 1):
+            cv.put(x + dx, y, mid if dx < 0 else dark)
+        if light and half > 1:
+            cv.put(x - half + 1, y, light)
+    cv.vline(x, base, base + 1, '#3b2a24')
+
+
+def round_tree(cv, cx, cy, r, dark, mid, light, trunk=('#4a2f22', '#6b4530'), trunk_h=10, seed=1):
+    rnd = random.Random(seed)
+    tx = cx
+    cv.rect(tx - 2, cy, tx + 2, cy + trunk_h, trunk[0])
+    cv.rect(tx - 2, cy, tx - 1, cy + trunk_h, trunk[1])
+    for (ox, oy, rr) in [(-r * 0.6, 2, r * 0.7), (r * 0.6, 2, r * 0.7), (0, -r * 0.35, r * 0.8), (0, 2, r)]:
+        cv.disc(cx + ox, cy + oy - r * 0.4, rr, dark)
+    for (ox, oy, rr) in [(-r * 0.55, 0, r * 0.55), (r * 0.15, -r * 0.55, r * 0.6), (-r * 0.1, -r * 0.1, r * 0.7)]:
+        cv.disc(cx + ox - 1, cy + oy - r * 0.45 - 1, rr, mid)
+    for _ in range(int(r * 3)):
+        a = rnd.uniform(-r * 0.9, r * 0.3)
+        b = rnd.uniform(-r * 1.2, -r * 0.2)
+        cv.put(int(cx + a), int(cy + b - r * 0.3), light)
+
+
+def flag(cv, x, y, c='#d96c68'):
+    cv.vline(x, y, y + 5, '#2b2340')
+    cv.rect(x + 1, y, x + 3, y + 1, c)
+    cv.put(x + 4, y, c)
+
+
+def tower(cv, x0, top, x1, base, wall='#c9c3dc', shade='#9e97bb', roof='#4f6fc0', roof_d='#36508f', win='#ffd46b', cone=True, flagc='#d96c68'):
+    cv.rect(x0, top, x1, base, wall)
+    cv.rect(x1 - 1, top, x1, base, shade)
+    for x in range(x0, x1 + 1, 2):
+        cv.put(x, top - 1, wall)
+    if cone:
+        w = (x1 - x0) // 2 + 2
+        cx = (x0 + x1) // 2
+        for i in range(w + 3):
+            half = max(0, w - (i * w) // (w + 2))
+            cv.hline(cx - half, cx, top - 1 - i, roof)
+            cv.hline(cx + 1, cx + half, top - 1 - i, roof_d)
+        flag(cv, cx, top - w - 9, flagc)
+    for wy in range(top + 3, base - 2, 6):
+        cv.rect((x0 + x1) // 2, wy, (x0 + x1) // 2, wy + 1, win)
+
+
+def landscape():
+    cv = Canvas(W, H)
+    dither_sky(cv, ['#26306b', '#33397d', '#493f8c', '#664796', '#8a4f96', '#b85f8b', '#df7f78', '#f2a66f', '#f7c97f'], 0, 40)
+    rnd = random.Random(7)
+    for _ in range(70):
+        x, y = rnd.randrange(W), rnd.randrange(0, 16)
+        cv.put(x, y, '#fff3d6' if rnd.random() < 0.3 else '#c9c3ff')
+    # nuvens finas no poente
+    for cx, cy, ln in [(120, 18, 40), (260, 12, 30), (470, 20, 46), (560, 9, 24)]:
+        cv.hline(cx, cx + ln, cy, '#f4b38a')
+        cv.hline(cx + 6, cx + ln - 8, cy - 1, '#f9cf9f')
+        cv.hline(cx + 4, cx + ln + 3, cy + 1, '#c9708b')
+    # lua
+    cv.disc(520, 8, 3.5, '#fff3d6')
+    cv.disc(521, 7, 2.5, '#fffaf0')
+    # montanhas
+    ridge(cv, 30, 9, 0.035, '#5a4f99', 11, '#7468b5', 0)
+    ridge(cv, 35, 6, 0.06, '#463f84', 12, None, 0)
+    # castelo distante (centro-direita), sobre a colina
+    ridge_y = 38
+    cv.disc(420, 44, 34, '#3d3a7a', 9)
+    cx = 395
+    cv.rect(cx, 26, cx + 52, ridge_y, '#c9c3dc')
+    cv.rect(cx + 50, 26, cx + 52, ridge_y, '#9e97bb')
+    for x in range(cx, cx + 53, 3):
+        cv.put(x, 25, '#c9c3dc')
+    tower(cv, cx - 4, 20, cx + 5, ridge_y)
+    tower(cv, cx + 47, 20, cx + 56, ridge_y)
+    tower(cv, cx + 19, 12, cx + 31, ridge_y, flagc='#e9b95e')
+    tower(cv, cx + 10, 22, cx + 16, 26, cone=True)
+    tower(cv, cx + 35, 22, cx + 41, 26, cone=True)
+    cv.rect(cx + 23, 31, cx + 27, ridge_y, '#5b3b2a')
+    cv.hline(cx + 23, cx + 27, 31, '#3a2a40')
+    for wx in (cx + 8, cx + 14, cx + 38, cx + 44):
+        cv.rect(wx, 30, wx, 31, '#ffd46b')
+    # floresta média
+    ridge(cv, 40, 3, 0.12, '#2c4a5a', 13, None, 1)
+    rnd = random.Random(21)
+    for x in range(0, W, 4):
+        if 388 <= x <= 452:
+            continue
+        pine(cv, x + rnd.randint(0, 2), 42 + rnd.randint(-1, 1), rnd.randint(8, 13), '#203a46', '#2c5160', '#3e6b72')
+    # rio e cachoeira
+    for y in range(46, H):
+        for x in range(300, W):
+            pass
+    # chão principal (colina gramada à frente)
+    ridge(cv, 49, 2, 0.05, '#2f6b45', 31, '#5fa863', 0)
+    for x in range(0, W):
+        for y in range(H):
+            p = cv.get(x, y)
+            if p == hx('#2f6b45') and y > 51 and (x * 7 + y * 3) % 11 == 0:
+                cv.put(x, y, '#275a3b')
+    # rio que desce da cachoeira e cruza a frente
+    import math
+    for x in range(330, W):
+        yc = 50 + int(2 * math.sin(x * 0.04))
+        for y in range(yc, min(H, yc + 4)):
+            cv.put(x, y, '#5a8fd6' if (x + y) % 5 else '#a8d2ff')
+        cv.hline(x, x, yc - 1, '#8fc0f0')
+    # penhasco do herói (rocha), x 300..360
+    rock = [(300, 56), (302, 34), (308, 30), (318, 28), (336, 28), (348, 31), (356, 36), (362, 56)]
+    poly = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(poly).polygon(rock, fill=255)
+    pm = poly.load()
+    for y in range(H):
+        for x in range(296, 366):
+            if pm[x, y]:
+                n = ((x * 73856093) ^ (y * 19349663)) % 100
+                c = '#6d6487'
+                if x > 346 or n < 14:
+                    c = '#564e74'
+                if y < 31 or (x < 308 and n > 55) or n > 93:
+                    c = '#8a82a6'
+                cv.put(x, y, c)
+    for x in range(304, 352):
+        cv.put(x, 28 if 308 <= x <= 346 else 30, '#5fa863')
+        cv.put(x, 27 if 312 <= x <= 340 else 29, '#7cc46f')
+    for (a, b) in [(310, 38), (322, 44), (340, 41), (330, 50), (316, 52)]:
+        cv.hline(a, a + 5, b, '#463f60')
+    # cachoeira saindo do penhasco à direita
+    for y in range(34, 51):
+        for x in range(362, 370):
+            cv.put(x, y, '#e7f4ff' if (y * 3 + x) % 4 == 0 else ('#9cc9f2' if x % 2 else '#6ea5e3'))
+    for x in range(358, 376):
+        cv.put(x, 50, '#ffffff' if x % 2 else '#cfe8ff')
+        cv.put(x, 49, '#e7f4ff' if x % 3 == 0 else cv.get(x, 49))
+    # grande árvore à esquerda do penhasco
+    round_tree(cv, 262, 32, 15, '#24543a', '#2f7a4a', '#7cc46f', trunk_h=17, seed=5)
+    round_tree(cv, 238, 38, 9, '#1f4532', '#2b6743', '#68b36a', trunk_h=12, seed=6)
+    # pinheiros e arbustos do primeiro plano
+    rnd = random.Random(44)
+    for x in list(range(0, 220, 9)) + list(range(470, W, 10)):
+        pine(cv, x + rnd.randint(0, 3), 55, rnd.randint(11, 18), '#183a2b', '#22513a', '#3d7d55')
+    for x in range(0, W, 7):
+        cv.disc(x + rnd.randint(0, 3), 55, 3, '#1f4b33', 2)
+    # flores
+    for _ in range(40):
+        x = rnd.randrange(370, W)
+        y = rnd.randint(52, 55)
+        if cv.get(x, y) and cv.get(x, y)[2] < 120:
+            cv.put(x, y, rnd.choice(['#f7c97f', '#e9b95e', '#ffffff', '#d96c68']))
+    return cv.img
+
+
+def library():
+    cv = Canvas(W, H, hx('#1a1530'))
+    # parede de pedra escura
+    for y in range(H):
+        for x in range(W):
+            row = y // 6
+            off = 6 if row % 2 else 0
+            mortar = y % 6 == 0 or (x + off) % 12 == 0
+            cv.put(x, y, '#231c3d' if mortar else ('#2c2450' if (x // 12 + row) % 3 else '#30285a'))
+    # arcos/colunas
+    for cx in (90, 210, 390, 510):
+        cv.rect(cx - 3, 0, cx + 3, H, '#3a3168')
+        cv.vline(cx - 3, 0, H, '#4a3f80')
+        cv.vline(cx + 3, 0, H, '#251e48')
+    # estantes
+    rnd = random.Random(3)
+    book_cols = ['#9c3b3b', '#d96c68', '#3f6fa8', '#75a9df', '#2f7d55', '#65b987', '#6b4fb0', '#a48cd9', '#e9b95e', '#c98a3a', '#e7d6ae']
+
+    def shelf(x0, x1, top, bottom):
+        cv.rect(x0 - 2, top - 3, x1 + 2, bottom, '#4a2f22')
+        cv.rect(x0 - 2, top - 3, x1 + 2, top - 2, '#7a4f33')
+        cv.vline(x0 - 2, top - 3, bottom, '#6b4530')
+        cv.vline(x1 + 2, top - 3, bottom, '#36231a')
+        y = top
+        while y + 9 <= bottom:
+            x = x0
+            while x < x1:
+                bw = rnd.choice([2, 2, 3, 3, 4])
+                bh = rnd.randint(6, 8)
+                c = rnd.choice(book_cols)
+                if rnd.random() < 0.06:
+                    x += bw
+                    continue
+                cv.rect(x, y + 8 - bh, min(x1, x + bw - 1), y + 7, c)
+                cv.put(x, y + 8 - bh + 1, '#ffe29a' if bw > 2 and rnd.random() < 0.5 else c)
+                cv.vline(min(x1, x + bw - 1), y + 8 - bh, y + 7, '#1b1530')
+                x += bw
+            cv.rect(x0 - 2, y + 8, x1 + 2, y + 9, '#6b4530')
+            cv.hline(x0 - 2, x1 + 2, y + 8, '#8a5a3a')
+            y += 10
+
+    shelf(4, 80, 6, 50)
+    shelf(100, 200, 6, 50)
+    shelf(400, 500, 6, 50)
+    shelf(520, 596, 6, 50)
+    # vitral central (arco) entre 220 e 380
+    cx, top = 300, 3
+    for y in range(top, 48):
+        for x in range(232, 369):
+            dx = (x - cx) / 68
+            arch_top = top + int(22 * (1 - (1 - dx * dx) ** 0.5)) if abs(dx) <= 1 else 999
+            if y >= arch_top:
+                cell = ((x - 232) // 9 + (y // 7)) % 4
+                c = ['#2c5fb3', '#4f8ae0', '#7ab8ff', '#3c74cf'][cell]
+                if (x - 232) % 9 == 0 or y % 7 == 0:
+                    c = '#1b1530'
+                cv.put(x, y, c)
+    for y in range(3, 48):
+        for x in (231, 232, 368, 369):
+            cv.put(x, y, '#4a3f80')
+    cv.rect(226, 46, 374, 49, '#4a3f80')
+    cv.hline(226, 374, 46, '#6a5fa6')
+    # brilho do vitral
+    cv.disc(300, 22, 8, '#1b1530')
+    cv.disc(300, 22, 7, '#e9b95e')
+    cv.disc(300, 22, 5, '#ffe29a')
+    for a in range(8):
+        import math
+        cv.put(300 + round(6 * math.cos(a * 0.785)), 22 + round(6 * math.sin(a * 0.785)), '#9c3b3b')
+    cv.disc(300, 22, 2, '#ffffff')
+    # piso
+    for y in range(49, H):
+        for x in range(W):
+            cv.put(x, y, '#3b2a24' if (x // 8 + y) % 2 else '#4a3428')
+    cv.hline(0, W - 1, 49, '#6b4530')
+    # velas e candelabros
+    def candle(x, y, h=5):
+        cv.rect(x, y - h, x + 1, y, '#f3e7c9')
+        cv.put(x, y - h - 1, '#ffd46b')
+        cv.put(x + 1, y - h - 2, '#ff9a3d')
+        cv.put(x, y - h - 2, '#fff3d6')
+        for dx in range(-3, 5):
+            for dy in range(-4, 2):
+                if dx * dx + dy * dy < 10:
+                    p = cv.get(x + dx, y - h - 2 + dy)
+                    if p and p[0] < 120:
+                        cv.put(x + dx, y - h - 2 + dy, (min(255, p[0] + 40), min(255, p[1] + 25), p[2], 255))
+    for x in (222, 378):
+        cv.rect(x - 4, 40, x + 5, 41, '#9a6b25')
+        cv.vline(x, 41, 48, '#9a6b25')
+        candle(x - 3, 39, 4)
+        candle(x + 3, 39, 5)
+    # mesa do Oráculo
+    cv.rect(320, 38, 372, 41, '#6b4530')
+    cv.hline(320, 372, 38, '#8a5a3a')
+    cv.rect(324, 42, 326, 48, '#4a2f22')
+    cv.rect(366, 42, 368, 48, '#4a2f22')
+    # livros sobre a mesa
+    cv.rect(352, 34, 362, 37, '#9c3b3b')
+    cv.hline(352, 362, 34, '#d96c68')
+    cv.rect(354, 31, 361, 33, '#3f6fa8')
+    candle(366, 37, 4)
+    # Oráculo (mago) sentado lendo — originais deste projeto
+    wiz = [
+        "......VV......",
+        ".....VVVV.....",
+        "....VVVVVV....",
+        "...VVVVVVVV...",
+        "..YYYYYYYYYY..",
+        "....SSSSSS....",
+        "...SKSSSSKS...",
+        "...WWWSSWWW...",
+        "..VWWWWWWWWV..",
+        ".VVVWWWWWWVVV.",
+        ".VVVVWWWWVVVV.",
+        "VVVVRRRRRRVVVV",
+        "VVVSRrrrrRSVVV",
+        "VVVVRRRRRRVVVV",
+        "VVVVVVVVVVVVVV",
+    ]
+    pal = {'V': '#6b4fb0', 'Y': '#e9b95e', 'S': '#f2c7a0', 'K': '#1b1530', 'W': '#f3f0ff', 'R': '#9c3b3b', 'r': '#f3e7c9'}
+    shade = {'V': '#4f3a8a'}
+    for j, row in enumerate(wiz):
+        for i, ch in enumerate(row):
+            if ch in pal:
+                c = shade[ch] if ch in shade and i > 9 else pal[ch]
+                cv.put(330 + i, 24 + j, c)
+    # contorno do mago
+    base = cv.img.copy()
+    bp = base.load()
+    for j in range(len(wiz)):
+        for i, ch in enumerate(wiz[j]):
+            if ch == '.':
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ii, jj = i + dx, j + dy
+                    if 0 <= jj < len(wiz) and 0 <= ii < len(wiz[0]) and wiz[jj][ii] != '.':
+                        cv.put(330 + i, 24 + j, '#1b1530')
+                        break
+    # globo e luneta à direita
+    cv.disc(470, 40, 5, '#3f6fa8')
+    cv.disc(469, 39, 3, '#65b987')
+    cv.rect(469, 45, 471, 48, '#9a6b25')
+    cv.rect(465, 48, 475, 48, '#9a6b25')
+    for i in range(14):
+        cv.rect(530 + i, 30 - i // 2, 531 + i, 31 - i // 2, '#c98a3a')
+    cv.vline(536, 28, 48, '#4a2f22')
+    cv.line = None
+    # vinheta suave nas bordas
+    for y in range(H):
+        for x in range(W):
+            p = cv.get(x, y)
+            d = min(x, W - 1 - x)
+            if d < 14:
+                k = 0.55 + 0.45 * d / 14
+                cv.put(x, y, (int(p[0] * k), int(p[1] * k), int(p[2] * k), 255))
+    return cv.img
+
+
+def stone_tile():
+    cv = Canvas(32, 32)
+    rnd = random.Random(9)
+    stones = ['#4b4868', '#555274', '#433f5f', '#5c5a7c']
+    for y in range(32):
+        for x in range(32):
+            row = y // 8
+            off = 8 if row % 2 else 0
+            bx = (x + off) % 16
+            by = y % 8
+            if by == 7 or bx == 15:
+                c = '#26233a'
+            else:
+                idx = ((x + off) // 16 + row * 3) % len(stones)
+                c = stones[idx]
+                if by == 0 or bx == 0:
+                    c = '#6d6a8e'
+                elif by == 6 or bx == 14:
+                    c = '#36334f'
+                elif rnd.random() < 0.06:
+                    c = '#3c3957'
+            cv.put(x, y, c)
+    return cv.img
+
+
+def wall_tile():
+    cv = Canvas(32, 32)
+    rnd = random.Random(10)
+    for y in range(32):
+        for x in range(32):
+            row = y // 8
+            off = 8 if row % 2 else 0
+            bx = (x + off) % 16
+            by = y % 8
+            if by == 7 or bx == 15:
+                c = '#14172a'
+            else:
+                c = '#191c30' if ((x + off) // 16 + row) % 2 else '#1a1e33'
+                if by == 0:
+                    c = '#1d2137'
+                elif rnd.random() < 0.04:
+                    c = '#171a2c'
+            cv.put(x, y, c)
+    return cv.img
+
+
+def banners():
+    cv = Canvas(64, 44)
+    cv.rect(2, 1, 61, 2, '#9a6b25')
+    cv.hline(2, 61, 1, '#ffe29a')
+    cv.put(1, 1, '#e9b95e')
+    cv.put(62, 1, '#e9b95e')
+    for bx in (8, 38):
+        w = 18
+        for y in range(3, 40):
+            tip = 0
+            if y > 32:
+                tip = y - 32
+            for x in range(bx, bx + w):
+                rel = x - bx
+                if y > 32 and abs(rel - w // 2 + 0.5) < tip * 1.3 - 0:
+                    continue
+                c = '#9c3b3b'
+                if rel in (0, w - 1):
+                    c = '#e9b95e'
+                elif rel in (1,):
+                    c = '#d96c68'
+                elif rel == w - 2:
+                    c = '#7a2a2a'
+                cv.put(x, y, c)
+        for x in range(bx, bx + w):
+            cv.put(x, 3, '#e9b95e')
+            cv.put(x, 4, '#9a6b25')
+        # brasão: escudo dourado com estrela
+        cx = bx + w // 2
+        for y in range(12, 25):
+            half = 5 if y < 20 else 5 - (y - 19)
+            for x in range(cx - half, cx + half):
+                cv.put(x, y, '#e9b95e' if x < cx + half - 1 else '#9a6b25')
+        for (x, y) in [(cx - 1, 14), (cx, 14), (cx - 3, 16), (cx - 2, 16), (cx - 1, 16), (cx, 16), (cx + 1, 16), (cx + 2, 16), (cx - 2, 17), (cx - 1, 17), (cx, 17), (cx + 1, 17), (cx - 1, 15), (cx, 15), (cx - 2, 18), (cx + 1, 18)]:
+            cv.put(x, y, '#9c3b3b')
+        cv.put(cx - 1, 11, '#ffe29a')
+        cv.put(cx, 11, '#ffe29a')
+    return cv.img
+
+
+def scroll():
+    w, h = 150, 22
+    cv = Canvas(w, h)
+    body = '#f3e7c9'
+    for y in range(3, h - 3):
+        for x in range(8, w - 8):
+            c = body
+            if y in (3, h - 4):
+                c = '#d6c08e'
+            elif (x * 13 + y * 7) % 37 == 0:
+                c = '#e7d6ae'
+            cv.put(x, y, c)
+    # bordas rasgadas
+    rnd = random.Random(4)
+    for x in range(8, w - 8):
+        if rnd.random() < 0.3:
+            cv.put(x, 3, (0, 0, 0, 0))
+        if rnd.random() < 0.3:
+            cv.put(x, h - 4, (0, 0, 0, 0))
+    # rolos nas pontas
+    for side in (0, 1):
+        x0 = 1 if side == 0 else w - 10
+        for y in range(1, h - 1):
+            for x in range(x0, x0 + 9):
+                rel = x - x0
+                c = '#e7d6ae'
+                if rel in (0, 8) or y in (1, h - 2):
+                    c = '#9a6b25'
+                elif rel in (1, 2):
+                    c = '#fff6dc' if side == 0 else '#d6c08e'
+                elif rel in (6, 7):
+                    c = '#b89a63'
+                cv.put(x, y, c)
+    # contorno
+    base = cv.img.copy().load()
+    for y in range(h):
+        for x in range(w):
+            if base[x, y][3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    xx, yy = x + dx, y + dy
+                    if 0 <= xx < w and 0 <= yy < h and base[xx, yy][3] and base[xx, yy][:3] != (27, 21, 48):
+                        cv.put(x, y, '#1b1530')
+                        break
+    return cv.img
+
+
+if __name__ == '__main__':
+    landscape().save(OUT / 'hud-landscape.png', optimize=True)
+    library().save(OUT / 'hud-library.png', optimize=True)
+    stone_tile().save(OUT / 'stone-tile.png', optimize=True)
+    wall_tile().save(OUT / 'wall-tile.png', optimize=True)
+    banners().save(OUT / 'banners.png', optimize=True)
+    scroll().save(OUT / 'scroll.png', optimize=True)
+    # Ponto de apoio do herói (em pixels da cena) para a interface sobrepor o avatar do jogador.
+    (OUT / 'anchors.json').write_text(json.dumps({
+        'landscape': {'heroCenterX': 326, 'heroBase': 28},
+        'library': {'heroCenterX': 205, 'heroBase': 50},
+    }, indent=2) + '\n')
+    print('cenas geradas em', OUT)

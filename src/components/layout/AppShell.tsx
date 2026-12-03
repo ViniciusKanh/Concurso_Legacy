@@ -55,7 +55,7 @@ export function AppShell() {
     });
 
   return (
-    <div className="flex min-h-[100dvh] bg-night">
+    <div className="wall-bg flex min-h-[100dvh]">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:bg-gold focus:px-3 focus:py-2 focus:text-ink"

@@ -137,11 +137,117 @@ html[data-decorations='reduced'] .decor {
     border-image-source: url('../assets/frames/violet.svg');
   }
 
+  /* Pedra da moldura (sidebar, barras) — arte em scripts/art/scenes.py, exibida a 2x. */
   .stone-bg {
-    background-color: #1c2034;
-    background-image: url('../assets/frames/stone-tile.svg');
+    background-color: #4b4868;
+    background-image: url('../assets/scenes/stone-tile.png');
     background-size: 64px 64px;
     image-rendering: pixelated;
+  }
+  /* Muralha escura e sutil do fundo do app: textura sem competir com o conteúdo. */
+  .wall-bg {
+    background-color: var(--color-night);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgb(117 169 223 / 0.07), transparent 60%),
+      url('../assets/scenes/wall-tile.png');
+    background-size:
+      100% 100%,
+      64px 64px;
+    image-rendering: pixelated;
+  }
+
+  /* ---------- Cabeçalho (HUD) ---------- */
+  .hud-chip,
+  .hud-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    border: 3px solid var(--color-gold-dark);
+    background: linear-gradient(180deg, #2b3253 0%, #1b2038 100%);
+    box-shadow:
+      inset 0 0 0 2px #0f1222,
+      inset 0 2px 0 2px rgb(255 226 154 / 0.18),
+      0 2px 0 2px var(--color-outline);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--color-parchment);
+    text-shadow: 2px 2px 0 var(--color-outline);
+  }
+  .hud-chip {
+    padding: 0 0.6rem 0 0.35rem;
+  }
+  .hud-btn {
+    width: 44px;
+  }
+  .hud-btn:hover {
+    border-color: var(--color-gold);
+    filter: brightness(1.15);
+  }
+  .hud-btn[aria-disabled='true'] {
+    opacity: 0.85;
+    cursor: not-allowed;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .side-panel {
+    background: linear-gradient(180deg, rgb(23 26 44 / 0.96), rgb(18 20 36 / 0.97));
+    border: 3px solid var(--color-outline);
+    box-shadow:
+      inset 0 0 0 2px #3a3560,
+      inset 0 0 0 4px #14162a;
+  }
+  .side-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-gold);
+    text-shadow: 1px 1px 0 var(--color-outline);
+  }
+  .side-heading::before {
+    content: '';
+    width: 6px;
+    height: 2px;
+    background: var(--color-gold-dark);
+  }
+  .side-heading::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-gold-dark), transparent);
+  }
+  .side-link {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid rgb(58 66 99 / 0.55);
+    font-family: var(--font-display);
+    font-size: 0.97rem;
+    line-height: 1.1;
+    color: #f6efe0;
+    text-shadow: 1px 1px 0 var(--color-outline);
+    transition: background-color 120ms;
+  }
+  .side-link:hover {
+    background: rgb(46 53 82 / 0.85);
+  }
+  .side-link[aria-current='page'] {
+    border: 2px solid var(--color-outline);
+    background: linear-gradient(180deg, var(--color-gold-light) 0%, var(--color-gold) 45%, #d39c45 100%);
+    color: var(--color-ink);
+    text-shadow: none;
+    box-shadow:
+      inset 0 -3px 0 var(--color-gold-dark),
+      inset 0 2px 0 rgb(255 255 255 / 0.35);
   }
 
   /* ---------- Botões estilo JRPG ---------- */

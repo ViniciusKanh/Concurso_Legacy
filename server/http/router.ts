@@ -29,6 +29,7 @@ import { getActiveGeminiModel } from '../services/settings.js';
 import * as oracle from '../services/oracle.js';
 import { oracleSendSchema } from '../../shared/schemas/oracle.js';
 import {
+  geminiConfigTestSchema,
   geminiTestSchema,
   secretValueSchema,
   setGeminiModelSchema,
@@ -283,26 +284,38 @@ route('GET', '/api/admin/overview', { auth: true }, async ({ ctx, db, session })
 route('GET', '/api/admin/config', { auth: true }, async ({ ctx, db, session }) => {
   requireAdmin(session);
   const secrets = await Promise.all(MANAGED_SECRETS.map((n) => getSecretStatus(db, n)));
-  return ok(ctx, { ...getSystemConfig(), secrets });
+  const gemini = secrets.find((x) => x.name === 'GEMINI_API_KEY');
+  return ok(ctx, {
+    ...getSystemConfig(),
+    secrets,
+    geminiModel: await getActiveGeminiModel(db),
+    geminiKeyReady: !!gemini?.source && gemini.readable,
+  });
 });
 
-route('POST', '/api/admin/config/test/:target', { auth: true }, async ({ ctx, db, session, params }) => {
-  const admin = requireAdmin(session);
-  await consumeRateLimit(db, `config-test:${admin.id}`, 20, 600);
-  const target = params.target;
-  if (target === 'database') return ok(ctx, await testDatabase(db));
-  if (target === 'gemini')
-    return ok(
-      ctx,
-      await testGemini(
-        fetch,
-        (await getActiveGeminiModel(db)).model,
-        await getSecretValue(db, 'GEMINI_API_KEY'),
-      ),
-    );
-  if (target === 'youtube') return ok(ctx, await testYouTube(await getSecretValue(db, 'YOUTUBE_API_KEY')));
-  throw notFound('Teste inexistente.');
-});
+route(
+  'POST',
+  '/api/admin/config/test/:target',
+  { auth: true },
+  async ({ ctx, db, session, params, body }) => {
+    const admin = requireAdmin(session);
+    await consumeRateLimit(db, `config-test:${admin.id}`, 20, 600);
+    const target = params.target;
+    if (target === 'database') return ok(ctx, await testDatabase(db));
+    if (target === 'gemini')
+      return ok(
+        ctx,
+        await testGemini(
+          fetch,
+          // Permite testar um modelo antes de ativá-lo; sem corpo, usa o modelo ativo.
+          parse(geminiConfigTestSchema, body ?? {}).model ?? (await getActiveGeminiModel(db)).model,
+          await getSecretValue(db, 'GEMINI_API_KEY'),
+        ),
+      );
+    if (target === 'youtube') return ok(ctx, await testYouTube(await getSecretValue(db, 'YOUTUBE_API_KEY')));
+    throw notFound('Teste inexistente.');
+  },
+);
 
 // Segredos de integração: somente escrita (o valor nunca volta ao navegador).
 route('PUT', '/api/admin/secrets/:name', { auth: true }, async ({ ctx, db, session, params, body }) => {

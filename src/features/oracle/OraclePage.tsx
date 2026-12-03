@@ -116,7 +116,7 @@ function Unavailable({ status, isAdmin }: { status: OracleStatusDto; isAdmin: bo
             <>
               {status.reason === 'no_key'
                 ? 'Cadastre a chave da Gemini em Administração › Configurações.'
-                : 'Escolha o modelo Gemini ativo no Laboratório de APIs.'}{' '}
+                : 'Escolha o modelo Gemini ativo em Administração › Configuração do servidor.'}{' '}
               As chaves ficam cifradas no servidor e nunca chegam ao navegador.
             </>
           ) : (

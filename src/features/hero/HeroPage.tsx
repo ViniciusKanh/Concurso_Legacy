@@ -34,7 +34,8 @@ export function HeroPage() {
     onError: (e) => toast.push('error', errorMessage(e)),
   });
   const setDisplay = useMutation({
-    mutationFn: (d: 'avatar' | 'photo') => api<ProfileDto>('/api/profile', { method: 'PATCH', body: { avatarDisplay: d } }),
+    mutationFn: (d: 'avatar' | 'photo') =>
+      api<ProfileDto>('/api/profile', { method: 'PATCH', body: { avatarDisplay: d } }),
     onSuccess: (p) => {
       qc.setQueryData(keys.profile, p);
       qc.invalidateQueries({ queryKey: keys.dashboard });
@@ -46,18 +47,33 @@ export function HeroPage() {
 
   return (
     <>
-      <PageHeader icon="helmet" title="Meu Herói" subtitle="Seu retrato, sua ficha e a forja do avatar." breadcrumb={[{ label: 'Central', to: '/app' }, { label: 'Meu Herói' }]} />
+      <PageHeader
+        icon="helmet"
+        title="Meu Herói"
+        subtitle="Seu retrato, sua ficha e a forja do avatar."
+        breadcrumb={[{ label: 'Central', to: '/app' }, { label: 'Meu Herói' }]}
+      />
       {profile.isLoading || dashboard.isLoading ? (
         <LoadingState />
       ) : profile.isError || dashboard.isError || !hero || !p ? (
-        <ErrorState message={errorMessage(profile.error ?? dashboard.error)} onRetry={() => (profile.refetch(), dashboard.refetch())} />
+        <ErrorState
+          message={errorMessage(profile.error ?? dashboard.error)}
+          onRetry={() => (profile.refetch(), dashboard.refetch())}
+        />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
           <div className="flex flex-col gap-4">
             <PixelPanel title="Ficha do herói" icon="shield">
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="frame frame-gold bg-surface">
-                  <HeroPortrait avatar={p.avatar} display={p.avatarDisplay} photoVersion={p.photoUpdatedAt} size={168} spriteScale={4} label={`Retrato de ${p.displayName}`} />
+                  <HeroPortrait
+                    avatar={p.avatar}
+                    display={p.avatarDisplay}
+                    photoVersion={p.photoUpdatedAt}
+                    size={168}
+                    spriteScale={4}
+                    label={`Retrato de ${p.displayName}`}
+                  />
                 </div>
                 <div>
                   <p className="font-display text-2xl font-bold">{p.displayName}</p>
@@ -66,7 +82,11 @@ export function HeroPage() {
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <LevelBadge level={hero.level} />
                   <span className="font-display text-gold">{hero.title}</span>
-                  {p.avatar ? <StatusBadge tone="ai">{OUTFITS[normalizeAvatar(p.avatar)?.outfit ?? 'cavaleiro']}</StatusBadge> : null}
+                  {p.avatar ? (
+                    <StatusBadge tone="ai">
+                      {OUTFITS[normalizeAvatar(p.avatar)?.outfit ?? 'cavaleiro']}
+                    </StatusBadge>
+                  ) : null}
                 </div>
                 <div className="w-full">
                   <XPBar xp={hero.xp} currentLevelXp={hero.currentLevelXp} nextLevelXp={hero.nextLevelXp} />
@@ -82,7 +102,12 @@ export function HeroPage() {
                         aria-checked={p.avatarDisplay === d}
                         disabled={d === 'photo' && !p.photoUpdatedAt}
                         onClick={() => setDisplay.mutate(d)}
-                        className={cn('min-h-[44px] border-2 border-outline font-display font-bold disabled:opacity-50', p.avatarDisplay === d ? 'bg-gold text-ink' : 'bg-surface-2 text-parchment hover:bg-surface-3')}
+                        className={cn(
+                          'min-h-[44px] border-2 border-outline font-display font-bold disabled:opacity-50',
+                          p.avatarDisplay === d
+                            ? 'bg-gold text-ink'
+                            : 'bg-surface-2 text-parchment hover:bg-surface-3',
+                        )}
                       >
                         {d === 'avatar' ? 'Avatar' : 'Minha foto'}
                       </button>
@@ -94,13 +119,33 @@ export function HeroPage() {
             <ParchmentCard title="Retrato" icon="user" ribbon="blue">
               <PhotoUploader hasPhoto={Boolean(p.photoUpdatedAt)} />
             </ParchmentCard>
-            <ParchmentCard title="Sobre mim" icon="scroll" ribbon="emerald" action={<PixelLinkButton to="/app/configuracoes" size="sm" variant="ghost">Editar</PixelLinkButton>}>
-              {p.bio ? <p className="mb-2 italic">“{p.bio}”</p> : <p className="mb-2 text-sm text-ink-soft">Escreva um lema ou uma apresentação em Configurações.</p>}
+            <ParchmentCard
+              title="Sobre mim"
+              icon="scroll"
+              ribbon="emerald"
+              action={
+                <PixelLinkButton to="/app/configuracoes" size="sm" variant="ghost">
+                  Editar
+                </PixelLinkButton>
+              }
+            >
+              {p.bio ? (
+                <p className="mb-2 italic">“{p.bio}”</p>
+              ) : (
+                <p className="mb-2 text-sm text-ink-soft">
+                  Escreva um lema ou uma apresentação em Configurações.
+                </p>
+              )}
               <dl className="grid gap-1 text-sm">
                 {[
                   ['Cidade', p.city ? `${p.city}${p.state ? ` – ${p.state}` : ''}` : p.state],
                   ['Ocupação', p.occupation],
-                  ['Formação', [p.education ? EDUCATION[p.education as keyof typeof EDUCATION] : null, p.studyField].filter(Boolean).join(' · ') || null],
+                  [
+                    'Formação',
+                    [p.education ? EDUCATION[p.education as keyof typeof EDUCATION] : null, p.studyField]
+                      .filter(Boolean)
+                      .join(' · ') || null,
+                  ],
                 ].map(([k, v]) => (
                   <div key={k} className="flex gap-2">
                     <dt className="font-bold">{k}:</dt>
@@ -111,9 +156,14 @@ export function HeroPage() {
             </ParchmentCard>
           </div>
           <ParchmentCard title="Forja do Herói" icon="swords" ribbon="violet">
-            <AvatarForm initial={normalizeAvatar(p.avatar) ?? DEFAULT_AVATAR} onSave={(a) => saveAvatar.mutate(a)} saving={saveAvatar.isPending} />
+            <AvatarForm
+              initial={normalizeAvatar(p.avatar) ?? DEFAULT_AVATAR}
+              onSave={(a) => saveAvatar.mutate(a)}
+              saving={saveAvatar.isPending}
+            />
             <p className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-              <PixelIcon name="info" size={16} /> Personalização cosmética: não altera notas, XP nem acesso a conteúdos.
+              <PixelIcon name="info" size={16} /> Personalização cosmética: não altera notas, XP nem acesso a
+              conteúdos.
             </p>
           </ParchmentCard>
         </div>
@@ -122,7 +172,15 @@ export function HeroPage() {
   );
 }
 
-function AvatarForm({ initial, onSave, saving }: { initial: AvatarConfig; onSave: (a: AvatarConfig) => void; saving: boolean }) {
+function AvatarForm({
+  initial,
+  onSave,
+  saving,
+}: {
+  initial: AvatarConfig;
+  onSave: (a: AvatarConfig) => void;
+  saving: boolean;
+}) {
   const [avatar, setAvatar] = useState<AvatarConfig>(initial);
   const dirty = JSON.stringify(avatar) !== JSON.stringify(initial);
   return (

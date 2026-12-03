@@ -5,11 +5,25 @@ import { cn } from '@/lib/cn';
 export function HeroAlcove({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn('relative overflow-hidden', className)}>
-      <svg viewBox="0 0 60 70" shapeRendering="crispEdges" className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <svg
+        viewBox="0 0 60 70"
+        shapeRendering="crispEdges"
+        className="absolute inset-0 h-full w-full"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
         <rect width="60" height="70" fill="#3b4058" />
         {Array.from({ length: 12 }, (_, r) =>
           Array.from({ length: 6 }, (_, c) => (
-            <rect key={`${r}-${c}`} x={c * 10 + (r % 2 ? 5 : 0) - 5} y={r * 6} width="9" height="5" fill={(r + c) % 3 ? '#454b66' : '#4f5573'} />
+            <rect
+              key={`${r}-${c}`}
+              x={c * 10 + (r % 2 ? 5 : 0) - 5}
+              y={r * 6}
+              width="9"
+              height="5"
+              fill={(r + c) % 3 ? '#454b66' : '#4f5573'}
+            />
           )),
         )}
         <path d="M8 70V22h2v-5h2v-3h3v-2h4v-2h22v2h4v2h3v3h2v5h2v48z" fill="#1b1530" />

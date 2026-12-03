@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { getEnv } from '../env.js';
 import { validateYouTubeKey, YouTubeError } from '../research/youtube.js';
+import { generate, GeminiError, listGenerativeModels, MODEL_ID_RE } from '../ai/gemini.js';
 
 /**
  * Central de configuração do servidor (somente administradores).
@@ -117,7 +118,7 @@ export function getSystemConfig(): SystemConfigDto {
             'GEMINI_MODEL',
             false,
             false,
-            'Opcional: modelo padrão. O modelo ativo escolhido no Laboratório de APIs tem prioridade.',
+            'Opcional: modelo padrão. O modelo ativo escolhido abaixo (lista vinda da API) tem prioridade.',
           ),
         ],
       },
@@ -177,7 +178,11 @@ export async function testDatabase(db: Db): Promise<ConnectionTestResult> {
   }
 }
 
-/** Valida a chave e o modelo com models.get (corpo vazio, sem geração de conteúdo). A chave vai no cabeçalho, nunca na URL. */
+/**
+ * Teste da Gemini em duas etapas, usando a própria API (chave sempre no cabeçalho):
+ * - sem modelo escolhido: valida a chave listando os modelos da conta (não gera conteúdo);
+ * - com modelo: faz uma geração mínima real, provando chave + modelo + cota.
+ */
 export async function testGemini(
   fetchImpl: typeof fetch = fetch,
   activeModel?: string | null,
@@ -185,58 +190,42 @@ export async function testGemini(
 ): Promise<ConnectionTestResult> {
   const start = Date.now();
   const key = apiKey === undefined ? process.env.GEMINI_API_KEY?.trim() : apiKey;
-  const model = activeModel ?? process.env.GEMINI_MODEL?.trim();
+  const model = (activeModel ?? process.env.GEMINI_MODEL?.trim() ?? '').replace(/^models\//, '') || null;
   if (!key) return { target: 'gemini', ok: false, message: 'Chave da Gemini não configurada.', latencyMs: 0 };
-  if (!model)
-    return {
-      target: 'gemini',
-      ok: false,
-      message: 'Nenhum modelo escolhido: defina-o no Laboratório de APIs.',
-      latencyMs: 0,
-    };
-  if (!/^[a-zA-Z0-9.\-_]+$/.test(model.replace(/^models\//, ''))) {
-    return {
-      target: 'gemini',
-      ok: false,
-      message: 'GEMINI_MODEL possui caracteres inválidos.',
-      latencyMs: 0,
-    };
+  if (model && !MODEL_ID_RE.test(model)) {
+    return { target: 'gemini', ok: false, message: 'Identificador de modelo inválido.', latencyMs: 0 };
   }
-  const name = model.startsWith('models/') ? model : `models/${model}`;
   try {
-    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/${name}`, {
-      method: 'GET',
-      headers: { 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(10_000),
-    });
-    const latencyMs = Date.now() - start;
-    if (res.ok) {
-      const body = (await res.json().catch(() => ({}))) as {
-        displayName?: string;
-        supportedGenerationMethods?: string[];
-      };
-      const canGenerate = body.supportedGenerationMethods?.includes('generateContent');
+    if (!model) {
+      const models = await listGenerativeModels(key, fetchImpl);
       return {
         target: 'gemini',
         ok: true,
-        message: `Chave válida. Modelo ${body.displayName ?? model} encontrado${canGenerate === false ? ', mas não suporta generateContent' : ''}.`,
-        latencyMs,
+        message: `Chave válida: ${models.length} modelo(s) com geração disponível(is) na conta. Escolha o modelo ativo e teste de novo.`,
+        latencyMs: Date.now() - start,
       };
     }
-    const reason =
-      res.status === 400 || res.status === 401 || res.status === 403
-        ? 'Chave inválida ou sem permissão.'
-        : res.status === 404
-          ? 'Modelo não encontrado. Confira GEMINI_MODEL.'
-          : res.status === 429
-            ? 'Limite de requisições atingido. Tente mais tarde.'
-            : `Resposta inesperada (${res.status}).`;
-    return { target: 'gemini', ok: false, message: reason, latencyMs };
-  } catch {
+    const r = await generate(
+      key,
+      model,
+      {
+        turns: [{ role: 'user', text: 'Responda apenas com a palavra OK.' }],
+        maxOutputTokens: 64,
+        temperature: 0,
+      },
+      fetchImpl,
+    );
+    return {
+      target: 'gemini',
+      ok: true,
+      message: `Conexão completa: o modelo ${r.model} respondeu${r.text ? ` “${r.text.slice(0, 40)}”` : ''}.`,
+      latencyMs: Date.now() - start,
+    };
+  } catch (e) {
     return {
       target: 'gemini',
       ok: false,
-      message: 'Não foi possível contatar a API do Gemini (rede ou tempo esgotado).',
+      message: e instanceof GeminiError ? e.message : 'Não foi possível contatar a API do Gemini.',
       latencyMs: Date.now() - start,
     };
   }

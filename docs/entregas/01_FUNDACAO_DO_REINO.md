@@ -254,3 +254,13 @@ Validar: fidelidade visual (capturas 14, 20–22 vs. protótipo "Central da Jorn
 **Validação executada:** `npm run verify` (lint, typecheck, 59 testes unitários/integração, build, varredura de segredos no bundle) e E2E Playwright desktop + mobile — todos aprovados. A Gemini real não foi chamada a partir deste ambiente (sem rede para a API); os testes do Oráculo usam resposta simulada e o teste real deve ser feito pelo administrador após cadastrar a chave e escolher o modelo.
 
 **Evidências:** `docs/screenshots/31` a `35`.
+
+---
+
+## Adendo 2 (03/12/2026) — Modelo Gemini em Configurações, recorte de foto e moldura dos protótipos
+
+- **Gemini:** em Configurações, "Carregar modelos da API" lista os modelos da conta; cada modelo pode ser testado (geração mínima real) antes de ser ativado. "Testar conexão" sem modelo valida a chave listando os modelos (antes falhava com "nenhum modelo escolhido"). Rota de teste aceita `{ model }` opcional.
+- **Foto:** novo ajuste de retrato (arrastar, zoom, teclado, grade de terços, prévias 120 px e 56 px), saída 384×384. Retrato quadrado sem cortes extras na Central.
+- **Moldura:** cabeçalho com cena pintada (paisagem/biblioteca por rota) e herói do jogador sobreposto, bloco do jogador em moldura dourada, contadores e botões no estilo do jogo, lema em pergaminho; sidebar em pedra com painel interno, cabeçalhos dourados com filete, item ativo em barra dourada, subitem com seta e estandartes; fundo em muralha sutil.
+- **Correção:** a cena do cabeçalho deixou de empurrar o conteúdo (conflito `relative`/`absolute`); URL temporária da foto não é mais revogada antes do carregamento.
+- **Validação:** `npm run verify` (62 testes, build, varredura de segredos) e E2E desktop + mobile aprovados. Evidências `docs/screenshots/36` a `40`.

@@ -1,0 +1,10 @@
+{
+  "landscape": {
+    "heroCenterX": 326,
+    "heroBase": 28
+  },
+  "library": {
+    "heroCenterX": 205,
+    "heroBase": 50
+  }
+}
