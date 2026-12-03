@@ -264,3 +264,13 @@ Validar: fidelidade visual (capturas 14, 20–22 vs. protótipo "Central da Jorn
 - **Moldura:** cabeçalho com cena pintada (paisagem/biblioteca por rota) e herói do jogador sobreposto, bloco do jogador em moldura dourada, contadores e botões no estilo do jogo, lema em pergaminho; sidebar em pedra com painel interno, cabeçalhos dourados com filete, item ativo em barra dourada, subitem com seta e estandartes; fundo em muralha sutil.
 - **Correção:** a cena do cabeçalho deixou de empurrar o conteúdo (conflito `relative`/`absolute`); URL temporária da foto não é mais revogada antes do carregamento.
 - **Validação:** `npm run verify` (62 testes, build, varredura de segredos) e E2E desktop + mobile aprovados. Evidências `docs/screenshots/36` a `40`.
+
+---
+
+## Adendo 3 (03/12/2026) — Diagnóstico Gemini, captura automática, CI e deploy
+
+- **Gemini:** erros agora trazem o motivo do Google (código, status e mensagem), com tradução para os casos comuns (cota gratuita zerada, chave inválida, modelo sem saída de texto). A lista esconde modelos que não servem para chat e ordena os "Flash" estáveis primeiro, com um recomendado. Novo `npm run gemini:diagnose`. Não foi possível testar contra a API real a partir do ambiente de desenvolvimento (sem rede para a Gemini).
+- **Captura:** `npm run docs:capture` (servidor isolado, banco descartável e conta fictícia) gera prints desktop/celular, GIF e vídeo em `docs/media/`; também disponível como workflow manual.
+- **CI:** `.github/workflows/ci.yml` (verify + E2E) e `docs.yml` (captura).
+- **Deploy:** `npm run env:vercel` gera o `.env.vercel`, cria a `SECRETS_ENCRYPTION_KEY` e recifra as chaves do painel (o mesmo banco funciona no PC e na Vercel). CSP passa a permitir `blob:` em imagens (prévia do recorte de foto).
+- **Validação:** 64 testes, build, varredura de segredos e E2E desktop + mobile aprovados; captura executada com sucesso (vídeo não gerado neste ambiente por incompatibilidade local do ffmpeg).

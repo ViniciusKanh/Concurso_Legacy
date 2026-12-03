@@ -1,0 +1,30 @@
+name: Documentação (prints e vídeo)
+
+# Execução manual (Actions › "Documentação (prints e vídeo)" › Run workflow).
+# Sobe o app com banco descartável e dados de demonstração, percorre as telas e publica
+# prints, GIF e vídeo como artefato para download. Nada é enviado ao Turso nem à Gemini.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capturar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium ffmpeg
+      - run: npm run docs:capture
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-media
+          path: docs/media
+          retention-days: 14

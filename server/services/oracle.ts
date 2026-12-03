@@ -71,6 +71,12 @@ function toHttp(e: unknown): never {
         'oracle_blocked',
         'O Oráculo não pôde responder a essa mensagem. Reformule a pergunta.',
       );
+    if (e.code === 'quota')
+      throw new HttpError(
+        429,
+        'oracle_quota',
+        'O modelo configurado para o Oráculo está sem cota. O administrador precisa escolher outro modelo em Configurações.',
+      );
     if (e.code === 'rate_limited')
       throw new HttpError(
         429,

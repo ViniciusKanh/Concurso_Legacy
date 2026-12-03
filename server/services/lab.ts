@@ -1,6 +1,6 @@
 import type { Db } from '../db/client.js';
 import { HttpError } from '../http/errors.js';
-import { GeminiError, generateText, getModel, listGenerativeModels } from '../ai/gemini.js';
+import { GeminiError, generateText, getModel, listGenerativeModels, recommendedModel } from '../ai/gemini.js';
 import { searchVideos, YouTubeError } from '../research/youtube.js';
 import { getActiveGeminiModel, setSetting } from './settings.js';
 import { recordUsage } from './usage.js';
@@ -26,7 +26,7 @@ export async function labListModels(db: Db, userId: string, fetchImpl: typeof fe
       status: 'ok',
       latencyMs: Date.now() - start,
     });
-    return { models, active: await getActiveGeminiModel(db) };
+    return { models, active: await getActiveGeminiModel(db), recommended: recommendedModel(models) };
   } catch (e) {
     await recordUsage(db, {
       userId,

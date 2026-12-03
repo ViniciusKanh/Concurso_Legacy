@@ -34,8 +34,11 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
   const [selected, setSelected] = useState('');
 
   const list = useMutation({
-    mutationFn: () => api<{ models: GeminiModel[]; active: ActiveModel }>('/api/admin/lab/gemini/models'),
-    onSuccess: (d) => setSelected((cur) => cur || d.active.model || d.models[0]?.id || ''),
+    mutationFn: () =>
+      api<{ models: GeminiModel[]; active: ActiveModel; recommended: string | null }>(
+        '/api/admin/lab/gemini/models',
+      ),
+    onSuccess: (d) => setSelected((cur) => cur || d.active.model || d.recommended || d.models[0]?.id || ''),
   });
   const test = useMutation({
     mutationFn: (model: string | undefined) =>
@@ -97,6 +100,7 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
                       <option key={m.id} value={m.id}>
                         {m.displayName} — {m.id}
                         {m.id === active.model ? ' (ativo)' : ''}
+                        {m.id === list.data?.recommended ? ' ★ recomendado' : ''}
                       </option>
                     ))}
                   </Select>
@@ -165,8 +169,10 @@ export function GeminiModelPicker({ active, hasKey }: { active: ActiveModel; has
             </p>
           ) : null}
           <p className="text-xs text-ink-soft">
-            “Testar” faz uma geração mínima real (poucos tokens) com o modelo selecionado. A escolha vale para
-            o ambiente atual: em produção, repita pelo painel de produção.
+            A lista mostra só modelos de texto, com os “Flash” estáveis primeiro (costumam ter cota gratuita).
+            Se um teste falhar, a mensagem traz o motivo enviado pelo Google. “Testar” faz uma geração mínima
+            real (poucos tokens) com o modelo selecionado. A escolha vale para o ambiente atual: em produção,
+            repita pelo painel de produção.
           </p>
         </>
       )}

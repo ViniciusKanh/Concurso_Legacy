@@ -74,3 +74,30 @@ describe('rotas de segredos (admin)', () => {
     delete process.env.GEMINI_API_KEY;
   });
 });
+
+describe('recifragem para outro ambiente', () => {
+  it('migra da chave derivada para a dedicada; outro AUTH_SECRET passa a ler', async () => {
+    const { setSecret, rekeySecrets } = await import('../../server/services/secrets-store.js');
+    const { resetEnvCache } = await import('../../server/env.js');
+    const c = new TestClient('10.0.0.42');
+    const uid = (await signupUser(c, 'rekey@exemplo.com')).json.data.user.id;
+    await setSecret(db, 'GEMINI_API_KEY', KEY, uid);
+    expect((await db.select().from(appSecrets))[0]!.keySource).toBe('derived');
+
+    process.env.SECRETS_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+    expect(await getSecretValue(db, 'GEMINI_API_KEY')).toBe(KEY); // ainda lê a linha derivada
+    const r = await rekeySecrets(db);
+    expect(r).toEqual({ migrated: ['GEMINI_API_KEY'], unreadable: [] });
+    expect((await db.select().from(appSecrets))[0]!.keySource).toBe('dedicated');
+
+    const old = process.env.AUTH_SECRET;
+    process.env.AUTH_SECRET = 'outro-segredo-de-producao-com-mais-de-32-caracteres';
+    resetEnvCache();
+    try {
+      expect(await getSecretValue(db, 'GEMINI_API_KEY')).toBe(KEY);
+    } finally {
+      process.env.AUTH_SECRET = old;
+      resetEnvCache();
+    }
+  });
+});

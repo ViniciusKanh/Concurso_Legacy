@@ -6,6 +6,16 @@ Plataforma web gamificada de preparação para concursos públicos brasileiros, 
 
 **Versão atual: 0.1 — Fundação do Reino** (base técnica, autenticação, perfil, onboarding, layout e Central da Jornada). Ver [`docs/entregas/01_FUNDACAO_DO_REINO.md`](docs/entregas/01_FUNDACAO_DO_REINO.md).
 
+![Tour pelo Concurso Legacy](docs/media/tour.gif)
+
+| Central da Jornada                                                     | Oráculo IA                                                     | Meu Herói                                                 |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| ![Central](docs/media/screens/desktop-01-central.png)                  | ![Oráculo](docs/media/screens/desktop-03-oraculo.png)          | ![Meu Herói](docs/media/screens/desktop-02-meu-heroi.png) |
+| **Configurações (Gemini)**                                             | **Meus Concursos**                                             | **Celular**                                               |
+| ![Configurações](docs/media/screens/desktop-06-admin-configuracao.png) | ![Concursos](docs/media/screens/desktop-04-meus-concursos.png) | ![Celular](docs/media/screens/mobile-01-central.png)      |
+
+> Imagens geradas automaticamente por `npm run docs:capture` com dados fictícios de demonstração.
+
 ## Stack
 
 | Camada         | Tecnologia                                                      | Estado                                  |
@@ -17,7 +27,7 @@ Plataforma web gamificada de preparação para concursos públicos brasileiros, 
 | Banco          | Turso (libSQL) via `@libsql/client` + Drizzle ORM               | Confirmada                              |
 | API            | Vercel Function única (`api/index.ts`, assinatura Web `fetch`)  | Confirmada (Vercel)                     |
 | Autenticação   | Própria mínima: scrypt + sessões opacas no Turso (decisão D009) | Aprovada                                |
-| IA             | Gemini API (somente servidor)                                   | Confirmada — ainda não usada na v0.1    |
+| IA             | Gemini API (somente servidor) — Oráculo IA                      | Confirmada                              |
 | Testes         | Vitest (unidade + integração com libSQL real), Playwright (E2E) | Proposta                                |
 
 ## Executar localmente
@@ -106,6 +116,11 @@ Por segurança, não existe promoção automática por e-mail nem rota HTTP para
 | `npm run check:secrets`              | Confere que nenhum segredo/código de servidor está em `dist/` |
 | `npm run verify`                     | lint + typecheck + testes + build + verificação de segredos   |
 | `npm run assets:frames`              | Regenera as molduras pixeladas (SVG)                          |
+| `npm run docs:capture`               | Prints, GIF e vídeo do app para a documentação (`docs/media`) |
+| `npm run gemini:diagnose`            | Testa a chave e os modelos Gemini e mostra o motivo de falhas |
+| `npm run env:vercel`                 | Gera o `.env.vercel` (não versionado) para importar na Vercel |
+| `npm run admin:create -- <email>`    | Cria a conta administradora no banco do `.env`                |
+| `npm run user:password -- <email>`   | Redefine a senha de uma conta                                 |
 
 ## Estrutura
 
@@ -129,9 +144,61 @@ prototypes/     protótipos de referência (WebP) — composição, não UI
 - Rate limit persistido no banco (login, cadastro, recuperação, exclusão de conta).
 - Erros sem stack trace, com `requestId`; auditoria sem dados sensíveis.
 
+## Prints e vídeos para a documentação
+
+```bash
+npx playwright install chromium ffmpeg   # uma vez (ffmpeg é necessário só para o vídeo)
+npm run docs:capture
+```
+
+Sobe um servidor **isolado** (porta 5199) com banco descartável `.data/docs.db` e uma conta fictícia, percorre as telas e grava em `docs/media/`: `screens/desktop-*.png`, `screens/mobile-*.png`, `tour.gif` (usado neste README) e `tour-desktop.webm`. Não toca no seu Turso nem usa suas chaves. Também dá para rodar no GitHub: **Actions › Documentação (prints e vídeo) › Run workflow** (resultado no artefato `docs-media`).
+
+## Gemini não responde? Diagnóstico
+
+```bash
+npm run gemini:diagnose                     # lista os modelos de texto e testa os sugeridos + o ativo
+npm run gemini:diagnose -- gemini-2.5-flash # testa um modelo específico
+```
+
+Mostra, para cada modelo, se respondeu ou o motivo exato enviado pelo Google. Causas comuns: **cota gratuita zerada** para o modelo (`RESOURCE_EXHAUSTED … limit: 0` — use um modelo Flash/Flash-Lite ou ative o faturamento no Google AI Studio), chave criada com restrição de API no Google Cloud, ou modelo que não gera texto (voz, imagem — esses já são escondidos da lista).
+
+## GitHub
+
+O repositório remoto é `https://github.com/ViniciusKanh/Concurso_Legacy.git`. Primeiro envio:
+
+```bash
+git status                 # deve estar limpo
+git push -u origin main
+```
+
+Se o GitHub recusar com `fetch first` (o repositório remoto já tem um commit inicial, ex.: um README criado pelo site):
+
+```bash
+git fetch origin
+git log --oneline origin/main   # se for só o commit inicial que você não precisa:
+git push --force-with-lease -u origin main
+```
+
+Envios seguintes: `git add -A && git commit -m "mensagem" && git push`.
+
+**GitHub Actions** (`.github/workflows/`):
+
+- **CI** — a cada push/PR na `main`: lint, tipos, testes, build, varredura de segredos e E2E (desktop e celular). O build (`dist`) fica como artefato por 7 dias. Não usa segredos reais.
+- **Documentação** — manual; gera prints, GIF e vídeo (artefato `docs-media`).
+
+O deploy não passa pelo Actions: a integração Git da Vercel publica a cada push na `main` e cria previews para PRs.
+
 ## Implantação (Vercel)
 
-Ver seção "Configuração Vercel" no relatório de entrega. Deploy de preview e produção **ainda não executados** — exigem autorização e credenciais (Vercel e Turso).
+1. **Banco pronto:** `npm run db:migrate` (aplica todas as migrações no Turso).
+2. **Variáveis:** `npm run env:vercel -- --origin=https://SEU-PROJETO.vercel.app` gera o arquivo `.env.vercel` (não versionado) com:
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AUTH_SECRET` (novo, só da produção), `SECRETS_ENCRYPTION_KEY` e, se informado, `APP_ORIGIN`.
+   O comando também cria a `SECRETS_ENCRYPTION_KEY` no seu `.env` (se faltar) e recifra com ela as chaves salvas no painel, para que funcionem igual no PC e na Vercel. Sem `--origin`, ele pergunta; pode deixar em branco e preencher depois.
+3. **Vercel:** _Add New › Project › Import_ o repositório do GitHub. O framework (Vite), o build (`npm run build`), a saída (`dist`) e a API (`api/index.ts`) já vêm do `vercel.json`. Em _Environment Variables_, use **Import .env** com o `.env.vercel` (marque Production e Preview). Node.js 22.x ou superior.
+4. **Deploy** e confira `https://SEU-PROJETO.vercel.app/api/health` → `{"status":"ok","database":"ok"}`.
+5. Entre com a sua conta de administrador (é o mesmo banco). Se mudar o domínio, atualize `APP_ORIGIN` e faça _Redeploy_.
+
+Não cadastre `AUTH_DEV_EMAIL_LOG` na Vercel. Nunca versione `.env` nem `.env.vercel` (já estão no `.gitignore`).
 
 ## Documentação
 

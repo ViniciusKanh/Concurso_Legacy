@@ -269,7 +269,8 @@ describe('central de configuração (admin)', () => {
       'modelo-x',
       key,
     );
-    expect(bad).toMatchObject({ ok: false, message: 'Chave da Gemini inválida ou sem permissão.' });
+    expect(bad.ok).toBe(false);
+    expect(bad.message).toMatch(/Chave da Gemini inválida/);
     const notFound = await testGemini(
       (async () => new Response('{}', { status: 404 })) as unknown as typeof fetch,
       'modelo-y',
