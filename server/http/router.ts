@@ -1,0 +1,316 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { getDb, type Db } from '../db/client.js';
+import { ConfigError, getEnv } from '../env.js';
+import { assertSameOrigin, isSecureRequest } from '../security/csrf.js';
+import { clientIp, consumeRateLimit } from '../security/rate-limit.js';
+import { clearSessionCookie, parseCookies, serializeSessionCookie, SESSION_COOKIE } from './cookies.js';
+import { HttpError, notFound, unauthorized, validationError } from './errors.js';
+import { fail, ok, type RequestContext } from './response.js';
+import { createSession, resolveSession, revokeSession, type ResolvedSession } from '../auth/session.js';
+import * as auth from '../auth/service.js';
+import * as profile from '../services/profile.js';
+import * as contestsSvc from '../services/contests.js';
+import * as account from '../services/account.js';
+import { getDashboard } from '../services/dashboard.js';
+import { getAdminOverview } from '../services/admin.js';
+import { getSystemConfig, testDatabase, testGemini } from '../services/system-config.js';
+import {
+  deleteAccountSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+  verifyEmailSchema,
+} from '../../shared/schemas/auth.js';
+import {
+  availabilitySchema,
+  avatarSchema,
+  preferencesSchema,
+  profileUpdateSchema,
+} from '../../shared/schemas/profile.js';
+import { contestCreateSchema } from '../../shared/schemas/contest.js';
+import { idSchema } from '../../shared/schemas/common.js';
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+interface HandlerArgs {
+  request: Request;
+  ctx: RequestContext;
+  db: Db;
+  params: Record<string, string>;
+  session: ResolvedSession | null;
+  body: unknown;
+  secure: boolean;
+  origin: string;
+}
+type Handler = (a: HandlerArgs) => Promise<Response>;
+interface Route {
+  method: string;
+  pattern: RegExp;
+  keys: string[];
+  auth: boolean;
+  handler: Handler;
+}
+
+const routes: Route[] = [];
+function route(method: string, path: string, opts: { auth: boolean }, handler: Handler) {
+  const keys: string[] = [];
+  const pattern = new RegExp(
+    '^' +
+      path.replace(/:([a-zA-Z]+)/g, (_m, k: string) => {
+        keys.push(k);
+        return '([^/]+)';
+      }) +
+      '/?$',
+  );
+  routes.push({ method, pattern, keys, auth: opts.auth, handler });
+}
+
+function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const r = schema.safeParse(value);
+  if (!r.success) throw validationError(r.error);
+  return r.data;
+}
+
+function requireUser(s: ResolvedSession | null) {
+  if (!s) throw unauthorized();
+  return s.user;
+}
+
+/** RBAC: papel lido do banco a cada requisição (via sessão), nunca do cliente. */
+function requireAdmin(s: ResolvedSession | null) {
+  const user = requireUser(s);
+  if (user.role !== 'admin') throw new HttpError(403, 'forbidden', 'Acesso restrito a administradores.');
+  return user;
+}
+
+function paramId(params: Record<string, string>, key: string): string {
+  const v = params[key];
+  if (!v || !idSchema.safeParse(v).success) throw notFound();
+  return v;
+}
+
+// ---------- Saúde ----------
+route('GET', '/api/health', { auth: false }, async ({ ctx, db }) => {
+  await db.run(sql`select 1`);
+  return ok(ctx, { status: 'ok', database: 'ok', version: '0.1.0' });
+});
+
+// ---------- Autenticação ----------
+route('GET', '/api/auth/session', { auth: false }, async ({ ctx, session }) =>
+  ok(ctx, { user: session?.user ?? null }),
+);
+
+route('POST', '/api/auth/signup', { auth: false }, async ({ request, ctx, db, body, secure, origin }) => {
+  await consumeRateLimit(db, `signup:ip:${clientIp(request)}`, 10, 3600);
+  const input = parse(signupSchema, body);
+  const { userId } = await auth.signup(db, input, origin);
+  const s = await createSession(db, userId, false);
+  ctx.cookies.push(serializeSessionCookie(s.token, { secure, maxAgeSeconds: s.maxAge }));
+  const resolved = await resolveSession(db, s.token);
+  return ok(ctx, { user: resolved!.user }, 201);
+});
+
+route('POST', '/api/auth/login', { auth: false }, async ({ request, ctx, db, body, secure }) => {
+  await consumeRateLimit(db, `login:ip:${clientIp(request)}`, 30, 900);
+  const input = parse(loginSchema, body);
+  await consumeRateLimit(db, `login:email:${input.email}`, 10, 900);
+  const s = await auth.login(db, input);
+  ctx.cookies.push(serializeSessionCookie(s.token, { secure, maxAgeSeconds: s.maxAge }));
+  const resolved = await resolveSession(db, s.token);
+  return ok(ctx, { user: resolved!.user });
+});
+
+route('POST', '/api/auth/logout', { auth: false }, async ({ ctx, db, session, secure }) => {
+  if (session) await revokeSession(db, session.sessionId);
+  ctx.cookies.push(clearSessionCookie(secure));
+  return ok(ctx, { loggedOut: true });
+});
+
+route('POST', '/api/auth/password/forgot', { auth: false }, async ({ request, ctx, db, body, origin }) => {
+  await consumeRateLimit(db, `forgot:ip:${clientIp(request)}`, 10, 3600);
+  const { email } = parse(forgotPasswordSchema, body);
+  await consumeRateLimit(db, `forgot:email:${email}`, 3, 3600);
+  await auth.requestPasswordReset(db, email, origin);
+  return ok(ctx, { accepted: true }, 202);
+});
+
+route('POST', '/api/auth/password/reset', { auth: false }, async ({ request, ctx, db, body }) => {
+  await consumeRateLimit(db, `reset:ip:${clientIp(request)}`, 20, 3600);
+  const input = parse(resetPasswordSchema, body);
+  await auth.resetPassword(db, input.token, input.password);
+  return ok(ctx, { reset: true });
+});
+
+route('POST', '/api/auth/email/verify', { auth: false }, async ({ request, ctx, db, body }) => {
+  await consumeRateLimit(db, `verify:ip:${clientIp(request)}`, 20, 3600);
+  const { token } = parse(verifyEmailSchema, body);
+  await auth.verifyEmail(db, token);
+  return ok(ctx, { verified: true });
+});
+
+route('POST', '/api/auth/email/resend', { auth: true }, async ({ ctx, db, session, origin }) => {
+  const user = requireUser(session);
+  if (user.emailVerified) return ok(ctx, { delivered: false, alreadyVerified: true });
+  await consumeRateLimit(db, `resend:user:${user.id}`, 3, 3600);
+  const r = await auth.issueVerification(db, user.id, user.email, origin);
+  return ok(ctx, { delivered: r.delivered, alreadyVerified: false });
+});
+
+// ---------- Perfil e onboarding ----------
+route('GET', '/api/profile', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await profile.getProfile(db, requireUser(session).id)),
+);
+route('PATCH', '/api/profile', { auth: true }, async ({ ctx, db, session, body }) =>
+  ok(ctx, await profile.updateProfile(db, requireUser(session).id, parse(profileUpdateSchema, body))),
+);
+route('PUT', '/api/profile/availability', { auth: true }, async ({ ctx, db, session, body }) =>
+  ok(ctx, await profile.setAvailability(db, requireUser(session).id, parse(availabilitySchema, body))),
+);
+route('PUT', '/api/profile/avatar', { auth: true }, async ({ ctx, db, session, body }) =>
+  ok(ctx, await profile.setAvatar(db, requireUser(session).id, parse(avatarSchema, body))),
+);
+route('PUT', '/api/profile/preferences', { auth: true }, async ({ ctx, db, session, body }) =>
+  ok(ctx, await profile.setPreferences(db, requireUser(session).id, parse(preferencesSchema, body))),
+);
+route('POST', '/api/onboarding/complete', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await profile.completeOnboarding(db, requireUser(session).id)),
+);
+
+// ---------- Central da Jornada ----------
+route('GET', '/api/dashboard', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getDashboard(db, requireUser(session).id)),
+);
+
+// ---------- Concursos ----------
+route('GET', '/api/contests', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await contestsSvc.listContests(db, requireUser(session).id)),
+);
+route('POST', '/api/contests', { auth: true }, async ({ ctx, db, session, body }) =>
+  ok(
+    ctx,
+    await contestsSvc.createContest(db, requireUser(session).id, parse(contestCreateSchema, body)),
+    201,
+  ),
+);
+route('POST', '/api/contests/positions/:id/primary', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await contestsSvc.setPrimaryPosition(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('POST', '/api/contests/:id/archive', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await contestsSvc.archiveContest(db, requireUser(session).id, paramId(params, 'id'))),
+);
+
+// ---------- Conta e privacidade ----------
+route('GET', '/api/account/export', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await account.exportAccount(db, requireUser(session).id)),
+);
+route('DELETE', '/api/account', { auth: true }, async ({ request, ctx, db, session, body, secure }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `delete:ip:${clientIp(request)}`, 5, 3600);
+  const input = parse(deleteAccountSchema, body);
+  await auth.assertPassword(db, user.id, input.password);
+  await account.deleteAccount(db, user.id);
+  ctx.cookies.push(clearSessionCookie(secure));
+  return ok(ctx, { deleted: true });
+});
+
+// ---------- Administração (T80, mínimo) ----------
+route('GET', '/api/admin/overview', { auth: true }, async ({ ctx, db, session }) => {
+  requireAdmin(session);
+  return ok(ctx, await getAdminOverview(db));
+});
+
+route('GET', '/api/admin/config', { auth: true }, async ({ ctx, session }) => {
+  requireAdmin(session);
+  return ok(ctx, getSystemConfig());
+});
+
+route('POST', '/api/admin/config/test/:target', { auth: true }, async ({ ctx, db, session, params }) => {
+  const admin = requireAdmin(session);
+  await consumeRateLimit(db, `config-test:${admin.id}`, 20, 600);
+  const target = params.target;
+  if (target === 'database') return ok(ctx, await testDatabase(db));
+  if (target === 'gemini') return ok(ctx, await testGemini());
+  throw notFound('Teste inexistente.');
+});
+
+async function readJsonBody(request: Request): Promise<unknown> {
+  const m = request.method.toUpperCase();
+  if (m === 'GET' || m === 'HEAD') return undefined;
+  const len = Number(request.headers.get('content-length') ?? '0');
+  if (len > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
+  const text = await request.text();
+  if (!text) return {};
+  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
+  const ct = request.headers.get('content-type') ?? '';
+  if (!ct.includes('application/json')) throw new HttpError(415, 'unsupported_media_type', 'Envie JSON.');
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'invalid_json', 'JSON inválido.');
+  }
+}
+
+function publicOrigin(request: Request, appOrigin?: string): string {
+  if (appOrigin) return new URL(appOrigin).origin;
+  const url = new URL(request.url);
+  const host = request.headers.get('x-forwarded-host');
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  return host ? `${proto ?? 'https'}://${host}` : url.origin;
+}
+
+/** Ponto de entrada único da API (Vercel Function e middleware do Vite dev). */
+export async function handleApiRequest(request: Request): Promise<Response> {
+  const ctx: RequestContext = { requestId: randomUUID(), cookies: [] };
+  try {
+    const env = getEnv();
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+    const candidates = routes.filter((r) => r.pattern.test(url.pathname));
+    if (candidates.length === 0) throw notFound('Rota não encontrada.');
+    const matched = candidates.find((r) => r.method === method);
+    if (!matched) throw new HttpError(405, 'method_not_allowed', 'Método não permitido.');
+
+    assertSameOrigin(request, env.APP_ORIGIN);
+    const secure = isSecureRequest(request) || env.isProductionLike;
+    const db = getDb();
+    const token = parseCookies(request.headers.get('cookie'))[SESSION_COOKIE];
+    const session = await resolveSession(db, token);
+    if (token && !session) ctx.cookies.push(clearSessionCookie(secure));
+    if (session?.renewedMaxAge)
+      ctx.cookies.push(
+        serializeSessionCookie(session.token, { secure, maxAgeSeconds: session.renewedMaxAge }),
+      );
+    if (matched.auth && !session) throw unauthorized();
+
+    const m = matched.pattern.exec(url.pathname)!;
+    const params: Record<string, string> = {};
+    matched.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1]!)));
+    const body = await readJsonBody(request);
+    return await matched.handler({
+      request,
+      ctx,
+      db,
+      params,
+      session,
+      body,
+      secure,
+      origin: publicOrigin(request, env.APP_ORIGIN),
+    });
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(`[api] ${err.message}`);
+      return fail(
+        ctx,
+        new HttpError(
+          503,
+          'service_unavailable',
+          'Serviço temporariamente indisponível (configuração do servidor pendente).',
+        ),
+      );
+    }
+    return fail(ctx, err);
+  }
+}

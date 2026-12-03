@@ -1,0 +1,73 @@
+import { eq, inArray } from 'drizzle-orm';
+import type { Db } from '../db/client.js';
+import {
+  auditEvents,
+  authTokens,
+  contests,
+  positions,
+  profiles,
+  progressEvents,
+  sessions,
+  userAchievements,
+  users,
+  xpEvents,
+} from '../db/schema.js';
+import { audit } from './audit.js';
+import { getProfile } from './profile.js';
+import { listContests } from './contests.js';
+
+/** Exportação dos dados próprios (RF17). Não inclui hashes de senha nem tokens. */
+export async function exportAccount(db: Db, userId: string) {
+  const user = (
+    await db
+      .select({ email: users.email, createdAt: users.createdAt, emailVerifiedAt: users.emailVerifiedAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+  )[0];
+  const data = {
+    exportedAt: new Date().toISOString(),
+    format: 'concurso-legacy-export-v1',
+    account: user,
+    profile: await getProfile(db, userId),
+    contests: await listContests(db, userId),
+    progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
+    xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
+    achievements: await db.select().from(userAchievements).where(eq(userAchievements.userId, userId)),
+    activity: await db
+      .select({
+        action: auditEvents.action,
+        resourceType: auditEvents.resourceType,
+        createdAt: auditEvents.createdAt,
+      })
+      .from(auditEvents)
+      .where(eq(auditEvents.actorId, userId)),
+  };
+  await audit(db, { actorId: userId, action: 'account.exported', resourceType: 'user', resourceId: userId });
+  return data;
+}
+
+/**
+ * Exclusão efetiva da conta. Remove explicitamente os registros filhos (não depende apenas de
+ * ON DELETE CASCADE, cuja aplicação depende de PRAGMA foreign_keys na conexão).
+ */
+export async function deleteAccount(db: Db, userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const owned = await tx.select({ id: contests.id }).from(contests).where(eq(contests.ownerId, userId));
+    const contestIds = owned.map((c) => c.id);
+    await tx.update(profiles).set({ activePositionId: null }).where(eq(profiles.userId, userId));
+    await tx.delete(xpEvents).where(eq(xpEvents.userId, userId));
+    await tx.delete(progressEvents).where(eq(progressEvents.userId, userId));
+    await tx.delete(userAchievements).where(eq(userAchievements.userId, userId));
+    if (contestIds.length) {
+      await tx.delete(positions).where(inArray(positions.contestId, contestIds));
+      await tx.delete(contests).where(inArray(contests.id, contestIds));
+    }
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    await tx.delete(authTokens).where(eq(authTokens.userId, userId));
+    await tx.delete(profiles).where(eq(profiles.userId, userId));
+    await tx.update(auditEvents).set({ actorId: null }).where(eq(auditEvents.actorId, userId));
+    await tx.delete(users).where(eq(users.id, userId));
+  });
+  await audit(db, { actorId: null, action: 'account.deleted', resourceType: 'user', resourceId: userId });
+}

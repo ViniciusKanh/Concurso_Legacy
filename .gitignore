@@ -1,0 +1,17 @@
+node_modules
+dist
+.data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+.vercel
+coverage
+playwright-report
+test-results
+node_modules/.tmp
+*.log
+.DS_Store

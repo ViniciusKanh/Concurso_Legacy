@@ -1,0 +1,313 @@
+@import 'tailwindcss';
+@import '@fontsource/pixelify-sans/latin-500.css';
+@import '@fontsource/pixelify-sans/latin-700.css';
+@import '@fontsource-variable/inter/index.css';
+
+/*
+ * Concurso Legacy — Design tokens (03_DESIGN_SYSTEM.md).
+ * Paleta principal: night/surface/parchment/ink/gold/emerald/blue/violet/ruby.
+ * Paleta complementar (magia, cristais, recompensas): magic-*. Não substitui a principal.
+ */
+@theme {
+  --color-night: #171a2c;
+  --color-night-deep: #101222;
+  --color-surface: #252b42;
+  --color-surface-2: #2e3552;
+  --color-surface-3: #3a4263;
+  --color-parchment: #f3e7c9;
+  --color-parchment-2: #e7d6ae;
+  --color-parchment-3: #d6c08e;
+  --color-ink: #292238;
+  --color-ink-soft: #4a3f5c;
+  --color-gold: #e9b95e;
+  --color-gold-light: #ffe29a;
+  --color-gold-dark: #9a6b25;
+  --color-emerald: #65b987;
+  --color-emerald-dark: #2f7d55;
+  --color-blue: #75a9df;
+  --color-blue-dark: #3f6fa8;
+  --color-violet: #a48cd9;
+  --color-violet-dark: #6b4fb0;
+  --color-ruby: #d96c68;
+  --color-ruby-dark: #9c3b3b;
+  --color-outline: #1b1530;
+  --color-muted: #b9bdd3;
+
+  --color-magic-deep: #0b1b4d;
+  --color-magic-purple: #7a2dff;
+  --color-magic-cyan: #00e5ff;
+  --color-magic-gold: #ffc93c;
+  --color-magic-green: #10b981;
+
+  --font-display: 'Pixelify Sans', ui-monospace, monospace;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --breakpoint-sm: 40rem; /* 640 */
+  --breakpoint-lg: 64rem; /* 1024 */
+  --breakpoint-xl: 90rem; /* 1440 */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 100%;
+    background: var(--color-night);
+    color: var(--color-parchment);
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+  }
+  html[data-text-size='large'] {
+    font-size: 112.5%;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-magic-cyan);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-ink);
+  }
+  img.pixelated,
+  svg.pixelated {
+    image-rendering: pixelated;
+  }
+}
+
+/* Preferências de movimento: sistema, reduzido (forçado) ou completo. */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) *,
+  html:not([data-motion='full']) *::before,
+  html:not([data-motion='full']) *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+html[data-decorations='reduced'] .decor {
+  display: none !important;
+}
+
+@layer components {
+  /* ---------- Molduras 9-slice (cantos pixelados reais) ---------- */
+  .frame {
+    border-style: solid;
+    border-width: 12px;
+    border-image-slice: 6 fill;
+    border-image-width: 12px;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
+  }
+  .frame-sm {
+    border-width: 8px;
+    border-image-width: 8px;
+  }
+  .frame-gold {
+    border-image-source: url('../assets/frames/gold.svg');
+  }
+  .frame-gold-night {
+    border-image-source: url('../assets/frames/gold-night.svg');
+  }
+  .frame-parchment {
+    border-image-source: url('../assets/frames/parchment.svg');
+    color: var(--color-ink);
+  }
+  .frame-stone {
+    border-image-source: url('../assets/frames/stone.svg');
+  }
+  .frame-violet {
+    border-image-source: url('../assets/frames/violet.svg');
+  }
+
+  .stone-bg {
+    background-color: #1c2034;
+    background-image: url('../assets/frames/stone-tile.svg');
+    background-size: 64px 64px;
+    image-rendering: pixelated;
+  }
+
+  /* ---------- Botões estilo JRPG ---------- */
+  .pixel-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-style: solid;
+    border-width: 8px;
+    border-image-slice: 6 fill;
+    border-image-width: 8px;
+    border-image-repeat: stretch;
+    padding: 0.15rem 0.85rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.1;
+    color: #fffaf0;
+    text-shadow: 2px 2px 0 rgb(27 21 48 / 0.75);
+    cursor: pointer;
+    user-select: none;
+    transition:
+      transform 80ms steps(2),
+      filter 120ms;
+  }
+  .pixel-btn:hover:not(:disabled):not([aria-disabled='true']) {
+    filter: brightness(1.1);
+  }
+  .pixel-btn:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(2px);
+    filter: brightness(0.92);
+  }
+  .pixel-btn:disabled,
+  .pixel-btn[aria-disabled='true'] {
+    filter: grayscale(0.85) brightness(0.75);
+    cursor: not-allowed;
+  }
+  .pixel-btn-primary {
+    border-image-source: url('../assets/frames/btn-green.svg');
+  }
+  .pixel-btn-secondary {
+    border-image-source: url('../assets/frames/btn-blue.svg');
+  }
+  .pixel-btn-ai {
+    border-image-source: url('../assets/frames/btn-violet.svg');
+  }
+  .pixel-btn-danger {
+    border-image-source: url('../assets/frames/btn-red.svg');
+  }
+  .pixel-btn-gold {
+    border-image-source: url('../assets/frames/btn-gold.svg');
+    color: var(--color-ink);
+    text-shadow: 1px 1px 0 rgb(255 240 196 / 0.6);
+  }
+  .pixel-btn-ghost {
+    border-image-source: url('../assets/frames/btn-ghost.svg');
+  }
+
+  /* ---------- Barras (XP / progresso) ---------- */
+  .pixel-bar {
+    position: relative;
+    height: 14px;
+    background: var(--color-night-deep);
+    box-shadow:
+      0 0 0 2px var(--color-outline),
+      inset 0 2px 0 rgb(0 0 0 / 0.35);
+    overflow: hidden;
+  }
+  .pixel-bar > span {
+    display: block;
+    height: 100%;
+    background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgb(0 0 0 / 0.12) 6px 8px);
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.3),
+      inset 0 -3px 0 rgb(0 0 0 / 0.2);
+    transition: width 600ms steps(12);
+  }
+
+  /* Campos de formulário sobre pergaminho */
+  .pixel-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    background: #fffaf0;
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink-soft);
+    box-shadow:
+      inset 2px 2px 0 rgb(41 34 56 / 0.15),
+      0 0 0 2px #fffaf0;
+    font-size: 1rem;
+  }
+  .pixel-input::placeholder {
+    color: #7d7290;
+  }
+  .pixel-input:focus-visible {
+    outline: 3px solid var(--color-blue-dark);
+    outline-offset: 1px;
+  }
+  .pixel-input[aria-invalid='true'] {
+    border-color: var(--color-ruby-dark);
+    background: #fff1ef;
+  }
+
+  .text-shadow-pixel {
+    text-shadow: 2px 2px 0 var(--color-outline);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes flow {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: 16px;
+  }
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.75;
+  }
+  55% {
+    opacity: 0.9;
+  }
+}
+.anim-float {
+  animation: float 3s steps(4) infinite;
+}
+.anim-twinkle {
+  animation: twinkle 2.4s steps(3) infinite;
+}
+.anim-flicker {
+  animation: flicker 1.6s steps(3) infinite;
+}
+.anim-flow {
+  animation: flowy 0.8s steps(4) infinite;
+}
+@keyframes flowy {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}

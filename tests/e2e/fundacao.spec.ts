@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+
+const password = 'Cavaleiro2026';
+
+test('cadastro → onboarding → Central → concurso → logout → login', async ({ page }, info) => {
+  const email = `e2e-${info.project.name}-${Date.now()}@exemplo.com`;
+
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login\?next=/);
+
+  await page.goto('/cadastro');
+  await page.getByLabel('Nome do herói').fill('Herói E2E');
+  await page.getByLabel('E-mail').fill(email);
+  await page.locator('input[autocomplete=new-password]').nth(0).fill(password);
+  await page.locator('input[autocomplete=new-password]').nth(1).fill(password);
+  await page.locator('label:has-text("Li e aceito") > span').first().click();
+  await page.locator('button[type=submit]').click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  const next = () => page.getByRole('button', { name: 'Avançar' }).click();
+  await next();
+  await next();
+  await page.getByRole('radio', { name: 'Ensino superior completo' }).click();
+  await page.getByRole('radio', { name: 'Já prestei concursos' }).click();
+  await next();
+  await page.getByRole('checkbox', { name: 'Fiscal e tributária' }).click();
+  await next();
+  await next();
+  await page.getByRole('radio', { name: 'Mudar de carreira' }).click();
+  await next();
+  await page.getByRole('button', { name: 'Pular personalização' }).click();
+  await page.getByRole('button', { name: 'Entrar na Central da Jornada' }).click();
+
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('heading', { name: 'Central da Jornada' })).toBeVisible();
+  await expect(page.getByText('Nenhum concurso definido')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Central da Jornada' })).toBeVisible();
+
+  await page.goto('/app/concursos/novo');
+  await page.getByLabel('Órgão / Instituição').fill('Secretaria da Fazenda');
+  await page.getByLabel('Cargo pretendido').fill('Auditor Fiscal');
+  await page.getByRole('button', { name: 'Salvar concurso' }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByText('Secretaria da Fazenda')).toBeVisible();
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+
+  await page.goto('/app/configuracoes');
+  await page.getByRole('tab', { name: 'Privacidade e conta' }).click();
+  await page.getByRole('button', { name: 'Encerrar sessão' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login\?next=/);
+
+  await page.getByLabel('E-mail').fill(email);
+  await page.locator('input[autocomplete=current-password]').fill(password);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/);
+});
