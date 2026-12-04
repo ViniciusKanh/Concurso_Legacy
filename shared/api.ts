@@ -17,6 +17,7 @@ export interface SessionUser {
   role: 'user' | 'admin';
   displayName: string;
   onboardingCompleted: boolean;
+  age: 'adult' | 'pending' | 'minor';
 }
 
 export interface ContestSummary {
@@ -182,6 +183,8 @@ export interface EditalSummaryDto {
   model: string | null;
   createdAt: string;
   updatedAt: string;
+  /** PDF apagado pela política de retenção (dados extraídos continuam). */
+  pdfPurgedAt: string | null;
   approvedAt: string | null;
 }
 export interface EditalDetailDto extends EditalSummaryDto {
@@ -409,6 +412,8 @@ export interface AttemptQuestionDto {
   topic: string | null;
   difficulty: 'facil' | 'media' | 'dificil';
   origin: 'oficial' | 'adaptada' | 'inedita';
+  /** Prova de origem das questões oficiais (banca · ano · órgão · cargo — questão n). */
+  sourceLabel: string | null;
   chosenIndex: number | null;
   flagged: boolean;
 }
@@ -437,6 +442,8 @@ export interface ResultQuestionDto extends AttemptQuestionDto {
   distractors: string[];
   tip: string | null;
   subjectName: string;
+  /** true = retirada pelo Revisor após um relato de erro. */
+  suspended: boolean;
 }
 
 export interface ResultDto {
@@ -668,6 +675,10 @@ export interface PastExamDto {
   agency: string | null;
   positionName: string | null;
   questionCount: number | null;
+  /** Questões oficiais importadas para o banco do usuário (null = não pediu importação). */
+  importQuestions: boolean;
+  importedCount: number | null;
+  importNote: string | null;
   model: string | null;
   totalChunks: number;
   uploadedChunks: number;
@@ -687,4 +698,136 @@ export interface IncidenceDto {
   evolution: Array<{ year: number; share: number }>;
   difficulty: { facil: number; media: number; dificil: number };
   insights: string[];
+}
+
+// ---------------- v0.4: plano versionado, chaves do usuário, painel da plataforma ----------------
+export type PlanModeId = 'edital' | 'incidencia' | 'adaptativo';
+export interface PlanSubjectDto {
+  id: string;
+  name: string;
+  weeklyMinutes: number;
+  share: number;
+  priority: 'Alta' | 'Média' | 'Baixa';
+  /** Por que esta disciplina recebeu este tempo (edital, incidência, desempenho). */
+  reasons: string[];
+}
+export interface PlanDto {
+  id: string | null;
+  version: number | null;
+  mode: PlanModeId;
+  status: 'active' | 'archived' | 'proposal';
+  weeklyMinutes: number;
+  minutesByWeekday: number[];
+  approvedAt: string | null;
+  archivedAt: string | null;
+  note: string | null;
+  basis: { exams: number; incidenceUsed: boolean; answers: number };
+  subjects: PlanSubjectDto[];
+}
+export interface PlansDto {
+  active: PlanDto | null;
+  history: Array<
+    Pick<
+      PlanDto,
+      'id' | 'version' | 'mode' | 'status' | 'weeklyMinutes' | 'approvedAt' | 'archivedAt' | 'note'
+    >
+  >;
+  proposal: PlanDto | null;
+  /** O plano ativo foi aprovado com outra disponibilidade ou outro programa. */
+  stale: { subjectsChanged: boolean; availabilityChanged: boolean } | null;
+}
+
+export interface UserKeyDto {
+  /** gemini (obrigatória para a IA) | youtube (opcional). */
+  id: 'gemini' | 'youtube';
+  configured: boolean;
+  last4: string | null;
+  lastTestOk: boolean | null;
+  lastTestAt: string | null;
+  updatedAt: string | null;
+}
+export interface AiReadinessDto {
+  keys: UserKeyDto[];
+  hasGeminiKey: boolean;
+  usingPlatformKey: boolean;
+  emailVerificationPending: boolean;
+  aiEnabled: boolean;
+  usedToday: number;
+  userDailyLimit: number;
+}
+
+export interface PublicInfoDto {
+  version: string;
+  maintenance: boolean;
+  maintenanceMessage: string;
+  announcement: string;
+  emailEnabled: boolean;
+  turnstileSiteKey: string | null;
+  aiEnabled: boolean;
+  controller: {
+    name: string | null;
+    document: string | null;
+    contactEmail: string | null;
+    city: string | null;
+  };
+  retentionEditalPdfDays: number;
+}
+
+export interface AdminPlatformDto {
+  settings: Record<string, string>;
+  emailConfigured: boolean;
+  gmailPasswordSet: boolean;
+  turnstileSecretSet: boolean;
+  cronSecretSet: boolean;
+  usage: {
+    today: { gemini: number; geminiErrors: number; youtubePlatform: number; users: number };
+    limits: { global: number; perUser: number; youtube: number };
+    byOperation: Array<{
+      operation: string;
+      calls: number;
+      errors: number;
+      inputTokens: number;
+      outputTokens: number;
+    }>;
+    topUsers: Array<{ email: string; calls: number }>;
+    last14Days: Array<{ date: string; calls: number; errors: number }>;
+  };
+}
+
+export type ReportCategory =
+  'gabarito' | 'conteudo_errado' | 'desatualizado' | 'ambiguo' | 'digitacao' | 'video' | 'outro';
+export interface ReportDto {
+  id: string;
+  targetType: 'lesson' | 'question';
+  targetId: string;
+  title: string;
+  category: ReportCategory;
+  message: string;
+  status: 'open' | 'confirmed' | 'rejected' | 'resolved';
+  review: {
+    verdict: 'correta' | 'incorreta' | 'ambigua';
+    correctIndex: number | null;
+    explanation: string;
+    confidence: 'alta' | 'media' | 'baixa';
+    model: string;
+    promptVersion: string;
+  } | null;
+  reviewError: string | null;
+  adminNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  reporterEmail?: string | null;
+  questionStatus?: 'active' | 'suspended' | null;
+}
+export interface ErrorEventDto {
+  fingerprint: string;
+  source: 'server' | 'client';
+  route: string;
+  code: string;
+  message: string;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  alertedAt: string | null;
+  resolvedAt: string | null;
 }

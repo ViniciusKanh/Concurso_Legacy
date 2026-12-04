@@ -44,9 +44,15 @@ describe('rotas de segredos (admin)', () => {
 
     expect((await c.call('PUT', '/api/admin/secrets/TURSO_AUTH_TOKEN', { value: KEY })).status).toBe(404);
     expect((await c.call('PUT', '/api/admin/secrets/GEMINI_API_KEY', { value: 'curta' })).status).toBe(422);
+    // Espaços são removidos (senha de app do Gmail vem em grupos de 4); caracteres invisíveis são recusados.
     expect(
-      (await c.call('PUT', '/api/admin/secrets/GEMINI_API_KEY', { value: 'com espaco 1234567' })).status,
+      (await c.call('PUT', '/api/admin/secrets/GEMINI_API_KEY', { value: 'com\u0007controle1234567' }))
+        .status,
     ).toBe(422);
+    expect(
+      (await c.call('PUT', '/api/admin/secrets/GMAIL_APP_PASSWORD', { value: 'abcd efgh ijkl mnop' })).json
+        .data.last4,
+    ).toBe('mnop');
 
     process.env.GEMINI_API_KEY = 'chave-do-env-0000000000';
     const put = await c.call('PUT', '/api/admin/secrets/GEMINI_API_KEY', { value: KEY });

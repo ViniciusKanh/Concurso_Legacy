@@ -359,7 +359,27 @@ function answerFor(prompt: string): string {
   }
   if (prompt.includes('Você é o Professor')) return JSON.stringify(LESSON);
   if (prompt.includes('Você é o Examinador')) return JSON.stringify(QUIZ);
+  if (prompt.includes('Você é o Analista') && prompt.includes('transcrever as questões'))
+    return JSON.stringify(importFor(prompt));
   if (prompt.includes('Você é o Analista')) return JSON.stringify(analysisFor(prompt));
+  if (prompt.includes('Você é o Revisor'))
+    // Relatos que mencionam "gabarito errado" são confirmados; os demais, rejeitados.
+    return JSON.stringify(
+      /Relato do estudante:[^\n]*gabarito errado/i.test(prompt)
+        ? {
+            verdict: 'incorreta',
+            // uma alternativa diferente da cadastrada
+            correctIndex: ('ABCDE'.indexOf(/Gabarito cadastrado: ([A-E])/.exec(prompt)?.[1] ?? 'A') + 1) % 5,
+            explanation: 'A alternativa A é a correta segundo a Lei 9.784/1999.',
+            confidence: 'alta',
+          }
+        : {
+            verdict: 'correta',
+            correctIndex: null,
+            explanation: 'O gabarito está correto: competência é elemento do ato.',
+            confidence: 'alta',
+          },
+    );
   return '{}';
 }
 
@@ -429,4 +449,36 @@ function analysisFor(prompt: string) {
   if (year >= 2023)
     questions.push({ n: 12, subject: first, topic: 'Licitações', difficulty: 'media', annulled: false });
   return { year, board: 'Cebraspe', agency: 'TRF', position: 'Analista', warning: '', questions };
+}
+
+/** Transcrição simulada (modo importação): 4 questões de Direito Administrativo, 1 Certo/Errado, 1 com imagem. */
+function importFor(prompt: string) {
+  const base = analysisFor(prompt);
+  const first = base.questions[0]!.subject;
+  const q = (n: number, extra: Record<string, unknown>) => ({
+    n,
+    subject: first,
+    topic: 'Atos administrativos',
+    difficulty: 'media',
+    annulled: false,
+    stem: `Sobre os atos administrativos, assinale a alternativa correta (questão ${n}).`,
+    options: ['Opção um', 'Opção dois', 'Opção três', 'Opção quatro', 'Opção cinco'],
+    answerFromDocument: null,
+    needsImage: false,
+    ...extra,
+  });
+  return {
+    ...base,
+    questions: [
+      q(1, {}),
+      q(2, {}),
+      q(3, {
+        options: ['Certo', 'Errado'],
+        stem: 'A competência é elemento vinculado do ato administrativo.',
+      }),
+      q(4, { needsImage: true }),
+      q(5, { annulled: true }),
+      q(6, { subject: 'Outra' }),
+    ],
+  };
 }

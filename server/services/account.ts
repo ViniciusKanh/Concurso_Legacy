@@ -30,6 +30,9 @@ import {
   lessonProgress,
   courseModules,
   pastExams,
+  studyPlans,
+  userSecrets,
+  contentReports,
   pastExamChunks,
   pastQuestions,
 } from '../db/schema.js';
@@ -89,6 +92,14 @@ export async function exportAccount(db: Db, userId: string) {
         questions: await db.select().from(pastQuestions).where(eq(pastQuestions.examId, x.id)),
       })),
     ),
+    studyPlans: await db.select().from(studyPlans).where(eq(studyPlans.userId, userId)),
+    reports: await db.select().from(contentReports).where(eq(contentReports.userId, userId)),
+    // Chaves de API: só a existência e os 4 últimos caracteres (nunca o valor).
+    apiKeys: (await db.select().from(userSecrets).where(eq(userSecrets.userId, userId))).map((k) => ({
+      name: k.name,
+      last4: k.last4,
+      updatedAt: k.updatedAt,
+    })),
     wallet: await db.select().from(walletEvents).where(eq(walletEvents.userId, userId)),
     progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
     xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
@@ -161,6 +172,9 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
       }
     }
     await tx.delete(editais).where(eq(editais.ownerId, userId));
+    await tx.delete(studyPlans).where(eq(studyPlans.userId, userId));
+    await tx.delete(userSecrets).where(eq(userSecrets.userId, userId));
+    await tx.delete(contentReports).where(eq(contentReports.userId, userId));
     if (contestIds.length) {
       await tx.delete(positions).where(inArray(positions.contestId, contestIds));
       await tx.delete(contests).where(inArray(contests.id, contestIds));

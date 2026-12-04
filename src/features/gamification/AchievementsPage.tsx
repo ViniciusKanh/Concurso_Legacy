@@ -35,6 +35,10 @@ export function AchievementsPage() {
           <CurrencyDisplay kind="crystal" value={hero?.crystals ?? null} />
           <CurrencyDisplay kind="coin" value={hero?.coins ?? null} />
         </div>
+        <p className="w-full text-xs text-muted">
+          Moedas e cristais registram seu esforço e ainda não têm uso: a loja de itens cosméticos chegará numa
+          próxima versão. São virtuais, sem valor real, e nenhum conteúdo de estudo depende deles.
+        </p>
       </header>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {list.map((a) => {

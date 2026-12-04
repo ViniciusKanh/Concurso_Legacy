@@ -5,6 +5,7 @@
  *   marcado como DADOS (não instruções), mitigando prompt injection.
  * - Só persiste a troca quando a resposta chega: falha não deixa mensagens órfãs.
  */
+import { getAiReadiness, resolveGeminiKey } from './ai-access.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
@@ -19,7 +20,6 @@ import { getProfile } from './profile.js';
 import { generate, GeminiError, type ChatTurn, type GenerateResult } from '../ai/gemini.js';
 import { HttpError, notFound } from '../http/errors.js';
 import { newId } from '../security/crypto.js';
-import { getSecretStatus, getSecretValue } from './secrets-store.js';
 import { getModelChain } from './settings.js';
 import { listContests } from './contests.js';
 import { recordUsage } from './usage.js';
@@ -112,9 +112,9 @@ function toHttp(e: unknown): never {
   throw e;
 }
 
-export async function getOracleStatus(db: Db): Promise<OracleStatusDto> {
-  const [key, chain] = await Promise.all([getSecretStatus(db, 'GEMINI_API_KEY'), getModelChain(db, 'tutor')]);
-  if (!key.source || !key.readable) return { available: false, reason: 'no_key', model: null };
+export async function getOracleStatus(db: Db, userId: string): Promise<OracleStatusDto> {
+  const [ready, chain] = await Promise.all([getAiReadiness(db, userId), getModelChain(db, 'tutor')]);
+  if (!ready.hasGeminiKey) return { available: false, reason: 'no_key', model: null };
   if (!chain[0]) return { available: false, reason: 'no_model', model: null };
   return { available: true, reason: null, model: chain[0] };
 }
@@ -236,7 +236,7 @@ export async function sendMessage(
     { role: 'user', text: input.content },
   ];
   // Modelo ativo e, se ele falhar por indisponibilidade/cota, o modelo reserva configurado no painel.
-  const key = await getSecretValue(db, 'GEMINI_API_KEY');
+  const key = await resolveGeminiKey(db, userId);
   const start = Date.now();
   let result: GenerateResult | null = null;
   let lastError: unknown = null;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { freshDatabase, signupUser, TestClient } from './helpers.js';
+import { freshDatabase, signupUser, grantGeminiKey, TestClient } from './helpers.js';
 import type { Db } from '../../server/db/client.js';
 import { profiles, syllabusSubjects, syllabusTopics } from '../../server/db/schema.js';
 import { getModelChain, setSetting } from '../../server/services/settings.js';
@@ -24,6 +24,7 @@ beforeEach(async () => {
   db = (await freshDatabase()).db;
   client = new TestClient();
   userId = (await signupUser(client, 'provas@exemplo.com')).json.data.user.id;
+  await grantGeminiKey(userId);
   positionId = (await client.call('POST', '/api/contests', { agency: 'TRF', positionName: 'Analista' })).json
     .data.positionId;
   await db.update(profiles).set({ activePositionId: positionId }).where(eq(profiles.userId, userId));

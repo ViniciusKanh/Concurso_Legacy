@@ -3,6 +3,7 @@
  * Edital aprovado → Disciplina → Módulos → Plano de aula → Aula (Professor) → Avaliação (Examinador).
  * Cada geração é uma etapa idempotente, reservada atomicamente e retomável (estado persistido).
  */
+import { resolveYouTubeKey } from './ai-access.js';
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
@@ -40,7 +41,6 @@ import {
 import { aiErrorMessage, runGemini } from '../ai/run.js';
 import { searchVideos, YouTubeError } from '../research/youtube.js';
 import { searchWikipedia } from '../research/wikipedia.js';
-import { getSecretValue } from './secrets-store.js';
 import { recordUsage } from './usage.js';
 import { audit } from './audit.js';
 import { getProfile } from './profile.js';
@@ -1052,13 +1052,8 @@ export async function curateVideos(
 ): Promise<LessonDto> {
   const l = await ownedLesson(db, userId, lessonId);
   const { subject } = await ownedSubject(db, userId, l.subjectId);
-  const key = await getSecretValue(db, 'YOUTUBE_API_KEY');
-  if (!key)
-    throw new HttpError(
-      409,
-      'youtube_missing',
-      'A chave da YouTube Data API não está configurada. A aula continua utilizável sem vídeos.',
-    );
+  const { key, source } = await resolveYouTubeKey(db, userId);
+  const keyTag = source === 'plataforma' ? 'chave-plataforma' : 'chave-usuario';
   const content = l.contentJson ? lessonContentSchema.safeParse(JSON.parse(l.contentJson)) : null;
   const q = (content?.success && content.data.videoQuery) || `${l.title} ${subject.name} concurso`;
   const t0 = Date.now();
@@ -1068,6 +1063,7 @@ export async function curateVideos(
       userId,
       provider: 'youtube',
       operation: 'search.curador',
+      model: keyTag,
       quotaUnits: 101,
       status: 'ok',
       latencyMs: Date.now() - t0,
@@ -1100,6 +1096,7 @@ export async function curateVideos(
       userId,
       provider: 'youtube',
       operation: 'search.curador',
+      model: keyTag,
       status: 'error',
       errorCode: err instanceof YouTubeError ? err.code : 'internal',
       latencyMs: Date.now() - t0,
@@ -1355,19 +1352,17 @@ export async function curateReadings(
   if (found.length) {
     await db.transaction(async (tx) => {
       await tx.delete(lessonReadings).where(eq(lessonReadings.lessonId, lessonId));
-      await tx
-        .insert(lessonReadings)
-        .values(
-          found.map((r, i) => ({
-            id: newId(),
-            lessonId,
-            source: 'wikipedia' as const,
-            title: r.title,
-            extract: r.extract,
-            url: r.url,
-            sortOrder: i,
-          })),
-        );
+      await tx.insert(lessonReadings).values(
+        found.map((r, i) => ({
+          id: newId(),
+          lessonId,
+          source: 'wikipedia' as const,
+          title: r.title,
+          extract: r.extract,
+          url: r.url,
+          sortOrder: i,
+        })),
+      );
     });
   }
   return getLesson(db, userId, lessonId);

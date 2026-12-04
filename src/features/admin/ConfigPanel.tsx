@@ -27,14 +27,14 @@ interface ConfigGroup {
   testable: boolean;
   note?: string;
 }
-interface SecretStatus {
+export interface SecretStatus {
   name: string;
   source: 'painel' | 'env' | null;
   last4: string | null;
   updatedAt: string | null;
   readable: boolean;
 }
-interface SystemConfig {
+export interface SystemConfig {
   environment: string;
   databaseMode: 'local-libsql' | 'turso-remote';
   groups: ConfigGroup[];
@@ -97,7 +97,7 @@ function TestButton({ target }: { target: 'database' | 'gemini' | 'youtube' }) {
 }
 
 /** Cadastro de chave somente escrita: o valor nunca volta do servidor. */
-function SecretEditor({ status }: { status: SecretStatus }) {
+export function SecretEditor({ status }: { status: SecretStatus }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [value, setValue] = useState('');
@@ -106,6 +106,8 @@ function SecretEditor({ status }: { status: SecretStatus }) {
     setValue('');
     setConfirm(false);
     qc.invalidateQueries({ queryKey: ['admin', 'config'] });
+    qc.invalidateQueries({ queryKey: ['admin', 'platform'] });
+    qc.invalidateQueries({ queryKey: ['public-info'] });
     toast.push('success', msg);
   };
   const save = useMutation({

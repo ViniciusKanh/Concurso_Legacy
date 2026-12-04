@@ -147,6 +147,7 @@ export async function getAttempt(db: Db, userId: string, id: string): Promise<At
           topic: q.topic,
           difficulty: q.difficulty,
           origin: q.origin,
+          sourceLabel: q.sourceLabel,
           chosenIndex: an?.chosenIndex ?? null,
           flagged: an?.flagged ?? false,
         };
@@ -186,7 +187,7 @@ export async function startLessonAttempt(db: Db, userId: string, lessonId: strin
   const qs = await db
     .select({ id: questions.id })
     .from(questions)
-    .where(eq(questions.lessonId, lessonId))
+    .where(and(eq(questions.lessonId, lessonId), eq(questions.status, 'active')))
     .orderBy(asc(questions.createdAt))
     .limit(QUIZ_SIZE);
   return createAttempt(db, userId, {
@@ -210,7 +211,9 @@ export async function startPractice(
   const pool = await db
     .select({ id: questions.id })
     .from(questions)
-    .where(and(eq(questions.ownerId, userId), eq(questions.subjectId, subjectId)));
+    .where(
+      and(eq(questions.ownerId, userId), eq(questions.subjectId, subjectId), eq(questions.status, 'active')),
+    );
   if (!pool.length)
     throw new HttpError(
       422,
@@ -447,7 +450,9 @@ export async function startSimulado(
     const pool = await db
       .select({ id: questions.id })
       .from(questions)
-      .where(and(eq(questions.ownerId, userId), eq(questions.subjectId, sid)));
+      .where(
+        and(eq(questions.ownerId, userId), eq(questions.subjectId, sid), eq(questions.status, 'active')),
+      );
     chosen.push(
       ...pool
         .sort(() => Math.random() - 0.5)
@@ -606,6 +611,8 @@ export async function getResult(db: Db, userId: string, id: string): Promise<Res
         topic: q.topic,
         difficulty: q.difficulty,
         origin: q.origin,
+        sourceLabel: q.sourceLabel,
+        suspended: q.status === 'suspended',
         chosenIndex: an?.chosenIndex ?? null,
         flagged: an?.flagged ?? false,
         correctIndex: q.correctIndex,

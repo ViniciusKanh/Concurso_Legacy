@@ -19,6 +19,11 @@ function devApi(): Plugin {
         try {
           const adapter = await server.ssrLoadModule('/server/http/node-adapter.ts');
           if (!migrated) {
+            // E2E de fluxo completo: IA simulada (somente no dev server, nunca no deploy).
+            if (process.env.AI_FAKE === '1' && process.env.NODE_ENV !== 'production') {
+              const fake = await server.ssrLoadModule('/tests/fixtures/fake-google.ts');
+              fake.installFakeGoogle();
+            }
             const { getEnv } = await server.ssrLoadModule('/server/env.ts');
             const { getDb } = await server.ssrLoadModule('/server/db/client.ts');
             const { runMigrations, getMigrationStatus } = await server.ssrLoadModule('/server/db/migrate.ts');

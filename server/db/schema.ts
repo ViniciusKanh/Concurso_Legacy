@@ -21,6 +21,8 @@ export const users = sqliteTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   emailVerifiedAt: text('email_verified_at'),
+  /** Data de nascimento (AAAA-MM-DD): a plataforma é só para maiores de 18 anos (termos da Gemini API). */
+  birthDate: text('birth_date'),
   /** Papel (RBAC). Promoção a admin só por comando de operador (npm run admin:grant). */
   role: text('role', { enum: ['user', 'admin'] })
     .notNull()
@@ -338,6 +340,8 @@ export const editais = sqliteTable(
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
     extractStartedAt: text('extract_started_at'),
+    /** PDF apagado pela política de retenção (os dados extraídos e aprovados continuam). */
+    pdfPurgedAt: text('pdf_purged_at'),
     approvedAt: text('approved_at'),
     approvedPositionIndex: integer('approved_position_index'),
     createdAt: createdAt(),
@@ -534,6 +538,13 @@ export const questions = sqliteTable(
     examTip: text('exam_tip'),
     difficulty: text('difficulty', { enum: ['facil', 'media', 'dificil'] }).notNull(),
     origin: text('origin', { enum: ['oficial', 'adaptada', 'inedita'] }).notNull(),
+    /** suspended = retirada após o Revisor confirmar erro (não entra em novas avaliações). */
+    status: text('status', { enum: ['active', 'suspended'] })
+      .notNull()
+      .default('active'),
+    /** Origem legível das questões oficiais (banca, ano, órgão, cargo, nº). */
+    sourceLabel: text('source_label'),
+    pastExamId: text('past_exam_id'),
     model: text('model'),
     promptVersion: text('prompt_version'),
     createdAt: createdAt(),
@@ -708,6 +719,12 @@ export const pastExams = sqliteTable(
     agency: text('agency'),
     positionName: text('position_name'),
     questionCount: integer('question_count'),
+    /** Usuário pediu para importar as questões (com gabarito oficial) para o próprio banco. */
+    importQuestions: integer('import_questions', { mode: 'boolean' }).notNull().default(false),
+    importedCount: integer('imported_count'),
+    /** Gabarito oficial digitado/colado pelo usuário (ex.: "1-A 2-C 3-E"); a correção nunca vem da IA. */
+    answerKey: text('answer_key'),
+    importNote: text('import_note'),
     model: text('model'),
     promptVersion: text('prompt_version'),
     error: text('error'),
@@ -747,4 +764,95 @@ export const pastQuestions = sqliteTable(
     annulled: integer('annulled', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('past_questions_exam_idx').on(t.examId), index('past_questions_subject_idx').on(t.subjectId)],
+);
+
+/** Chaves de API do próprio usuário (cada um usa a sua Gemini). Cifradas como app_secrets. */
+export const userSecrets = sqliteTable(
+  'user_secrets',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name', { enum: ['GEMINI_API_KEY', 'YOUTUBE_API_KEY'] }).notNull(),
+    ciphertext: text('ciphertext').notNull(),
+    iv: text('iv').notNull(),
+    tag: text('tag').notNull(),
+    keySource: text('key_source', { enum: ['dedicated', 'derived'] }).notNull(),
+    last4: text('last4').notNull(),
+    lastTestOk: integer('last_test_ok', { mode: 'boolean' }),
+    lastTestAt: text('last_test_at'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.name] })],
+);
+
+/** "Reportar erro" em aulas e questões, com o parecer do Revisor (IA) quando aplicável. */
+export const contentReports = sqliteTable(
+  'content_reports',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    targetType: text('target_type', { enum: ['lesson', 'question'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    title: text('title').notNull(),
+    category: text('category', {
+      enum: ['gabarito', 'conteudo_errado', 'desatualizado', 'ambiguo', 'digitacao', 'video', 'outro'],
+    }).notNull(),
+    message: text('message').notNull(),
+    status: text('status', { enum: ['open', 'confirmed', 'rejected', 'resolved'] })
+      .notNull()
+      .default('open'),
+    /** Parecer do Revisor: { verdict, correctIndex, explanation, model, promptVersion }. */
+    reviewJson: text('review_json'),
+    adminNote: text('admin_note'),
+    resolvedBy: text('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    resolvedAt: text('resolved_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('content_reports_status_idx').on(t.status, t.createdAt),
+    index('content_reports_target_idx').on(t.targetType, t.targetId),
+  ],
+);
+
+/** Plano de estudos aprovado e versionado (o anterior fica arquivado; o histórico nunca é reescrito). */
+export const studyPlans = sqliteTable(
+  'study_plans',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    positionId: text('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    status: text('status', { enum: ['active', 'archived'] }).notNull(),
+    mode: text('mode', { enum: ['edital', 'incidencia', 'adaptativo'] }).notNull(),
+    weeklyMinutes: integer('weekly_minutes').notNull(),
+    /** { subjects: [{ id, name, weeklyMinutes, share, priority, reasons[] }], minutesByWeekday, basis } */
+    planJson: text('plan_json').notNull(),
+    note: text('note'),
+    approvedAt: text('approved_at').notNull(),
+    archivedAt: text('archived_at'),
+  },
+  (t) => [index('study_plans_user_idx').on(t.userId, t.positionId, t.version)],
+);
+
+/** Erros do servidor e do navegador agrupados por assinatura (sem dados pessoais). */
+export const errorEvents = sqliteTable(
+  'error_events',
+  {
+    fingerprint: text('fingerprint').primaryKey(),
+    source: text('source', { enum: ['server', 'client'] }).notNull(),
+    route: text('route').notNull(),
+    code: text('code').notNull(),
+    message: text('message').notNull(),
+    count: integer('count').notNull().default(1),
+    firstAt: text('first_at').notNull(),
+    lastAt: text('last_at').notNull(),
+    alertedAt: text('alerted_at'),
+    resolvedAt: text('resolved_at'),
+  },
+  (t) => [index('error_events_last_idx').on(t.lastAt)],
 );

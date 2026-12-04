@@ -27,6 +27,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
+  // Controle de idade (18+): conta antiga sem data ou menor de idade → página própria.
+  if (session.data.user.age !== 'adult' && location.pathname !== '/idade')
+    return <Navigate to="/idade" replace />;
   return <>{children}</>;
 }
 

@@ -6,6 +6,9 @@ import { ApiRequestError } from '@/lib/api';
 import { ToastProvider } from '@/components/ui/Feedback';
 import { router } from '@/app/router';
 import '@/styles/index.css';
+import { installTelemetry } from '@/lib/telemetry';
+
+installTelemetry();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -1,10 +1,10 @@
 /**
- * Execução comum das chamadas ao Gemini no servidor: modelo ativo + reserva, chave do cofre,
+ * Execução comum das chamadas ao Gemini no servidor: modelo ativo + reserva, chave do próprio usuário,
  * registro de consumo (ai_usage) e erros padronizados. Usado pelos serviços especializados.
  */
 import type { Db } from '../db/client.js';
 import { HttpError } from '../http/errors.js';
-import { getSecretValue } from '../services/secrets-store.js';
+import { resolveGeminiKey } from '../services/ai-access.js';
 import { getModelChain, type GeminiRole } from '../services/settings.js';
 import { recordUsage } from '../services/usage.js';
 import { generate, GeminiError, type ChatTurn, type GenerateResult } from './gemini.js';
@@ -36,7 +36,7 @@ export async function runGemini(
       'gemini_model_missing',
       'Nenhum modelo Gemini ativo. Peça ao administrador para escolher em Configurações.',
     );
-  const key = await getSecretValue(db, 'GEMINI_API_KEY');
+  const key = await resolveGeminiKey(db, userId);
   let lastError: unknown = null;
   for (const model of chain) {
     const t0 = Date.now();

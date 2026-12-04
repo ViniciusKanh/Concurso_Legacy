@@ -11,6 +11,9 @@ import { VerifyPage } from '@/features/auth/VerifyPage';
 import { RedirectIfAuthenticated, RequireAdmin, RequireAuth } from '@/features/auth/guards';
 import { FuturePage } from '@/features/system/FuturePage';
 import { NotFoundPage } from '@/features/system/NotFoundPage';
+import { AgeGatePage } from '@/features/auth/AgeGatePage';
+import { RouteErrorPage } from '@/features/system/RouteErrorPage';
+import { FaqPage, StatusPage } from '@/features/system/PublicPages';
 
 const OnboardingPage = lazy(() =>
   import('@/features/onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
@@ -119,6 +122,7 @@ function Root() {
 export const router = createBrowserRouter([
   {
     element: <Root />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       {
@@ -141,6 +145,16 @@ export const router = createBrowserRouter([
       { path: '/verificar', element: <VerifyPage /> },
       { path: '/termos', element: <LegalPage kind="termos" /> },
       { path: '/privacidade', element: <LegalPage kind="privacidade" /> },
+      {
+        path: '/idade',
+        element: (
+          <RequireAuth>
+            <AgeGatePage />
+          </RequireAuth>
+        ),
+      },
+      { path: '/status', element: <StatusPage /> },
+      { path: '/faq', element: <FaqPage /> },
       {
         path: '/onboarding',
         element: (

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { freshDatabase, signupUser, TestClient } from './helpers.js';
+import { freshDatabase, signupUser, grantGeminiKey, TestClient } from './helpers.js';
 import type { Db } from '../../server/db/client.js';
 import { editalChunks, editais, positions, contests } from '../../server/db/schema.js';
 import { setSetting } from '../../server/services/settings.js';
@@ -116,6 +116,7 @@ beforeEach(async () => {
   db = (await freshDatabase()).db;
   client = new TestClient();
   userId = (await signupUser(client, 'edital@exemplo.com')).json.data.user.id;
+  await grantGeminiKey(userId);
   const c = await client.call('POST', '/api/contests', {
     agency: 'TRF',
     positionName: 'Analista Judiciário',

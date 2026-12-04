@@ -1,3 +1,4 @@
+import { ageOn, MIN_AGE, todaySaoPaulo } from '../../shared/domain/age.js';
 import { and, eq, gt, lt } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { profiles, sessions, users } from '../db/schema.js';
@@ -52,6 +53,7 @@ export async function resolveSession(db: Db, token: string | undefined): Promise
       userId: users.id,
       email: users.email,
       emailVerifiedAt: users.emailVerifiedAt,
+      birthDate: users.birthDate,
       role: users.role,
       displayName: profiles.displayName,
       onboardingCompletedAt: profiles.onboardingCompletedAt,
@@ -86,6 +88,8 @@ export async function resolveSession(db: Db, token: string | undefined): Promise
       role: row.role,
       displayName: row.displayName ?? '',
       onboardingCompleted: row.onboardingCompletedAt !== null,
+      // 'pending' = conta anterior ao controle de idade; 'minor' = menor de 18 (acesso bloqueado).
+      age: !row.birthDate ? 'pending' : ageOn(row.birthDate, todaySaoPaulo()) >= MIN_AGE ? 'adult' : 'minor',
     },
   };
 }

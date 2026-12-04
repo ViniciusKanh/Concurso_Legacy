@@ -1,3 +1,4 @@
+import { ReportButton } from '@/features/system/ReportButton';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { AttemptDto, ResultDto } from '@shared/api';
@@ -111,10 +112,23 @@ function QuestionItem({
                 );
               })}
             </ul>
-            <p className="mt-1 text-xs text-ink-soft">
-              {q.topic ? `${q.topic} · ` : ''}
-              {DIFF[q.difficulty]} · {q.origin === 'inedita' ? 'questão inédita gerada por IA' : q.origin}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+              <span>
+                {q.topic ? `${q.topic} · ` : ''}
+                {DIFF[q.difficulty]} ·{' '}
+                {q.origin === 'inedita'
+                  ? 'questão inédita gerada por IA'
+                  : q.origin === 'oficial'
+                    ? `questão oficial${q.sourceLabel ? ` (${q.sourceLabel})` : ''}`
+                    : 'questão adaptada'}
+              </span>
+              {q.suspended ? (
+                <span className="border-2 border-ruby-dark bg-ruby/30 px-1 font-bold text-ruby-dark">
+                  Retirada após revisão
+                </span>
+              ) : null}
+              <ReportButton targetType="question" targetId={q.id} compact className="ml-auto" />
+            </div>
           </div>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1 space-y-2 text-sm">

@@ -15,7 +15,9 @@ import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite, HeroSprite } from '@/components/pixel/HeroSprite';
 import { cn } from '@/lib/cn';
-import { agendaFor, distribute, fmtMinutes, type AgendaBlock } from '@shared/domain/plan';
+import { agendaFor, fmtMinutes, type AgendaBlock } from '@shared/domain/plan';
+import type { PlanModeId } from '@shared/api';
+import { PlanVersions, plannedFrom, usePlans } from './PlanVersions';
 
 const KIND: Record<AgendaBlock['kind'], { icon: IconName; bg: string; verb: string }> = {
   Teoria: {
@@ -100,11 +102,16 @@ function Calendar({
       </div>
       <div
         className="grid grid-cols-7 gap-0.5 text-center text-xs"
-        role="grid"
+        role="list"
         aria-label={`Calendário de ${title}`}
       >
         {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => (
-          <span key={d} className="font-display font-bold text-ruby-dark">
+          <span
+            key={d}
+            role="presentation"
+            aria-hidden="true"
+            className="font-display font-bold text-ruby-dark"
+          >
             {d}
           </span>
         ))}
@@ -112,8 +119,8 @@ function Calendar({
           c ? (
             <span
               key={c.iso}
-              role="gridcell"
-              aria-label={`${c.day}${c.iso === todayIso ? ', hoje' : ''}${c.iso === examDate ? ', dia da prova' : ''}${(minutesByWeekday[c.wd] ?? 0) > 0 ? ', estudo planejado' : ', descanso'}`}
+              role="listitem"
+              aria-label={`Dia ${c.day}${c.iso === todayIso ? ', hoje' : ''}${c.iso === examDate ? ', dia da prova' : ''}${(minutesByWeekday[c.wd] ?? 0) > 0 ? ', estudo planejado' : ', descanso'}`}
               className={cn(
                 'border-2 py-0.5 font-semibold',
                 c.iso === examDate
@@ -130,7 +137,7 @@ function Calendar({
               {c.day}
             </span>
           ) : (
-            <span key={`e${i}`} />
+            <span key={`e${i}`} aria-hidden="true" />
           ),
         )}
       </div>
@@ -165,22 +172,15 @@ export function PlannerPage() {
   const useInc = params.get('incidencia') === '1';
   const inc = useIncidence('', 0);
   const incReady = useInc && inc.data?.source === 'provas';
+  // Critério da proposta: "Aplicar ao Plano" do Mapa de Incidência abre já com a incidência.
+  const [mode, setMode] = useState<PlanModeId>(useInc ? 'incidencia' : 'adaptativo');
+  const plans = usePlans(mode);
   const subjects = useMemo(
     () =>
-      (syl.data?.subjects ?? []).map((s) => {
-        // Com incidência histórica: o peso vira (questões no edital) × (1 + participação histórica × 5).
-        const share = incReady ? (inc.data!.bySubject.find((b) => b.subjectId === s.id)?.share ?? 0) : null;
-        return {
-          id: s.id,
-          name: s.name,
-          weight: share === null ? s.weight : (s.weight ?? 1) * (1 + share * 5),
-          questions: s.questions,
-          topics: s.topics.length,
-        };
-      }),
-    [syl.data, incReady, inc.data],
+      (syl.data?.subjects ?? []).map((s) => ({ id: s.id, topics: s.topics.length, questions: s.questions })),
+    [syl.data],
   );
-  const planned = useMemo(() => distribute(subjects, weekly), [subjects, weekly]);
+  const planned = useMemo(() => plannedFrom(plans.data, weekly), [plans.data, weekly]);
   const dayNumber = Math.floor(today.date.getTime() / 86400_000);
   const wd = today.date.getUTCDay();
   const agenda = useMemo(
@@ -188,8 +188,8 @@ export function PlannerPage() {
     [planned, minutes, wd, dayNumber],
   );
   const studyDays = minutes?.filter((m) => m > 0).length ?? 0;
-  const loading = profile.isLoading || dashboard.isLoading || syl.isLoading;
-  const err = profile.error ?? dashboard.error ?? syl.error;
+  const loading = profile.isLoading || dashboard.isLoading || syl.isLoading || plans.isLoading;
+  const err = profile.error ?? dashboard.error ?? syl.error ?? plans.error;
   const topSubject = [...planned].sort((a, b) => b.share - a.share)[0];
   const missions = useMissions();
   const lc = dashboard.data?.performance.lessonsCompleted ?? null;
@@ -224,6 +224,9 @@ export function PlannerPage() {
           </p>
         ) : null}
       </header>
+      {plans.data && planned.length && weekly ? (
+        <PlanVersions mode={mode} setMode={setMode} data={plans.data} />
+      ) : null}
       {useInc ? (
         <div className="frame frame-violet mb-4 flex flex-wrap items-center gap-3 text-parchment">
           <PixelIcon name="chart" size={28} />
@@ -232,7 +235,14 @@ export function PlannerPage() {
               ? `Prioridade ajustada pela incidência histórica de ${inc.data!.summary.exams} prova(s) analisada(s) — disciplinas mais cobradas ganham mais tempo, sem ultrapassar sua disponibilidade.`
               : 'Não há provas anteriores analisadas: o plano usa apenas o edital.'}
           </p>
-          <button type="button" className="underline" onClick={() => setParams({})}>
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              setParams({});
+              setMode('edital');
+            }}
+          >
             Usar só o edital
           </button>
         </div>
@@ -327,9 +337,13 @@ export function PlannerPage() {
                 <ul className="flex flex-1 flex-col gap-1.5 text-sm">
                   {topSubject ? (
                     <li className="flex items-start gap-1.5">
-                      <PixelIcon name="check" size={16} className="mt-0.5 shrink-0" /> Maior peso no edital:{' '}
+                      <PixelIcon name="check" size={16} className="mt-0.5 shrink-0" /> Maior fatia do plano:{' '}
                       <strong>{topSubject.name}</strong>
-                      {topSubject.questions != null ? ` (${topSubject.questions} questões)` : ''}.
+                      {(() => {
+                        const n = subjects.find((x) => x.id === topSubject.id)?.questions;
+                        return n != null ? ` (${n} questões)` : '';
+                      })()}
+                      .
                     </li>
                   ) : null}
                   <li className="flex items-start gap-1.5">
@@ -367,7 +381,9 @@ export function PlannerPage() {
                 {planned.map((p) => (
                   <div key={p.id} className="contents">
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-semibold">{p.name}</span>
+                      <span className="truncate font-semibold" title={p.reasons.join(' · ')}>
+                        {p.name}
+                      </span>
                       <span className="pixel-bar h-2" aria-hidden="true">
                         <span className="bg-emerald" style={{ width: `${Math.round(p.share * 100)}%` }} />
                       </span>
@@ -380,7 +396,10 @@ export function PlannerPage() {
                 ))}
               </div>
               <p className="mt-2 text-xs text-ink-soft">
-                Proporcional a questões × peso do edital. A barra mostra a fatia de cada disciplina.
+                {plans.data?.active
+                  ? `Plano aprovado (versão ${plans.data.active.version}), aplicado à sua disponibilidade atual.`
+                  : 'Proposta ainda não aprovada.'}{' '}
+                Passe o mouse numa disciplina para ver o motivo do tempo.
               </p>
             </ParchmentCard>
 
@@ -459,8 +478,8 @@ export function PlannerPage() {
             <PixelLinkButton to="/app/configuracoes" variant="ghost" icon="gear" size="lg">
               Ajustes do Plano
             </PixelLinkButton>
-            <PixelLinkButton to={oracleLink(replanPrompt)} variant="ai" icon="cycle" size="lg">
-              Replanejar com IA
+            <PixelLinkButton to={oracleLink(replanPrompt)} variant="ai" icon="wizard" size="lg">
+              Conversar com o Oráculo
             </PixelLinkButton>
             <PixelLinkButton to="/app/heroi/habilidades" variant="secondary" icon="tree" size="lg">
               Árvore de Habilidades
@@ -479,8 +498,8 @@ export function PlannerPage() {
             ) : null}
           </div>
           <p className="mt-2 text-xs text-muted">
-            Distribuição automática a partir do edital e da sua disponibilidade, recalculada sempre que um dos
-            dois muda. A agenda diária fica em Meu Dia.
+            O plano aprovado vale para Meu Dia e para a agenda; se a sua disponibilidade mudar, as fatias
+            aprovadas são reaplicadas sem ultrapassá-la. Use “Replanejar” para gerar uma nova versão.
           </p>
         </>
       )}

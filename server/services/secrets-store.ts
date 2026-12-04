@@ -6,7 +6,12 @@ import { nowIso } from '../security/crypto.js';
 import { audit } from './audit.js';
 
 /** Segredos que podem ser gerenciados pelo painel. Credenciais do Turso e AUTH_SECRET ficam só no ambiente. */
-export const MANAGED_SECRETS = ['GEMINI_API_KEY', 'YOUTUBE_API_KEY'] as const;
+export const MANAGED_SECRETS = [
+  'GEMINI_API_KEY',
+  'YOUTUBE_API_KEY',
+  'GMAIL_APP_PASSWORD',
+  'TURNSTILE_SECRET_KEY',
+] as const;
 export type ManagedSecret = (typeof MANAGED_SECRETS)[number];
 
 export function isManagedSecret(name: string): name is ManagedSecret {

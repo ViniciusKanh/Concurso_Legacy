@@ -14,7 +14,7 @@ const VERIFY_TTL_S = 60 * 60 * 48; // 48 horas
 
 export async function signup(
   db: Db,
-  input: { name: string; email: string; password: string },
+  input: { name: string; email: string; password: string; birthDate: string },
   origin: string,
 ) {
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1);
@@ -28,7 +28,9 @@ export async function signup(
   const passwordHash = await hashPassword(input.password);
   try {
     await db.transaction(async (tx) => {
-      await tx.insert(users).values({ id: userId, email: input.email, passwordHash, updatedAt: now });
+      await tx
+        .insert(users)
+        .values({ id: userId, email: input.email, passwordHash, birthDate: input.birthDate, updatedAt: now });
       await tx.insert(profiles).values({
         userId,
         displayName: input.name,
@@ -120,8 +122,9 @@ export async function issueVerification(
   origin: string,
 ): Promise<{ delivered: boolean }> {
   const token = await issueToken(db, userId, 'email_verify', VERIFY_TTL_S);
-  return sendEmail({
+  return sendEmail(db, {
     to: email,
+    kind: 'verify',
     subject: 'Confirme seu e-mail — Concurso Legacy',
     link: `${origin}/verificar?token=${token}`,
   });
@@ -133,8 +136,9 @@ export async function requestPasswordReset(db: Db, email: string, origin: string
   const user = rows[0];
   if (!user) return;
   const token = await issueToken(db, user.id, 'password_reset', RESET_TTL_S);
-  await sendEmail({
+  await sendEmail(db, {
     to: email,
+    kind: 'reset',
     subject: 'Recuperação de senha — Concurso Legacy',
     link: `${origin}/recuperar?token=${token}`,
   });
@@ -186,6 +190,19 @@ export async function verifyEmail(db: Db, token: string): Promise<void> {
   await audit(db, {
     actorId: userId,
     action: 'auth.email_verified',
+    resourceType: 'user',
+    resourceId: userId,
+  });
+}
+
+/** Contas criadas antes do controle de idade informam a data no próximo acesso. */
+export async function setBirthDate(db: Db, userId: string, birthDate: string): Promise<void> {
+  const rows = await db.select({ b: users.birthDate }).from(users).where(eq(users.id, userId)).limit(1);
+  if (rows[0]?.b) throw new HttpError(409, 'birth_date_set', 'A data de nascimento já foi informada.');
+  await db.update(users).set({ birthDate, updatedAt: nowIso() }).where(eq(users.id, userId));
+  await audit(db, {
+    actorId: userId,
+    action: 'auth.birth_date_set',
     resourceType: 'user',
     resourceId: userId,
   });

@@ -56,6 +56,14 @@ export async function signupUser(client: TestClient, email: string, name = 'Her�
     email,
     password: strongPassword,
     passwordConfirm: strongPassword,
+    birthDate: '1990-05-10',
     acceptTerms: true,
   });
+}
+
+/** Cada usuário usa a própria chave Gemini (D019): cadastra uma chave de teste para o usuário. */
+export async function grantGeminiKey(userId: string, value = 'chave-gemini-usuario-abcdefghijklmnop') {
+  const { getDb } = await import('../../server/db/client.js');
+  const { setUserSecret } = await import('../../server/services/ai-access.js');
+  await setUserSecret(getDb(), userId, 'GEMINI_API_KEY', value, null);
 }

@@ -208,6 +208,9 @@ function AttemptRunner({ a }: { a: AttemptDto }) {
             </span>
           </div>
           {question.topic ? <p className="mb-1 text-xs text-ink-soft">Assunto: {question.topic}</p> : null}
+          {question.sourceLabel ? (
+            <p className="mb-1 text-xs font-semibold text-ink-soft">Fonte: {question.sourceLabel}</p>
+          ) : null}
           <p className="mb-3 border-2 border-parchment-3 bg-[#fbf3de] p-3 text-lg leading-relaxed whitespace-pre-line">
             {question.stem}
           </p>

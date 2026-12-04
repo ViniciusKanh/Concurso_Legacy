@@ -1,0 +1,17 @@
+# Concurso Legacy — páginas públicas indexáveis; área logada e API fora dos buscadores.
+User-agent: *
+Allow: /$
+Allow: /faq
+Allow: /status
+Allow: /termos
+Allow: /privacidade
+Allow: /cadastro
+Allow: /login
+Disallow: /app
+Disallow: /admin
+Disallow: /api/
+Disallow: /verificar
+Disallow: /recuperar
+Disallow: /idade
+
+Sitemap: https://concursolegacy.vercel.app/sitemap.xml

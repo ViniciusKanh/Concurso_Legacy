@@ -11,6 +11,8 @@ import { PixelButton } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Feedback';
 import { AuthLayout, FormAlert } from './AuthLayout';
 import { PasswordChecklist } from './PasswordChecklist';
+import { usePublicInfo } from '@/lib/platform';
+import { Turnstile } from '@/components/ui/Turnstile';
 
 export function SignupPage() {
   useDocumentTitle('Criar conta');
@@ -21,8 +23,17 @@ export function SignupPage() {
     email: '',
     password: '',
     passwordConfirm: '',
+    birthDate: '',
+    captchaToken: '',
     acceptTerms: false,
   });
+  const info = usePublicInfo();
+  const siteKey = info.data?.turnstileSiteKey ?? null;
+  // Data máxima: quem completa 18 anos hoje.
+  const maxBirth = (() => {
+    const d = new Date();
+    return `${d.getFullYear() - 18}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -41,6 +52,10 @@ export function SignupPage() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (siteKey && !form.captchaToken) {
+      setErrors({ captcha: 'Conclua a verificação anti-robô.' });
+      return;
+    }
     const parsed = signupSchema.safeParse(form);
     if (!parsed.success) {
       const f: Record<string, string> = {};
@@ -149,6 +164,32 @@ export function SignupPage() {
             />
           )}
         </FormField>
+        <FormField
+          label="Data de nascimento"
+          hint="O Concurso Legacy é destinado a maiores de 18 anos."
+          error={errors.birthDate}
+          required
+        >
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              type="date"
+              autoComplete="bday"
+              min="1900-01-01"
+              max={maxBirth}
+              value={form.birthDate}
+              onChange={(e) => set('birthDate', e.target.value)}
+              aria-describedby={describedBy}
+              invalid={invalid}
+            />
+          )}
+        </FormField>
+        {siteKey ? (
+          <div>
+            <Turnstile siteKey={siteKey} onToken={(t) => set('captchaToken', t)} />
+            {errors.captcha ? <p className="text-sm font-semibold text-ruby">{errors.captcha}</p> : null}
+          </div>
+        ) : null}
         <Checkbox
           checked={form.acceptTerms}
           onChange={(e) => set('acceptTerms', e.target.checked)}
@@ -163,7 +204,7 @@ export function SignupPage() {
               <Link to="/privacidade" target="_blank" className="font-semibold text-blue-dark underline">
                 Política de Privacidade
               </Link>
-              .
+              . Declaro ter 18 anos ou mais.
             </>
           }
         />

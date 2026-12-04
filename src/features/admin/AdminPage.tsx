@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AdminOverviewDto } from '@shared/api';
 import { api, errorMessage } from '@/lib/api';
@@ -6,6 +7,8 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PageHeader, Tabs } from '@/components/ui/Navigation';
 import { ConfigPanel } from './ConfigPanel';
 import { ApiLab } from './ApiLab';
+import { PlatformPanel } from './PlatformPanel';
+import { MonitoringPanel, ReportsPanel } from './ReportsPanel';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/Feedback';
@@ -92,7 +95,8 @@ function Overview() {
 /** T80 — Painel Administrativo: visão geral e central de configuração do servidor (RBAC no servidor). */
 export function AdminPage() {
   useDocumentTitle('Painel Administrativo');
-  const [tab, setTab] = useState('geral');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('aba') ?? 'geral');
   return (
     <>
       <PageHeader
@@ -107,6 +111,9 @@ export function AdminPage() {
         onChange={setTab}
         items={[
           { id: 'geral', label: 'Visão geral', icon: 'chart', content: <Overview /> },
+          { id: 'plataforma', label: 'Plataforma e uso da IA', icon: 'crystal', content: <PlatformPanel /> },
+          { id: 'relatos', label: 'Relatos de erro', icon: 'flag', content: <ReportsPanel /> },
+          { id: 'monitoramento', label: 'Monitoramento', icon: 'warning', content: <MonitoringPanel /> },
           { id: 'config', label: 'Configuração do servidor', icon: 'gear', content: <ConfigPanel /> },
           { id: 'lab', label: 'Laboratório de APIs', icon: 'wizard', content: <ApiLab /> },
         ]}

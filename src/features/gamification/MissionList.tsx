@@ -51,7 +51,11 @@ export function MissionList({ missions, compact }: { missions: MissionDto[]; com
                 {m.available ? m.description : 'Ainda indisponível: ' + m.description}
               </p>
             ) : null}
-            <span className="pixel-bar mt-0.5 block h-2" aria-label={`${m.progress} de ${m.goal}`}>
+            <span
+              className="pixel-bar mt-0.5 block h-2"
+              role="img"
+              aria-label={`Progresso: ${m.progress} de ${m.goal}`}
+            >
               <span className="bg-emerald" style={{ width: `${(m.progress / m.goal) * 100}%` }} />
             </span>
           </div>

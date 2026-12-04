@@ -7,7 +7,7 @@ import { useBoard } from '@/lib/academia';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Skeleton, useToast } from '@/components/ui/Feedback';
-import { Input } from '@/components/ui/Form';
+import { Checkbox, Input } from '@/components/ui/Form';
 import { ConfirmDialog } from '@/components/ui/Overlay';
 import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
@@ -38,6 +38,9 @@ export function ProvasPage() {
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [del, setDel] = useState<PastExamDto | null>(null);
+  // Importar questões oficiais (com gabarito oficial) para o banco pessoal de estudo.
+  const [importQ, setImportQ] = useState(false);
+  const [answerKey, setAnswerKey] = useState('');
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['provas'] });
     void qc.invalidateQueries({ queryKey: ['incidencia'] });
@@ -46,9 +49,16 @@ export function ProvasPage() {
   const analyze = async (id: string) => {
     setBusy(id);
     try {
-      const r = await api<PastExamDto>(`/api/provas/${id}/analyze`, { method: 'POST' });
+      const r = await api<PastExamDto>(`/api/provas/${id}/analyze`, {
+        body: importQ ? { importQuestions: true, answerKey: answerKey.trim() || null } : {},
+      });
       if (r.status === 'analyzed')
-        toast.push('success', `Prova analisada: ${r.questionCount} questões classificadas.`);
+        toast.push(
+          'success',
+          r.importedCount !== null
+            ? `Prova analisada: ${r.questionCount} questões classificadas. ${r.importNote ?? ''}`
+            : `Prova analisada: ${r.questionCount} questões classificadas.`,
+        );
       else toast.push('error', r.error ?? 'Falha na análise.');
     } catch (e) {
       toast.push('error', errorMessage(e));
@@ -153,9 +163,40 @@ export function ProvasPage() {
               Importar
             </PixelButton>
           </form>
+          <fieldset className="mt-3 border-2 border-violet-dark bg-[#f2ecfd] p-2">
+            <legend className="px-1 font-display font-bold">Questões oficiais para treinar</legend>
+            <Checkbox
+              checked={importQ}
+              onChange={(e) => setImportQ(e.target.checked)}
+              label="Importar as questões desta prova para o meu banco pessoal (Arena e simulados)"
+            />
+            {importQ ? (
+              <div className="mt-2">
+                <label htmlFor="gabarito" className="font-semibold">
+                  Gabarito oficial (definitivo)
+                </label>
+                <textarea
+                  id="gabarito"
+                  value={answerKey}
+                  onChange={(e) => setAnswerKey(e.target.value)}
+                  rows={3}
+                  maxLength={4000}
+                  placeholder="Ex.: 1-A 2-C 3-E 4-B 5-X (X = anulada)  ·  ou  C E C E… para Certo/Errado"
+                  className="pixel-input mt-1 w-full"
+                  aria-describedby="gabarito-dica"
+                />
+                <p id="gabarito-dica" className="text-xs text-ink-soft">
+                  Copie do gabarito definitivo publicado pela banca. A correção usa SOMENTE este gabarito (ou
+                  o impresso no próprio PDF, se você deixar vazio); questões sem gabarito, anuladas ou que
+                  dependem de imagem não são importadas. As questões ficam só no seu banco, para estudo
+                  pessoal.
+                </p>
+              </div>
+            ) : null}
+          </fieldset>
           <p className="mt-2 text-xs text-ink-soft">
-            Só a classificação (disciplina, assunto, dificuldade) é guardada; o PDF é apagado após a análise.
-            Links passam por proteção contra redes internas e precisam apontar para um PDF.
+            A classificação (disciplina, assunto, dificuldade) alimenta o Mapa de Incidência; o PDF é apagado
+            após a análise. Links passam por proteção contra redes internas e precisam apontar para um PDF.
           </p>
           {busy && busy !== 'link' ? (
             <AiWorking
@@ -258,7 +299,14 @@ export function ProvasPage() {
                     </td>
                     <td>{e.year ?? '—'}</td>
                     <td>{[e.board, e.agency].filter(Boolean).join(' · ') || '—'}</td>
-                    <td>{e.questionCount ?? '—'}</td>
+                    <td>
+                      {e.questionCount ?? '—'}
+                      {e.importedCount !== null ? (
+                        <span className="block text-xs text-emerald-dark" title={e.importNote ?? ''}>
+                          {e.importedCount} no seu banco
+                        </span>
+                      ) : null}
+                    </td>
                     <td>
                       <StatusBadge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</StatusBadge>
                       {e.error ? (

@@ -1,7 +1,9 @@
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
-import { useDashboard, useLogout, useProfile } from '@/lib/session';
+import { useDashboard, useLogout, useProfile, useSession } from '@/lib/session';
+import { usePublicInfo } from '@/lib/platform';
+import { MaintenanceScreen, ShellBanners } from './ShellBanners';
 import { usePreferencesEffect } from '@/lib/preferences';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { Drawer } from '@/components/ui/Overlay';
@@ -37,6 +39,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const toast = useToast();
   usePreferencesEffect(profile.data?.preferences);
+  const info = usePublicInfo();
+  const session = useSession();
 
   const toggle = () =>
     setCollapsed((c) => {
@@ -53,6 +57,9 @@ export function AppShell() {
       onSuccess: () => navigate('/login', { replace: true }),
       onError: () => toast.push('error', 'Não foi possível encerrar a sessão. Tente novamente.'),
     });
+
+  if (info.data?.maintenance && session.data?.user && session.data.user.role !== 'admin')
+    return <MaintenanceScreen message={info.data.maintenanceMessage} />;
 
   return (
     <div className="wall-bg flex min-h-[100dvh]">
@@ -74,6 +81,7 @@ export function AppShell() {
           tabIndex={-1}
           className="mx-auto w-full max-w-[1480px] flex-1 px-3 pt-4 pb-24 sm:px-5 lg:pb-8"
         >
+          <ShellBanners />
           <Suspense fallback={<LoadingState />}>
             <Outlet />
           </Suspense>

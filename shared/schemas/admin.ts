@@ -24,10 +24,15 @@ export const youtubeSearchSchema = z.object({
 });
 
 export const secretValueSchema = z.object({
+  // Espaços são removidos (a senha de app do Gmail é exibida em grupos de 4 letras).
   value: z
     .string()
-    .trim()
-    .min(10, 'Chave muito curta.')
-    .max(400, 'Chave muito longa.')
-    .regex(/^[\x21-\x7E]+$/, 'A chave não pode conter espaços ou caracteres especiais invisíveis.'),
+    .transform((v) => v.replace(/\s+/g, ''))
+    .pipe(
+      z
+        .string()
+        .min(10, 'Chave muito curta.')
+        .max(400, 'Chave muito longa.')
+        .regex(/^[\x21-\x7E]+$/, 'A chave não pode conter caracteres especiais invisíveis.'),
+    ),
 });

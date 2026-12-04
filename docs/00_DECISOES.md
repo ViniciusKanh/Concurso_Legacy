@@ -92,3 +92,16 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Central da Jornada:** passa a destacar a progressão real (próxima aula, trilha de módulos por disciplina, XP diário e sequência). Descanso não quebra progresso.
 - **Limitações:** a classificação depende da qualidade do PDF (provas escaneadas podem falhar); a Wikipédia é conteúdo enciclopédico e não substitui lei/doutrina; a ordenação de capacidade dos modelos é estimativa.
 
+## D019 — Abertura ao público (v0.4)
+
+- **Data:** 04/12/2026 · **Autor:** Vinicius ("o app será gratuito mas cada usuário vai ter que inserir sua chave Gemini", "uso o Gmail… só pra envio de e-mail pra validação de usuário e reset de senha", "tem que ter um controlador de idade").
+- **Chave Gemini por usuário:** cada estudante cadastra a própria chave (testada e cifrada em `user_secrets`); só administradores podem usar a chave da plataforma. Toda geração passa por `resolveGeminiKey` (idade, e-mail confirmado, interruptor, tetos e chave) ANTES de reservar a etapa.
+- **E-mail:** Gmail SMTP com senha de app cifrada (`GMAIL_APP_PASSWORD`) e endereço em `system_settings`. Com envio configurado (ou em produção), confirmação de e-mail é obrigatória para a IA.
+- **Idade:** 18+ (termos da Gemini API). Data de nascimento no cadastro; contas antigas informam no próximo acesso; menores ficam bloqueados e podem excluir a conta.
+- **Painel da plataforma:** tetos diários (global, por estudante, YouTube da plataforma), interruptor da IA, manutenção/comunicado, controlador LGPD (documento mascarado por padrão, nunca no código), retenção e CAPTCHA (Turnstile, opcional).
+- **Qualidade do conteúdo:** "Reportar erro" em aulas e questões; o Revisor (`revisor-v1`) suspende a questão só com erro confirmado e confiança não baixa; o administrador corrige o gabarito, reativa ou rejeita.
+- **Plano versionado (fase 0.4):** `study_plans` com versões ativa/arquivadas; modos edital, incidência e adaptativo (acerto por disciplina + avanço no curso); Meu Dia usa o plano aprovado sem ultrapassar a disponibilidade.
+- **Questões oficiais:** importação opcional para o banco PRIVADO do usuário que enviou a prova, com o gabarito oficial informado por ele (determinístico); sem gabarito, anuladas, com imagem ou fora do edital não entram. Substitui a restrição de D018 apenas nesse modo, para estudo pessoal.
+- **Operação:** monitoramento próprio (`error_events` + alerta por e-mail), limpeza diária por Vercel Cron (`CRON_SECRET`), backup SQL e teste de restauração por script, páginas `/status` e `/faq`, Open Graph/robots/sitemap.
+- **Pendências:** revisão jurídica dos textos; domínio próprio; plano pago da Vercel se houver uso comercial.
+

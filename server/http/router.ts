@@ -42,6 +42,18 @@ import * as arena from '../services/arena.js';
 import * as reviews from '../services/reviews.js';
 import * as bancas from '../services/bancas.js';
 import { getToday } from '../services/today.js';
+import { APP_VERSION } from '../version.js';
+import * as aiAccess from '../services/ai-access.js';
+import * as reportsSvc from '../services/reports.js';
+import * as plansSvc from '../services/plans.js';
+import * as monitoring from '../services/monitoring.js';
+import { runDailyCleanup } from '../services/maintenance.js';
+import { getAdminPlatform, getPublicInfo, verifyCaptcha } from '../services/platform-admin.js';
+import { getPlatformSettings, platformUpdateSchema, updatePlatformSettings } from '../services/platform.js';
+import { sendEmail } from '../auth/email.js';
+import { listGenerativeModels } from '../ai/gemini.js';
+import { validateYouTubeKey } from '../research/youtube.js';
+import { birthDateUpdateSchema } from '../../shared/schemas/auth.js';
 import { getSkills } from '../services/skills.js';
 import * as provas from '../services/provas.js';
 import { claimMission, getMissions, getWallet, listAchievements } from '../services/rewards.js';
@@ -168,7 +180,7 @@ function paramId(params: Record<string, string>, key: string): string {
 // ---------- Saúde ----------
 route('GET', '/api/health', { auth: false }, async ({ ctx, db }) => {
   await db.run(sql`select 1`);
-  return ok(ctx, { status: 'ok', database: 'ok', version: '0.1.0' });
+  return ok(ctx, { status: 'ok', database: 'ok', version: APP_VERSION });
 });
 
 // ---------- Autenticação ----------
@@ -179,6 +191,10 @@ route('GET', '/api/auth/session', { auth: false }, async ({ ctx, session }) =>
 route('POST', '/api/auth/signup', { auth: false }, async ({ request, ctx, db, body, secure, origin }) => {
   await consumeRateLimit(db, `signup:ip:${clientIp(request)}`, 10, 3600);
   const input = parse(signupSchema, body);
+  if (!(await verifyCaptcha(db, input.captchaToken, clientIp(request))))
+    throw new HttpError(422, 'captcha_failed', 'Confirme que você não é um robô e tente de novo.', {
+      captcha: 'Verificação anti-robô não concluída.',
+    });
   const { userId } = await auth.signup(db, input, origin);
   const s = await createSession(db, userId, false);
   ctx.cookies.push(serializeSessionCookie(s.token, { secure, maxAgeSeconds: s.maxAge }));
@@ -230,6 +246,115 @@ route('POST', '/api/auth/email/resend', { auth: true }, async ({ ctx, db, sessio
   await consumeRateLimit(db, `resend:user:${user.id}`, 3, 3600);
   const r = await auth.issueVerification(db, user.id, user.email, origin);
   return ok(ctx, { delivered: r.delivered, alreadyVerified: false });
+});
+
+route('PUT', '/api/auth/birth-date', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await auth.setBirthDate(db, user.id, parse(birthDateUpdateSchema, body).birthDate);
+  return ok(ctx, { saved: true });
+});
+
+// ---------- Informações públicas (status, política, manutenção) ----------
+route('GET', '/api/public/info', { auth: false }, async ({ ctx, db }) => ok(ctx, await getPublicInfo(db)));
+
+// ---------- Erros do navegador (monitoramento) ----------
+const clientErrorSchema = zod.object({
+  message: zod.string().max(500),
+  route: zod.string().max(300),
+  code: zod.string().max(80).optional(),
+});
+route('POST', '/api/telemetry/error', { auth: false }, async ({ request, ctx, db, body }) => {
+  await consumeRateLimit(db, `telemetry:${clientIp(request)}`, 20, 3600);
+  const e = parse(clientErrorSchema, body);
+  await monitoring.recordError(db, {
+    source: 'client',
+    route: e.route,
+    code: e.code ?? 'client_error',
+    message: e.message,
+  });
+  return ok(ctx, { recorded: true }, 202);
+});
+
+// ---------- Rotina diária (Vercel Cron) ----------
+route('GET', '/api/cron/daily', { auth: false }, async ({ request, ctx, db }) => {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`)
+    throw new HttpError(401, 'unauthorized', 'Não autorizado.');
+  return ok(ctx, await runDailyCleanup(db));
+});
+
+// ---------- Minhas chaves de IA (cada usuário usa a sua) ----------
+const userKeyName = (v: string | undefined) => {
+  if (v === 'gemini') return 'GEMINI_API_KEY' as const;
+  if (v === 'youtube') return 'YOUTUBE_API_KEY' as const;
+  throw notFound('Chave desconhecida.');
+};
+async function testUserKey(name: 'GEMINI_API_KEY' | 'YOUTUBE_API_KEY', value: string) {
+  try {
+    if (name === 'GEMINI_API_KEY') {
+      const models = await listGenerativeModels(value, fetch);
+      return {
+        ok: models.length > 0,
+        message: models.length
+          ? `Chave válida: ${models.length} modelos disponíveis.`
+          : 'A chave não tem modelos disponíveis.',
+      };
+    }
+    await validateYouTubeKey(value, fetch);
+    return { ok: true, message: 'Chave do YouTube válida.' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message.slice(0, 300) : 'Chave recusada.' };
+  }
+}
+route('GET', '/api/me/ai', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await aiAccess.getAiReadiness(db, requireUser(session).id)),
+);
+route('PUT', '/api/me/keys/:name', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const user = requireUser(session);
+  const name = userKeyName(params.name);
+  await consumeRateLimit(db, `user-key:${user.id}`, 15, 3600);
+  const { value } = parse(secretValueSchema, body);
+  const t = await testUserKey(name, value);
+  if (!t.ok) throw new HttpError(422, 'key_invalid', t.message, { value: t.message });
+  await aiAccess.setUserSecret(db, user.id, name, value, true);
+  return ok(ctx, { ...(await aiAccess.getAiReadiness(db, user.id)), test: t });
+});
+route('POST', '/api/me/keys/:name/test', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  const name = userKeyName(params.name);
+  await consumeRateLimit(db, `user-key:${user.id}`, 15, 3600);
+  const value = await aiAccess.getUserSecretValue(db, user.id, name);
+  if (!value) throw notFound('Nenhuma chave cadastrada.');
+  const t = await testUserKey(name, value);
+  await aiAccess.setUserSecret(db, user.id, name, value, t.ok);
+  return ok(ctx, { ...(await aiAccess.getAiReadiness(db, user.id)), test: t });
+});
+route('DELETE', '/api/me/keys/:name', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await aiAccess.deleteUserSecret(db, user.id, userKeyName(params.name));
+  return ok(ctx, await aiAccess.getAiReadiness(db, user.id));
+});
+
+// ---------- Reportar erro (aulas e questões) ----------
+route('POST', '/api/reports', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `report:${user.id}`, 10, 600);
+  return ok(ctx, await reportsSvc.createReport(db, user.id, parse(reportsSvc.reportSchema, body)), 201);
+});
+route('GET', '/api/reports', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await reportsSvc.listMyReports(db, requireUser(session).id)),
+);
+
+// ---------- Plano de estudos versionado ----------
+route('GET', '/api/plans', { auth: true }, async ({ ctx, db, session, request }) => {
+  const m = new URL(request.url).searchParams.get('mode');
+  const mode = m === 'edital' || m === 'incidencia' || m === 'adaptativo' ? m : 'adaptativo';
+  return ok(ctx, await plansSvc.getPlans(db, requireUser(session).id, mode));
+});
+route('POST', '/api/plans/approve', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `plan-approve:${user.id}`, 20, 3600);
+  return ok(ctx, await plansSvc.approvePlan(db, user.id, parse(plansSvc.approvePlanSchema, body)));
 });
 
 // ---------- Perfil e onboarding ----------
@@ -326,6 +451,68 @@ route('DELETE', '/api/account', { auth: true }, async ({ request, ctx, db, sessi
 route('GET', '/api/admin/overview', { auth: true }, async ({ ctx, db, session }) => {
   requireAdmin(session);
   return ok(ctx, await getAdminOverview(db));
+});
+
+// Plataforma: IA (tetos, interruptor), manutenção, e-mail (Gmail), controlador (LGPD), retenção, CAPTCHA.
+route('GET', '/api/admin/platform', { auth: true }, async ({ ctx, db, session }) => {
+  requireAdmin(session);
+  return ok(ctx, await getAdminPlatform(db));
+});
+route('PUT', '/api/admin/platform', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  await updatePlatformSettings(db, admin.id, parse(platformUpdateSchema, body));
+  return ok(ctx, await getAdminPlatform(db));
+});
+route('POST', '/api/admin/email/test', { auth: true }, async ({ ctx, db, session }) => {
+  const admin = requireAdmin(session);
+  await consumeRateLimit(db, `email-test:${admin.id}`, 5, 600);
+  const r = await sendEmail(db, {
+    to: admin.email,
+    kind: 'test',
+    subject: 'Teste de envio — Concurso Legacy',
+    text: 'Se você recebeu esta mensagem, o envio pelo Gmail está funcionando: verificação de e-mail e redefinição de senha já podem ser usadas.',
+  });
+  if (!r.delivered) throw new HttpError(502, 'email_failed', r.error ?? 'Falha no envio.');
+  return ok(ctx, { delivered: true, to: admin.email });
+});
+route('POST', '/api/admin/cleanup', { auth: true }, async ({ ctx, db, session }) => {
+  const admin = requireAdmin(session);
+  await consumeRateLimit(db, `cleanup:${admin.id}`, 5, 3600);
+  return ok(ctx, await runDailyCleanup(db));
+});
+route('GET', '/api/admin/reports', { auth: true }, async ({ ctx, db, session, request }) => {
+  requireAdmin(session);
+  const st = new URL(request.url).searchParams.get('status') ?? undefined;
+  return ok(
+    ctx,
+    await reportsSvc.listReports(
+      db,
+      st && ['open', 'confirmed', 'rejected', 'resolved'].includes(st) ? st : undefined,
+    ),
+  );
+});
+route('POST', '/api/admin/reports/:id', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const admin = requireAdmin(session);
+  return ok(
+    ctx,
+    await reportsSvc.actOnReport(
+      db,
+      admin.id,
+      paramId(params, 'id'),
+      parse(reportsSvc.adminReportSchema, body),
+    ),
+  );
+});
+route('GET', '/api/admin/errors', { auth: true }, async ({ ctx, db, session }) => {
+  requireAdmin(session);
+  return ok(ctx, await monitoring.listErrors(db));
+});
+route('POST', '/api/admin/errors/:fp/resolve', { auth: true }, async ({ ctx, db, session, params }) => {
+  requireAdmin(session);
+  const fp = params.fp ?? '';
+  if (!/^[0-9a-f]{32}$/.test(fp)) throw notFound();
+  await monitoring.resolveError(db, fp);
+  return ok(ctx, { resolved: true });
 });
 
 route('GET', '/api/admin/config', { auth: true }, async ({ ctx, db, session }) => {
@@ -467,6 +654,9 @@ route('GET', '/api/syllabus', { auth: true }, async ({ ctx, db, session }) =>
 // ---------- Academia Legacy ----------
 /** Limite de gerações por IA (custo): rajada por minuto e teto diário por usuário. */
 async function aiQuota(db: Db, userId: string, op: string, perDay: number) {
+  // Pré-condições da IA (idade, e-mail, chave do usuário, interruptor e tetos) antes de reservar a etapa:
+  // assim o usuário recebe a mensagem clara e o curso/aula não fica marcado como "falhou".
+  await aiAccess.resolveGeminiKey(db, userId);
   await consumeRateLimit(db, `ai:${op}:min:${userId}`, 4, 60);
   await consumeRateLimit(db, `ai:${op}:day:${userId}`, perDay, 86400);
 }
@@ -647,10 +837,17 @@ route(
 route('POST', '/api/provas/:id/finalize', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await provas.finalizeExam(db, requireUser(session).id, paramId(params, 'id'))),
 );
-route('POST', '/api/provas/:id/analyze', { auth: true }, async ({ ctx, db, session, params }) => {
+const analyzeSchema = zod
+  .object({
+    importQuestions: zod.boolean().optional(),
+    answerKey: zod.string().max(4000).nullable().optional(),
+  })
+  .default({});
+route('POST', '/api/provas/:id/analyze', { auth: true }, async ({ ctx, db, session, params, body }) => {
   const user = requireUser(session);
   await aiQuota(db, user.id, 'analista', 30);
-  return ok(ctx, await provas.analyzeExam(db, user.id, paramId(params, 'id')));
+  const opts = parse(analyzeSchema, body ?? {});
+  return ok(ctx, await provas.analyzeExam(db, user.id, paramId(params, 'id'), fetch, opts));
 });
 route('DELETE', '/api/provas/:id', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await provas.deleteExam(db, requireUser(session).id, paramId(params, 'id'))),
@@ -679,7 +876,7 @@ route('POST', '/api/bancas/research', { auth: true }, async ({ ctx, db, session 
 // ---------- Oráculo (Mentor) ----------
 route('GET', '/api/oracle/status', { auth: true }, async ({ ctx, db, session }) => {
   requireUser(session);
-  return ok(ctx, await oracle.getOracleStatus(db));
+  return ok(ctx, await oracle.getOracleStatus(db, requireUser(session).id));
 });
 route('GET', '/api/oracle/conversations', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await oracle.listConversations(db, requireUser(session).id)),
@@ -701,6 +898,7 @@ route('POST', '/api/oracle/messages', { auth: true }, async ({ ctx, db, session,
       'O Oráculo fica em silêncio durante avaliações e simulados. Entregue a prova para voltar a consultá-lo.',
     );
   // Controle de consumo de IA por usuário: rajada curta e teto diário.
+  await aiAccess.resolveGeminiKey(db, user.id);
   await consumeRateLimit(db, `oracle:min:${user.id}`, 6, 60);
   await consumeRateLimit(db, `oracle:day:${user.id}`, 100, 86400);
   return ok(ctx, await oracle.sendMessage(db, user.id, input));
@@ -790,6 +988,9 @@ function publicOrigin(request: Request, appOrigin?: string): string {
 }
 
 /** Ponto de entrada único da API (Vercel Function e middleware do Vite dev). */
+/** Rotas sempre abertas (inclusive em manutenção). */
+const OPEN_PATHS = new Set(['/api/health', '/api/public/info', '/api/telemetry/error', '/api/cron/daily']);
+
 export async function handleApiRequest(request: Request): Promise<Response> {
   const ctx: RequestContext = { requestId: randomUUID(), cookies: [] };
   try {
@@ -812,6 +1013,22 @@ export async function handleApiRequest(request: Request): Promise<Response> {
         serializeSessionCookie(session.token, { secure, maxAgeSeconds: session.renewedMaxAge }),
       );
     if (matched.auth && !session) throw unauthorized();
+    const path = url.pathname.replace(/\/$/, '');
+    if (!path.startsWith('/api/auth/') && !OPEN_PATHS.has(path)) {
+      // Modo manutenção (administradores continuam com acesso).
+      if (session?.user.role !== 'admin') {
+        const ps = await getPlatformSettings(db);
+        if (ps['site.maintenance'] === 'true')
+          throw new HttpError(
+            503,
+            'maintenance',
+            ps['site.maintenanceMessage'] || 'O reino está em manutenção. Volte em alguns minutos.',
+          );
+      }
+      // Menores de 18 anos: só conta (exportar/excluir) e sessão.
+      if (session?.user.age === 'minor' && !path.startsWith('/api/account'))
+        throw new HttpError(403, 'age_restricted', 'O Concurso Legacy é destinado a maiores de 18 anos.');
+    }
 
     const m = matched.pattern.exec(url.pathname)!;
     const params: Record<string, string> = {};
@@ -844,6 +1061,19 @@ export async function handleApiRequest(request: Request): Promise<Response> {
             : 'Serviço temporariamente indisponível (configuração do servidor pendente).',
         ),
       );
+    }
+    if (!(err instanceof HttpError)) {
+      // Erro inesperado (5xx): agrupa e alerta o administrador, sem dados pessoais.
+      try {
+        await monitoring.recordError(getDb(), {
+          source: 'server',
+          route: `${request.method} ${new URL(request.url).pathname}`,
+          code: err instanceof Error ? err.name : 'UnknownError',
+          message: err instanceof Error ? err.message.split('\nparams:')[0]! : String(err),
+        });
+      } catch {
+        /* sem banco: só o log da Vercel */
+      }
     }
     return fail(ctx, err);
   }

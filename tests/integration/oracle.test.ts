@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { freshDatabase, signupUser, TestClient } from './helpers.js';
+import { freshDatabase, signupUser, grantGeminiKey, TestClient } from './helpers.js';
 import type { Db } from '../../server/db/client.js';
 import { aiUsage, oracleConversations, oracleMessages } from '../../server/db/schema.js';
 import { setSetting } from '../../server/services/settings.js';
@@ -29,15 +29,16 @@ beforeEach(async () => {
   db = (await freshDatabase()).db;
   client = new TestClient();
   userId = (await signupUser(client, 'heroi@exemplo.com')).json.data.user.id;
+  await grantGeminiKey(userId);
   process.env.GEMINI_API_KEY = 'chave-gemini-teste-abcdefghijklmnop';
   delete process.env.GEMINI_MODEL;
 });
 
 describe('Oráculo', () => {
   it('fica indisponível sem modelo e disponível após o administrador escolher', async () => {
-    expect(await getOracleStatus(db)).toEqual({ available: false, reason: 'no_model', model: null });
+    expect(await getOracleStatus(db, userId)).toEqual({ available: false, reason: 'no_model', model: null });
     await setSetting(db, 'gemini.model', 'modelo-a', userId);
-    expect(await getOracleStatus(db)).toEqual({ available: true, reason: null, model: 'modelo-a' });
+    expect(await getOracleStatus(db, userId)).toEqual({ available: true, reason: null, model: 'modelo-a' });
     const r = await client.call('GET', '/api/oracle/status');
     expect(r.json.data.available).toBe(true);
   });

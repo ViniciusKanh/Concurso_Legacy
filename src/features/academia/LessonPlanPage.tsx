@@ -4,7 +4,8 @@ import type { LessonDto } from '@shared/api';
 import type { LessonLevel, PlanItem } from '@shared/schemas/academia';
 import { LevelPicker } from './LevelPicker';
 import { api, errorMessage } from '@/lib/api';
-import { useAction, useLesson } from '@/lib/academia';
+import { akeys, useAction, useLesson } from '@/lib/academia';
+import { useQueryClient } from '@tanstack/react-query';
 import { useDashboard } from '@/lib/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
@@ -33,6 +34,7 @@ export function LessonPlanPage() {
   const q = useLesson(lessonId);
   const dash = useDashboard();
   const nav = useNavigate();
+  const qc = useQueryClient();
   useDocumentTitle(q.data ? `Plano — ${q.data.title}` : 'Plano de Aula');
   const [level, setLevel] = useState<LessonLevel | null>(null);
   const generate = useAction(
@@ -40,6 +42,8 @@ export function LessonPlanPage() {
     {
       failure: (l) => (l.status !== 'ready' ? (l.error ?? 'Falha ao gerar a aula.') : null),
       onDone: (l) => {
+        // A aula recém-escrita entra no cache antes de abrir (evita exibir a versão "ainda não escrita").
+        qc.setQueryData(akeys.lesson(lessonId), l);
         if (l.status === 'ready') nav(`/app/academia/aula/${lessonId}`);
       },
     },

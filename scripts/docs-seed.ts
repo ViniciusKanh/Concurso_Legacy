@@ -37,7 +37,7 @@ const db = getDb();
 await runMigrations(db);
 const { userId } = await signup(
   db,
-  { name: DEMO.name, email: DEMO.email, password: DEMO.password },
+  { name: DEMO.name, email: DEMO.email, password: DEMO.password, birthDate: '1995-03-14' },
   'http://localhost:5199',
 );
 await updateProfile(db, userId, {
@@ -104,158 +104,7 @@ await sendMessage(
   fake,
 );
 // Edital fictício de demonstração passando pelo fluxo real (upload → leitura simulada → conferência → aprovação).
-const topics = (xs: string[], page: number) => xs.map((label) => ({ label, page }));
-const extraction = {
-  schemaVersion: '1',
-  agency: {
-    value: 'Tribunal Regional do Trabalho da 15ª Região',
-    page: 1,
-    excerpt: 'TRIBUNAL REGIONAL DO TRABALHO DA 15ª REGIÃO',
-  },
-  board: { value: 'FCC', page: 1, excerpt: 'Fundação Carlos Chagas' },
-  editalNumber: { value: '01/2027', page: 1, excerpt: 'EDITAL Nº 01/2027' },
-  year: { value: 2027, page: 1, excerpt: null },
-  publicationDate: { value: '2027-02-10', page: 1, excerpt: null },
-  registrationStart: { value: '2027-03-01', page: 4, excerpt: 'de 01/03/2027' },
-  registrationEnd: { value: '2027-03-31', page: 4, excerpt: 'a 31/03/2027' },
-  examDate: { value: '2027-06-20', page: 6, excerpt: 'provas objetivas em 20/06/2027' },
-  positions: [
-    {
-      name: 'Analista Judiciário — Área Administrativa',
-      level: 'superior',
-      vacancies: '8 + cadastro reserva',
-      salary: 'R$ 13.994,78',
-      requirements: 'Diploma de nível superior em qualquer área',
-      page: 2,
-      examDate: { value: null, page: null, excerpt: null },
-      subjects: [
-        {
-          name: 'Língua Portuguesa',
-          page: 31,
-          weight: 1,
-          questions: 15,
-          topics: topics(
-            [
-              'Compreensão e interpretação de textos',
-              'Tipologia textual',
-              'Ortografia oficial',
-              'Acentuação gráfica',
-              'Emprego das classes de palavras',
-              'Crase',
-              'Sintaxe da oração e do período',
-              'Pontuação',
-              'Concordância nominal e verbal',
-              'Regência nominal e verbal',
-              'Colocação pronominal',
-              'Redação oficial',
-            ],
-            31,
-          ),
-        },
-        {
-          name: 'Direito Administrativo',
-          page: 32,
-          weight: 2,
-          questions: 15,
-          topics: topics(
-            [
-              'Princípios da Administração Pública',
-              'Organização administrativa',
-              'Atos administrativos',
-              'Poderes administrativos',
-              'Agentes públicos',
-              'Licitações e contratos (Lei 14.133/2021)',
-              'Controle da Administração',
-              'Responsabilidade civil do Estado',
-              'Processo administrativo (Lei 9.784/1999)',
-              'Improbidade administrativa',
-            ],
-            32,
-          ),
-        },
-        {
-          name: 'Direito Constitucional',
-          page: 32,
-          weight: 1,
-          questions: 10,
-          topics: topics(
-            [
-              'Princípios fundamentais',
-              'Direitos e garantias fundamentais',
-              'Organização do Estado',
-              'Poder Judiciário',
-              'Administração Pública na Constituição',
-              'Funções essenciais à Justiça',
-            ],
-            32,
-          ),
-        },
-        {
-          name: 'Noções de Direito do Trabalho',
-          page: 33,
-          weight: 1,
-          questions: 10,
-          topics: topics(
-            [
-              'Princípios do Direito do Trabalho',
-              'Contrato individual de trabalho',
-              'Jornada de trabalho',
-              'Férias',
-              'Remuneração e salário',
-            ],
-            33,
-          ),
-        },
-        {
-          name: 'Raciocínio Lógico-Matemático',
-          page: 33,
-          weight: 1,
-          questions: 5,
-          topics: topics(
-            [
-              'Estruturas lógicas',
-              'Lógica de argumentação',
-              'Problemas aritméticos',
-              'Porcentagem e proporção',
-            ],
-            33,
-          ),
-        },
-        {
-          name: 'Noções de Informática',
-          page: 34,
-          weight: 1,
-          questions: 5,
-          topics: topics(
-            [
-              'Sistemas operacionais',
-              'Editores de texto e planilhas',
-              'Internet e correio eletrônico',
-              'Segurança da informação',
-            ],
-            34,
-          ),
-        },
-      ],
-    },
-    {
-      name: 'Técnico Judiciário — Área Administrativa',
-      level: 'medio',
-      vacancies: '20 + CR',
-      salary: 'R$ 8.529,67',
-      requirements: 'Ensino médio completo',
-      page: 2,
-      examDate: { value: null, page: null, excerpt: null },
-      subjects: [],
-    },
-  ],
-  rules: [
-    { label: 'Prova objetiva', value: '60 questões de múltipla escolha, 5 alternativas', page: 6 },
-    { label: 'Nota mínima', value: '60% no total e ao menos 1 acerto por disciplina', page: 7 },
-    { label: 'Duração', value: '4 horas e 30 minutos, incluindo a discursiva', page: 6 },
-  ],
-  warnings: ['Data da prova é provável e pode ser alterada por retificação (item 7.2).'],
-};
+const { extraction } = await import('../tests/fixtures/demo-edital.js');
 const fakeEscriba = (async (input: unknown) => {
   const url = String(input);
   if (url.endsWith('/upload/v1beta/files'))
@@ -356,7 +205,9 @@ await rewards.claimMission(db, userId, 'aula_do_dia');
 // ---------- Provas anteriores analisadas (Mapa de Incidência) ----------
 const provas = await import('../server/services/provas.js');
 for (let i = 0; i < 4; i++) {
-  const pdf = new Uint8Array(Buffer.from(`%PDF-1.7\ncaderno de prova ${i} ` + 'questão '.repeat(400) + '\n%%EOF'));
+  const pdf = new Uint8Array(
+    Buffer.from(`%PDF-1.7\ncaderno de prova ${i} ` + 'questão '.repeat(400) + '\n%%EOF'),
+  );
   const e = await provas.createExamUpload(db, userId, {
     fileName: `prova-${2021 + i}.pdf`,
     sizeBytes: pdf.byteLength,
@@ -366,6 +217,38 @@ for (let i = 0; i < 4; i++) {
   await provas.finalizeExam(db, userId, e.id);
   await provas.analyzeExam(db, userId, e.id, ai);
 }
+// ---------- v0.4: plano aprovado/versionado, relato com Revisor e painel da plataforma ----------
+const plans = await import('../server/services/plans.js');
+await plans.approvePlan(db, userId, { mode: 'edital' });
+await plans.approvePlan(db, userId, { mode: 'adaptativo', note: 'Após a primeira avaliação' });
+const reportsSvc = await import('../server/services/reports.js');
+const reported = (await db.select().from(qTable).where(eqOp(qTable.lessonId, l2!.id)))[0]!;
+await reportsSvc.createReport(
+  db,
+  userId,
+  {
+    targetType: 'question',
+    targetId: reported.id,
+    category: 'gabarito',
+    message: 'Acho que o gabarito errado: a alternativa correta seria outra.',
+  },
+  ai,
+);
+await reportsSvc.createReport(db, userId, {
+  targetType: 'lesson',
+  targetId: l1!.id,
+  category: 'desatualizado',
+  message: 'O exemplo cita a Lei 8.666; a regra atual é a Lei 14.133/2021.',
+});
+const platform = await import('../server/services/platform.js');
+await platform.updatePlatformSettings(db, userId, {
+  'legal.controllerName': 'Responsável de Demonstração',
+  'legal.controllerDocument': '00000000191',
+  'legal.contactEmail': 'contato@exemplo.com.br',
+  'legal.city': 'São Paulo/SP',
+  'ai.globalDailyLimit': '3000',
+  'ai.userDailyLimit': '150',
+});
 const { writeFileSync } = await import('node:fs');
 writeFileSync('.data/docs-ids.json', JSON.stringify(ids, null, 2));
 console.info('[docs-seed] dados de demonstração prontos em .data/docs.db');

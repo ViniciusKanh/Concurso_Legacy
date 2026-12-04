@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { EDUCATION, EXPERIENCE, GOALS, INTEREST_AREAS, UFS, type Preferences } from '@shared/schemas/profile';
 import type { ProfileDto } from '@shared/api';
@@ -17,6 +17,7 @@ import { StatusBadge } from '@/components/ui/Game';
 import { AvailabilityEditor } from '@/features/profile/AvailabilityEditor';
 import { ChoiceGrid } from '@/features/profile/ChoiceGrid';
 import { BR_TIMEZONES } from '@/features/profile/timezones';
+import { AiKeysTab } from './AiKeysTab';
 
 type Ed = keyof typeof EDUCATION;
 type Ex = keyof typeof EXPERIENCE;
@@ -499,29 +500,13 @@ function PrivacyTab() {
   );
 }
 
-function AiTab() {
-  return (
-    <div className="flex flex-col gap-2">
-      <p>
-        A inteligência artificial operacional do Concurso Legacy será o <strong>Gemini API</strong>, executado
-        exclusivamente no servidor. Nenhuma chave de API é exibida ou armazenada no navegador.
-      </p>
-      <p className="text-ink-soft">
-        Consumo, limites e histórico de processamento serão exibidos aqui a partir da versão 0.2 (Arquivo
-        Real).
-      </p>
-      <StatusBadge tone="future" className="self-start">
-        Indisponível nesta versão
-      </StatusBadge>
-    </div>
-  );
-}
-
 /** T78 — Configurações: perfil, disponibilidade, interface/acessibilidade, privacidade e IA. */
 export function SettingsPage() {
   useDocumentTitle('Configurações');
   const profile = useProfile();
-  const [tab, setTab] = useState('perfil');
+  const session = useSession();
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('aba') ?? 'perfil');
   return (
     <>
       <PageHeader
@@ -555,7 +540,12 @@ export function SettingsPage() {
                 content: <InterfaceTab p={profile.data} />,
               },
               { id: 'privacidade', label: 'Privacidade e conta', icon: 'shield', content: <PrivacyTab /> },
-              { id: 'ia', label: 'IA', icon: 'wizard', content: <AiTab /> },
+              {
+                id: 'ia',
+                label: 'Minhas chaves de IA',
+                icon: 'wizard',
+                content: <AiKeysTab emailVerified={!!session.data?.user?.emailVerified} />,
+              },
             ]}
           />
         )}

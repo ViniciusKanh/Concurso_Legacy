@@ -4,6 +4,7 @@
  *   uploading → ready (validado) → extracting → review (conferência humana) → approved
  * Falhas ficam em "failed" com a mensagem e podem ser retomadas. Nada é publicado sem aprovação.
  */
+import { resolveGeminiKey } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
@@ -21,7 +22,6 @@ import { newId, nowIso } from '../security/crypto.js';
 import { deleteFile, generate, GeminiError, uploadFile, type GenerateResult } from '../ai/gemini.js';
 import { buildEscribaPrompt, ESCRIBA_PROMPT_VERSION, parseExtraction } from '../ai/escriba.js';
 import { fetchPdf, isPdf } from '../research/fetch-pdf.js';
-import { getSecretValue } from './secrets-store.js';
 import { getModelChain } from './settings.js';
 import { recordUsage } from './usage.js';
 import { audit } from './audit.js';
@@ -89,6 +89,7 @@ async function toSummary(db: Db, r: EditalRow): Promise<EditalSummaryDto> {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     approvedAt: r.approvedAt,
+    pdfPurgedAt: r.pdfPurgedAt,
   };
 }
 
@@ -190,6 +191,12 @@ export async function putChunk(db: Db, userId: string, id: string, idx: number, 
 }
 
 async function assemble(db: Db, e: EditalRow): Promise<Uint8Array> {
+  if (e.pdfPurgedAt)
+    throw new HttpError(
+      409,
+      'pdf_purged',
+      'O PDF deste edital foi apagado pela política de retenção. Os dados aprovados continuam; para ler de novo, reenvie o PDF.',
+    );
   const rows = await db
     .select({ idx: editalChunks.idx, data: editalChunks.data })
     .from(editalChunks)
@@ -280,6 +287,14 @@ export async function extractEdital(
   fetchImpl: typeof fetch = fetch,
 ): Promise<EditalDetailDto> {
   const e = await ownedEdital(db, userId, id);
+  if (e.pdfPurgedAt)
+    throw new HttpError(
+      409,
+      'pdf_purged',
+      'O PDF deste edital foi apagado pela política de retenção. Reenvie o PDF para uma nova leitura.',
+    );
+  // Chave do próprio usuário + limites (antes da reserva, para não deixar o edital preso em "lendo").
+  const key = await resolveGeminiKey(db, userId);
   const staleBefore = new Date(Date.now() - STALE_EXTRACTION_MS).toISOString();
   // Reserva atômica da etapa: impede duas leituras simultâneas do mesmo edital.
   const claimed = await db
@@ -318,8 +333,6 @@ export async function extractEdital(
     await fail('Nenhum modelo Gemini ativo. Peça ao administrador para escolher em Configurações.');
     throw new HttpError(409, 'gemini_model_missing', 'Nenhum modelo Gemini ativo.');
   }
-  const key = await getSecretValue(db, 'GEMINI_API_KEY');
-
   let fileName: string | null = null;
   try {
     const bytes = await assemble(db, e);

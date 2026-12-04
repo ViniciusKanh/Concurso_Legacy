@@ -89,6 +89,12 @@ const TOUR: Array<[string, Route, ((p: Page) => Promise<void>)?]> = [
   ['28-bancas', '/app/bancas'],
   ['29-mapa-de-incidencia', '/app/bancas/incidencia'],
   ['30-provas-anteriores', '/app/bancas/provas'],
+  ['31-minhas-chaves-de-ia', '/app/configuracoes?aba=ia'],
+  ['32-admin-plataforma', '/admin?aba=plataforma'],
+  ['33-admin-relatos', '/admin?aba=relatos'],
+  ['34-status', '/status'],
+  ['35-faq', '/faq'],
+  ['36-privacidade', '/privacidade'],
 ];
 
 test('captura de telas, GIF e vídeo para a documentação', async ({ browser }) => {

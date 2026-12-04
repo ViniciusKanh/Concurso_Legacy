@@ -16,12 +16,12 @@ function Counter({ kind, value }: { kind: 'crystal' | 'coin'; value: number | nu
       content={
         value === null
           ? label
-          : `${label}: ganhos em aulas, avaliações, revisões e missões (moeda virtual, sem valor real)`
+          : `${label}: ganhos com estudo real (aulas, avaliações, revisões e missões). Ainda não têm uso — a loja de itens cosméticos virá numa próxima versão. São virtuais, sem valor real, e nenhum estudo depende delas.`
       }
     >
       <span className="hud-chip" tabIndex={0}>
         <PixelIcon name={kind} size={24} />
-        <span className="sr-only">{label}: </span>
+        <span className="sr-only">{label} (ainda sem uso; loja cosmética em breve): </span>
         <span className="min-w-[2.5ch] text-right">
           {value === null ? '—' : value.toLocaleString('pt-BR')}
         </span>

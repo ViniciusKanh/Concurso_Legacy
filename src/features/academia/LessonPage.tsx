@@ -17,6 +17,7 @@ import { ErrorState, Skeleton, useToast } from '@/components/ui/Feedback';
 import { Tabs } from '@/components/ui/Navigation';
 import { ConfirmDialog } from '@/components/ui/Overlay';
 import { LevelPicker } from './LevelPicker';
+import { ReportButton } from '@/features/system/ReportButton';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { SafeMarkdown } from '@/features/oracle/SafeMarkdown';
@@ -560,6 +561,7 @@ export function LessonPage() {
                 {LEVEL_LABEL[l.level]}
               </span>
             ) : null}
+            <ReportButton targetType="lesson" targetId={l.id} compact className="shrink-0" />
           </header>
           {generate.isPending ? (
             <AiWorking

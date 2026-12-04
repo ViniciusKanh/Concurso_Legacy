@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import { attempts, flashcards } from '../db/schema.js';
 import { agendaFor, distribute } from '../../shared/domain/plan.js';
 import { getProfile } from './profile.js';
+import { activePlanned } from './plans.js';
 import { listContests } from './contests.js';
 import { getAcademia } from './academia.js';
 import { getBestiary } from './arena.js';
@@ -21,16 +22,20 @@ export async function getToday(db: Db, userId: string): Promise<TodayDto> {
   const minutes = profile.availability?.minutesByWeekday ?? [0, 0, 0, 0, 0, 0, 0];
   const weekly = minutes.reduce((a, b) => a + b, 0);
   const academia = await getAcademia(db, userId);
-  const planned = distribute(
-    academia.subjects.map((s) => ({
-      id: s.id,
-      name: s.name,
-      weight: s.weight,
-      questions: s.editalQuestions,
-      topics: s.topics,
-    })),
-    weekly,
-  );
+  // Plano aprovado (versão ativa) tem prioridade; sem plano, a distribuição sugerida pelo edital.
+  const approved = await activePlanned(db, userId, weekly);
+  const planned =
+    approved ??
+    distribute(
+      academia.subjects.map((s) => ({
+        id: s.id,
+        name: s.name,
+        weight: s.weight,
+        questions: s.editalQuestions,
+        topics: s.topics,
+      })),
+      weekly,
+    );
   const blocks = agendaFor(planned, minutes[weekday] ?? 0, Math.floor(date.getTime() / 86400_000));
   const lessonStatus = new Map(academia.plans.map((p) => [p.lessonId, p.status]));
   const due = Number(

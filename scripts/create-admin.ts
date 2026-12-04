@@ -15,6 +15,7 @@ import { audit } from '../server/services/audit.js';
 import { nowIso } from '../server/security/crypto.js';
 import { isPasswordValid, passwordChecks } from '../shared/domain/password.js';
 import { emailSchema } from '../shared/schemas/common.js';
+import { birthDateSchema } from '../shared/schemas/auth.js';
 import { ask, askHidden, closePrompt } from './lib/prompt.js';
 
 const raw = process.argv.slice(2).find((a) => !a.startsWith('--'));
@@ -42,6 +43,13 @@ if (name.length < 2 || name.length > 60) {
   console.error('O nome deve ter entre 2 e 60 caracteres. Nada foi criado.');
   process.exit(1);
 }
+const rawBirth = (await ask('Data de nascimento (DD/MM/AAAA): ')).trim();
+const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(rawBirth);
+const birth = birthDateSchema.safeParse(br ? `${br[3]}-${br[2]}-${br[1]}` : rawBirth);
+if (!birth.success) {
+  console.error(birth.error.issues[0]?.message ?? 'Data inválida. Nada foi criado.');
+  process.exit(1);
+}
 const pw = await askHidden('Senha: ');
 const confirm = await askHidden('Confirme a senha: ');
 closePrompt();
@@ -55,7 +63,11 @@ if (!isPasswordValid(pw)) {
   process.exit(1);
 }
 
-const { userId } = await signup(db, { name, email, password: pw }, env.APP_ORIGIN ?? 'http://localhost:5173');
+const { userId } = await signup(
+  db,
+  { name, email, password: pw, birthDate: birth.data },
+  env.APP_ORIGIN ?? 'http://localhost:5173',
+);
 await db.update(users).set({ emailVerifiedAt: nowIso(), updatedAt: nowIso() }).where(eq(users.id, userId));
 await setUserRole(db, email, 'admin');
 await audit(db, {

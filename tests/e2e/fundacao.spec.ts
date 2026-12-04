@@ -13,6 +13,7 @@ test('cadastro → onboarding → Central → concurso → logout → login', as
   await page.getByLabel('E-mail').fill(email);
   await page.locator('input[autocomplete=new-password]').nth(0).fill(password);
   await page.locator('input[autocomplete=new-password]').nth(1).fill(password);
+  await page.getByLabel('Data de nascimento').fill('1994-08-20');
   await page.locator('label:has-text("Li e aceito") > span').first().click();
   await page.locator('button[type=submit]').click();
   await expect(page).toHaveURL(/\/onboarding$/);

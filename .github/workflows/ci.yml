@@ -55,6 +55,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Fluxos críticos com IA simulada + auditoria de acessibilidade (axe), em banco descartável.
+      - run: npm run test:flows
       - name: Relatório do Playwright (em caso de falha)
         if: failure()
         uses: actions/upload-artifact@v7

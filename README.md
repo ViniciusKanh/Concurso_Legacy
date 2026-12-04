@@ -1,255 +1,388 @@
-# Concurso Legacy
+<div align="center">
 
-> **Cada estudo constrói seu legado.**
+<img src="src/assets/brand/logo-horizontal.webp" alt="Concurso Legacy" width="460" />
 
-Plataforma web gamificada de preparação para concursos públicos brasileiros, com identidade visual de RPG medieval retrô de 16 bits. Transforma editais em cursos preparatórios personalizados com apoio da Gemini API.
+### Cada estudo constrói seu legado.
 
-**Versão atual: 0.2 — Academia do Reino** (edital → cursos, aulas completas, avaliações corrigidas, simulados, revisões e gamificação por atividades reais). Entregas anteriores: [`docs/entregas/`](docs/entregas/).
+Plataforma web **gratuita** e gamificada de preparação para concursos públicos brasileiros, com visual de **RPG medieval de 16 bits**.
+Você envia o edital — a IA monta o curso, as aulas, as questões, os simulados e o plano de estudos, e o seu herói evolui com estudo real.
+
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.4.0-E9B95E?style=flat-square)
+![Vite](https://img.shields.io/badge/Vite-8-75A9DF?style=flat-square)
+![React](https://img.shields.io/badge/React-19-75A9DF?style=flat-square)
+![Turso](https://img.shields.io/badge/Turso-libSQL-65B987?style=flat-square)
+![Gemini](https://img.shields.io/badge/Gemini-API-A48CD9?style=flat-square)
+![Vercel](https://img.shields.io/badge/deploy-Vercel-171A2C?style=flat-square)
+
+**[concursolegacy.vercel.app](https://concursolegacy.vercel.app)** · [FAQ](https://concursolegacy.vercel.app/faq) · [Status](https://concursolegacy.vercel.app/status) · [Privacidade](https://concursolegacy.vercel.app/privacidade)
+
+</div>
 
 ![Tour pelo Concurso Legacy](docs/media/tour.gif)
 
-| Central da Jornada                                              | Academia Legacy                                            | Plano de Aula                                               |
-| --------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| ![Central](docs/media/screens/desktop-01-central.png)           | ![Academia](docs/media/screens/desktop-13-academia.png)    | ![Plano](docs/media/screens/desktop-16-plano-de-aula.png)   |
-| **Aula**                                                        | **Avaliação (Arena)**                                      | **Resultado comentado**                                     |
-| ![Aula](docs/media/screens/desktop-17-aula.png)                 | ![Avaliação](docs/media/screens/desktop-19-avaliacao.png)  | ![Resultado](docs/media/screens/desktop-20-resultado.png)   |
-| **Forja do Conhecimento**                                       | **Meu Dia**                                                | **Inteligência de Bancas**                                  |
-| ![Forja](docs/media/screens/desktop-14-forja.png)               | ![Meu Dia](docs/media/screens/desktop-24-meu-dia.png)      | ![Bancas](docs/media/screens/desktop-28-bancas.png)         |
-| **Arquivo Real**                                                | **Mapa da Jornada**                                        | **Conquistas**                                              |
-| ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png) | ![Mapa](docs/media/screens/desktop-08-mapa-da-jornada.png) | ![Conquistas](docs/media/screens/desktop-26-conquistas.png) |
+---
 
-Outras telas em [`docs/media/screens/`](docs/media/screens/): disciplina e módulos, Arena, Simulados, Bestiário de Erros, Revisões, Missões, Biblioteca, Observatório, Árvore de Habilidades, Planejador, Oráculo e versões para celular.
+## Sumário
 
-> Imagens geradas automaticamente por `npm run docs:capture` com dados fictícios de demonstração.
+1. [O que é](#o-que-é)
+2. [Galeria](#galeria)
+3. [Funcionalidades](#funcionalidades)
+4. [Como a IA trabalha](#como-a-ia-trabalha)
+5. [Arquitetura](#arquitetura)
+6. [Começando (desenvolvimento local)](#começando-desenvolvimento-local)
+7. [Painel Admin: configurar a plataforma](#painel-admin-configurar-a-plataforma)
+8. [Banco de dados, migrações e backup](#banco-de-dados-migrações-e-backup)
+9. [Testes e qualidade](#testes-e-qualidade)
+10. [Implantação (Vercel)](#implantação-vercel)
+11. [Segurança, privacidade e LGPD](#segurança-privacidade-e-lgpd)
+12. [Operação e monitoramento](#operação-e-monitoramento)
+13. [Diagnóstico de problemas](#diagnóstico-de-problemas)
+14. [Scripts](#scripts)
+15. [Histórico de versões e documentação](#histórico-de-versões-e-documentação)
 
-## Stack
+---
 
-| Camada         | Tecnologia                                                      | Estado                                  |
-| -------------- | --------------------------------------------------------------- | --------------------------------------- |
-| Build/frontend | Vite 8 + React 19 + TypeScript 6                                | Confirmada (Vite) / proposta (React/TS) |
-| Estilo         | Tailwind CSS 4 + molduras 9-slice em SVG pixelado               | Proposta                                |
-| Rotas / dados  | React Router 8, TanStack Query 5                                | Proposta                                |
-| Validação      | Zod 4 (contratos em `shared/`, usados no cliente e no servidor) | Proposta                                |
-| Banco          | Turso (libSQL) via `@libsql/client` + Drizzle ORM               | Confirmada                              |
-| API            | Vercel Function única (`api/index.ts`, assinatura Web `fetch`)  | Confirmada (Vercel)                     |
-| Autenticação   | Própria mínima: scrypt + sessões opacas no Turso (decisão D009) | Aprovada                                |
-| IA             | Gemini API (somente servidor) — Oráculo IA                      | Confirmada                              |
-| Testes         | Vitest (unidade + integração com libSQL real), Playwright (E2E) | Proposta                                |
+## O que é
 
-## Executar localmente
+O Concurso Legacy transforma um **edital de concurso** em uma **preparação completa e personalizada**:
 
-Requisitos: Node.js ≥ 22.12.
-
-```bash
-npm install
-cp .env.example .env
-# gere o segredo do servidor e cole em AUTH_SECRET:
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-npm run dev            # http://localhost:5173 (frontend + API no mesmo servidor)
+```
+Edital (PDF ou link) → leitura com IA → conferência humana → curso por disciplina → módulos → planos de aula
+→ aulas no seu nível → avaliações corrigidas → revisões espaçadas → simulados → plano de estudos adaptativo
 ```
 
-Se o `.env` apontar para o Turso, rode `npm run db:migrate` antes do `npm run dev` (o servidor avisa quando faltar migração). Sem `TURSO_DATABASE_URL`, o desenvolvimento usa um banco libSQL local em `.data/dev.db` (mesmo motor do Turso), migrado automaticamente na primeira chamada à API. Com `AUTH_DEV_EMAIL_LOG=true`, links de verificação e recuperação de senha aparecem no terminal (nenhum provedor de e-mail configurado ainda).
+- **Gratuito para estudar:** cada estudante usa a **própria chave gratuita da Gemini** (Google AI Studio). Nada de assinatura.
+- **Fundamentado em fontes:** o edital vigente prevalece; incidência histórica vem de provas reais analisadas; questões oficiais usam o **gabarito oficial**.
+- **Jogo de verdade, progresso de verdade:** XP, níveis, missões, conquistas e mapa da jornada só avançam com atividades reais — e descanso nunca é punido.
+- **Público:** maiores de 18 anos (exigência dos termos da Gemini API).
 
-> No Windows, se `node_modules` tiver sido instalado em outro sistema, execute `npm ci` novamente (o cliente libSQL usa binário nativo por plataforma).
+## Galeria
 
-## Configurar chaves (Turso, Gemini, YouTube)
+| Central da Jornada                                                | Mapa de Incidência                                                  | Aula (por nível)                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![Central](docs/media/screens/desktop-01-central.png)             | ![Incidência](docs/media/screens/desktop-29-mapa-de-incidencia.png) | ![Aula](docs/media/screens/desktop-17-aula.png)                  |
+| **Avaliação (Arena)**                                             | **Resultado comentado**                                             | **Planejador (plano versionado)**                                |
+| ![Avaliação](docs/media/screens/desktop-19-avaliacao.png)         | ![Resultado](docs/media/screens/desktop-20-resultado.png)           | ![Planejador](docs/media/screens/desktop-10-planejador.png)      |
+| **Academia Legacy**                                               | **Provas Anteriores**                                               | **Minhas chaves de IA**                                          |
+| ![Academia](docs/media/screens/desktop-13-academia.png)           | ![Provas](docs/media/screens/desktop-30-provas-anteriores.png)      | ![Chaves](docs/media/screens/desktop-31-minhas-chaves-de-ia.png) |
+| **Painel Admin — Plataforma**                                     | **Painel Admin — Relatos**                                          | **Arquivo Real**                                                 |
+| ![Plataforma](docs/media/screens/desktop-32-admin-plataforma.png) | ![Relatos](docs/media/screens/desktop-33-admin-relatos.png)         | ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png)  |
 
-```bash
-npm run setup      # assistente: pergunta cada chave, oculta a digitação e grava o .env
-npm run db:migrate # se informou o Turso: cria as tabelas no banco remoto
+Mais telas (celular inclusive) em [`docs/media/screens/`](docs/media/screens/). Protótipo da Central: [`docs/prototipos/central-da-jornada.png`](docs/prototipos/central-da-jornada.png).
+Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios**.
+
+## Funcionalidades
+
+<details open>
+<summary><b>🏰 Jornada</b> — Central, Meu Dia, Mapa da Jornada, Missões</summary>
+
+- **Central da Jornada:** “Continue sua Campanha” (próxima aula real com as 8 etapas), **Mapa das Disciplinas** (trilha de castelos por módulo), **Ritmo do Herói** (sequência, XP dos últimos 7 dias, revisões e monstros pendentes), concurso principal, desempenho, missões e conquistas.
+- **Meu Dia:** agenda de hoje pelo **plano aprovado** e pela sua disponibilidade, com revisões e avaliações pendentes.
+- **Mapa da Jornada, Árvore de Habilidades, Missões e Conquistas:** progresso por tópico e recompensas idempotentes.
+
+</details>
+
+<details>
+<summary><b>📜 Arquivo Real</b> — editais</summary>
+
+- Envio do PDF (até 30 MB, em partes de 2 MB) ou **link oficial** (com proteção SSRF).
+- Pergunta se o edital é **vigente** ou **anterior** (para estudar enquanto o novo não sai).
+- O **Escriba** extrai banca, órgão, cargos, datas, etapas, pesos e conteúdo programático — cada campo com **página e trecho de origem**.
+- **Conferência humana** obrigatória antes de aprovar; leitura retomável, cancelável e reprocessável.
+- O PDF é apagado após o prazo de retenção (padrão 90 dias); os dados aprovados continuam.
+
+</details>
+
+<details>
+<summary><b>🔮 Inteligência de Bancas</b> — pesquisa, provas anteriores, incidência</summary>
+
+- **Explorador:** pesquisa a banca com a busca do Google (fontes registradas; nada é inventado).
+- **Provas Anteriores:** o **Analista** classifica cada questão por disciplina, assunto e dificuldade.
+- **Importar questões oficiais (opcional):** as questões da prova entram no seu **banco pessoal** com o **gabarito oficial que você informa** (ex.: `1-A 2-C 3-E 4-X`); anuladas, sem gabarito, dependentes de imagem ou fora do edital são ignoradas e listadas.
+- **Mapa de Incidência:** cálculo determinístico por disciplina e assunto, tendência, evolução anual e dificuldade. Sem provas, mostra a distribuição oficial do edital — identificada como tal.
+
+</details>
+
+<details>
+<summary><b>🗓️ Planejador</b> — plano aprovado, versionado e adaptativo</summary>
+
+- Três critérios: **Edital** (questões × peso), **Edital + incidência** e **Adaptativo** (incidência + seu acerto por disciplina + avanço no curso).
+- Cada disciplina mostra **por que** recebeu aquele tempo.
+- **Aprovar** cria uma nova versão; a anterior é arquivada (histórico completo). **Replanejar** mostra a comparação atual × proposta antes de aprovar.
+- Nunca ultrapassa a disponibilidade; se ela mudar, o plano avisa e reaplica as fatias.
+
+</details>
+
+<details>
+<summary><b>📚 Academia</b> — cursos, planos de aula e aulas</summary>
+
+- **Pedagogo** estrutura cada disciplina em módulos e aulas cobrindo **todos** os tópicos do edital (o sistema confere a cobertura).
+- **Professor** escreve a aula no seu **nível** (Básico, Intermediário, Avançado — sugerido pelo seu acerto): teoria, definições, exemplos e contraexemplos, comparações, exercícios guiados, erros frequentes, resumo, flashcards e referências.
+- **Curador** busca videoaulas reais no YouTube; **leitura complementar** da Wikipédia (CC BY-SA). A aula funciona sem vídeo.
+- Botão **Reportar erro** em toda aula.
+
+</details>
+
+<details>
+<summary><b>⚔️ Arena</b> — avaliações, treinos, simulados</summary>
+
+- 10 questões por aula, **gabarito protegido no servidor**, prazo controlado pelo servidor, **correção determinística** e comentada.
+- Origem sempre identificada: **inédita (IA)**, **adaptada** ou **oficial** (com a prova de referência).
+- **Reportar erro** em cada questão: o **Revisor** (IA) confere na hora; erro confirmado → a questão sai das próximas avaliações e vai para a fila do administrador.
+- Simulados proporcionais ao edital, com tempo e penalidade.
+
+</details>
+
+<details>
+<summary><b>🧙 Revisões, Bestiário e Oráculo</b></summary>
+
+- **Bestiário de Erros:** questões erradas viram monstros até serem vencidas.
+- **Revisões:** flashcards com repetição espaçada.
+- **Oráculo (Mentor):** tutor com o contexto do seu edital — **silencioso durante avaliações**.
+
+</details>
+
+<details>
+<summary><b>🛡️ Administração</b></summary>
+
+- **Plataforma e uso da IA:** uso de hoje e dos últimos 14 dias, por operação e por estudante; **tetos diários** (global, por estudante e de buscas no YouTube); interruptor da IA; **modo manutenção** e comunicado; **e-mail Gmail**; **dados do controlador (LGPD)**; **retenção** e limpeza; **CAPTCHA** (Turnstile).
+- **Relatos de erro:** fila com o parecer do Revisor — corrigir gabarito, reativar ou rejeitar.
+- **Monitoramento:** erros do servidor e do navegador agrupados, com alerta por e-mail.
+- **Configuração do servidor** e **Laboratório de APIs** (modelos Gemini por papel, testes, YouTube).
+
+</details>
+
+## Como a IA trabalha
+
+Toda chamada à Gemini acontece **no servidor**, com prompts versionados, saída JSON validada por **Zod**, retentativas limitadas, modelo reserva e registro de consumo (`ai_usage`, sem o conteúdo).
+
+| Papel            | Faz                                       | Prompt                                |
+| ---------------- | ----------------------------------------- | ------------------------------------- |
+| Escriba          | Lê o edital (PDF via File API)            | `escriba-v1`                          |
+| Explorador       | Pesquisa a banca (busca do Google)        | `explorador-v1`                       |
+| Analista         | Classifica / transcreve provas anteriores | `analista-v1` · `analista-importa-v1` |
+| Pedagogo         | Estrutura o curso                         | `pedagogo-v1`                         |
+| Professor        | Escreve a aula no nível do estudante      | `professor-v2`                        |
+| Curador          | Seleciona videoaulas (YouTube Data API)   | —                                     |
+| Examinador       | Cria as questões                          | `examinador-v1`                       |
+| Revisor          | Confere questões reportadas               | `revisor-v1`                          |
+| Mentor (Oráculo) | Tutoria                                   | `mentor-v2`                           |
+
+- **Chave de cada estudante (D019):** o estudante cadastra a própria chave em _Configurações › Minhas chaves de IA_; ela é testada, cifrada (AES-256-GCM) e nunca volta ao navegador. Só administradores podem usar a chave da plataforma.
+- **Modelos por papel:** um modelo para **conteúdo** e outro para **tutoria**, escolhidos no Laboratório de APIs (“Mais poderoso disponível” testa e grava o primeiro que funciona). Ordem: papel → ativo → reserva.
+- **Barreiras antes de cada geração:** idade (18+), e-mail confirmado, chave própria, IA ligada, tetos diários. A mensagem de erro diz exatamente o que fazer.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  U[Estudante<br/>navegador] -->|HTTPS · cookie de sessão| V[Vercel<br/>SPA Vite + React]
+  V -->|/api/*| F[Função única<br/>api/index.ts]
+  F --> R[Roteador<br/>CSRF · sessão · RBAC · manutenção]
+  R --> S[Serviços de domínio<br/>editais · academia · arena · planos · relatos]
+  S --> DB[(Turso / libSQL)]
+  S -->|chave do estudante| G[Gemini API]
+  S --> Y[YouTube Data API]
+  S --> W[Wikipédia]
+  S --> M[Gmail SMTP]
+  C[Vercel Cron diário] -->|/api/cron/daily| R
 ```
 
-Depois de reiniciar o `npm run dev`, confira em **Painel Administrativo › Configurações** se cada variável aparece como configurada e use **Testar conexão**. Os valores nunca são exibidos. Em preview/produção, cadastre as variáveis do servidor em Vercel › Project › Settings › Environment Variables.
-
-**Gemini e YouTube direto no painel (D013):** em **Painel Administrativo › Configurações**, use **Cadastrar/Substituir chave**. A chave é cifrada (AES-256-GCM) e guardada no banco do ambiente; o navegador só vê os 4 últimos caracteres. O valor do painel tem prioridade sobre o `.env`. Turso, `AUTH_SECRET` e `SECRETS_ENCRYPTION_KEY` continuam obrigatoriamente no ambiente. Defina `SECRETS_ENCRYPTION_KEY` (32 bytes em base64) para poder trocar o `AUTH_SECRET` sem perder as chaves cadastradas.
-
-## Laboratório de APIs (admin)
-
-Em **Painel Administrativo › Laboratório de APIs**:
-
-- **Gemini:** "Carregar modelos da conta" lista, direto da API, os modelos que a sua chave pode usar com `generateContent`. "Usar este" valida o modelo e o grava como **modelo ativo** no banco do ambiente atual (prioridade sobre `GEMINI_MODEL`). Em produção, faça a escolha no painel de produção. Há um prompt de teste que mostra resposta, tokens (entrada, saída, raciocínio) e latência.
-- **YouTube:** busca real de videoaulas (pt-BR), com duração, permissão de incorporação e pré-visualização no player oficial (`youtube-nocookie.com`).
-- Cada chamada fica registrada na tabela `ai_usage` (sem prompts nem chaves) e há limite de 10 testes a cada 10 minutos por administrador.
-
-## Gemini: escolher o modelo e testar
-
-Em **Painel Administrativo › Configuração do servidor › Inteligência artificial**:
-
-1. Cadastre a chave da Gemini.
-2. **Carregar modelos da API** — a lista vem da própria Gemini, só com os modelos que a sua chave pode usar para gerar conteúdo.
-3. Selecione um modelo e use **Testar este modelo** (faz uma geração mínima real, poucos tokens) e **Usar este modelo** para ativá-lo. O Oráculo passa a usar o modelo ativo imediatamente.
-
-Sem modelo escolhido, **Testar conexão** valida a chave listando os modelos. A escolha vale para o ambiente atual (local, preview ou produção).
-
-## Arquivo Real — importar e ler editais
-
-Em **Arquivo Real** (`/app/editais`) você envia o PDF do edital (até 30 MB) ou cola o link oficial. O PDF sobe em partes de 2 MB (limite de corpo da Vercel), é montado no servidor e enviado à File API do Gemini; o **Escriba** (prompt `escriba-v1`) devolve um JSON validado com banca, órgão, cargos, datas, etapas, pesos e o conteúdo programático, cada campo com página e trecho de origem.
-
-- Pergunta se o edital é **vigente** ou **anterior** (ex.: INSS, BB sem edital aberto). Para edital anterior a data da prova é opcional e não é gravada no concurso; o restante (programa, planejamento, aulas) funciona igual.
-- Etapas reais e retomáveis: envio → leitura → **conferência humana** (você corrige matérias, tópicos e metadados) → aprovação. Cancelar, reprocessar e excluir estão disponíveis.
-- Links passam por proteção contra SSRF (somente HTTPS público, sem IP privado, redirecionamentos verificados, assinatura `%PDF`).
-- Ao aprovar, o programa alimenta **Árvore de Habilidades**, **Planejador**, **Mapa da Jornada**, **Observatório** e o contexto do **Oráculo**.
-- Requer a migração `0006_arquivo_real` (`npm run db:migrate`) e uma chave Gemini válida.
-
-## Academia, Arena e Revisões (v0.2)
-
-Fluxo real a partir do edital aprovado (Gemini só no servidor, prompts versionados, respostas validadas por Zod):
-
-1. **Forja do Conhecimento / Academia** — o **Pedagogo** estrutura cada disciplina em módulos e aulas cobrindo todos os tópicos do edital (o sistema confere a cobertura e agrupa tópicos esquecidos em "Tópicos complementares").
-2. **Plano de Aula → Aula** — ao iniciar, o **Professor** escreve a aula completa (teoria, definição, características, esquema, exemplos e contraexemplos, comparação, exercícios guiados, erros frequentes, resumo imprimível, flashcards e referências). O **Curador** busca videoaulas reais na YouTube Data API (sem chave, a aula segue sem vídeo). As 8 etapas da aula ficam salvas; nada é bloqueado.
-3. **Arena** — o **Examinador** cria 10 questões inéditas por aula (alternativas embaralhadas no servidor). Gabarito protegido até a entrega, prazo controlado pelo servidor, correção determinística e comentada. O Oráculo fica em silêncio durante avaliações e simulados.
-4. **Simulados** — montados do seu banco de questões, proporcionais às questões de cada disciplina no edital, com tempo e penalidade configuráveis (sugeridos pelas regras do edital).
-5. **Bestiário de Erros e Revisões** — questões erradas viram monstros até serem acertadas; flashcards com revisão espaçada (SM-2 simplificado). Descanso não é penalizado.
-6. **Gamificação** — XP, moedas e cristais (virtuais, sem valor real) só por eventos reais e idempotentes (`progress_events`); missões diárias com resgate único; 12 conquistas com progresso transparente; Árvore de Habilidades por tópico (aula concluída → ≥70% na avaliação → flashcards revisados).
-7. **Inteligência de Bancas** — o **Explorador** pesquisa a banca com a busca do Google (grounding); fontes e consultas ficam registradas e provas anteriores só aparecem com link de domínio efetivamente consultado. A incidência por disciplina vem do edital (dado oficial).
-
-Requer a migração `0007_academia` (`npm run db:migrate`). Limites de custo por usuário: estruturação 60/dia, aulas 80/dia, avaliações/treinos 80/dia, pesquisa de banca 10/dia.
-
-## Mapa de Incidência, níveis de aula e modelos por papel (v0.3)
-
-1. **Provas Anteriores** (Inteligência de Bancas › Provas Anteriores) — envie o PDF de uma prova da banca (upload em partes) ou importe por link oficial (inclusive as encontradas pelo Explorador). O **Analista** (`analista-v1`) lê a prova pelo File API do Gemini e classifica cada questão em disciplina do seu edital (ou "fora do edital"), assunto e dificuldade, ignorando anuladas. O texto das questões **não é armazenado** e o PDF é apagado após a análise.
-2. **Mapa de Incidência** — calculado de forma determinística no servidor: incidência por disciplina, por assunto dentro da disciplina em foco, tendência (anos recentes × antigos, exige ≥2 anos), evolução por ano, distribuição de dificuldade e insights. Filtro por período (3/5/10 anos). Sem provas analisadas, mostra a distribuição **oficial do edital**, identificada como tal. Incidência histórica não é garantia de cobrança.
-3. **Aplicar ao Plano** — o Planejador (`/app/planejador?incidencia=1`) passa a pesar as disciplinas pela incidência histórica, sem ultrapassar a disponibilidade.
-4. **Aulas por nível** — Básico, Intermediário ou Avançado. O nível é sugerido pelo seu acerto na disciplina (≥10 questões) ou pelo diagnóstico; o **Professor** (`professor-v2`) escreve 5–9 seções de 250–600 palavras adaptadas ao nível. Dá para reescrever a aula em outro nível (o progresso nas etapas é mantido).
-5. **Leitura complementar** — artigos da Wikipédia em português via API pública e gratuita (sem chave), com atribuição CC BY-SA.
-6. **Modelos por papel** (Laboratório de APIs) — um modelo para **criação de conteúdo** (Professor, Pedagogo, Examinador, Escriba, Analista, Explorador) e outro para **tutoria** (Oráculo). "Mais poderoso disponível" / "Mais rápido disponível" testam os candidatos com uma geração real e gravam o primeiro que a sua chave consegue usar. Ordem de uso: modelo do papel → modelo ativo → reserva.
-7. **Central da Jornada** — "Continue sua Campanha" (próxima aula real com as 8 etapas), Mapa das Disciplinas (trilha de módulos por disciplina) e Ritmo do Herói (sequência, XP dos últimos 7 dias, revisões e monstros pendentes).
-
-Requer a migração `0008_provas_e_niveis` (`npm run db:migrate`). Limite: 30 análises de prova por dia por usuário.
-
-## Oráculo IA
-
-Chat de tutoria em **/app/oraculo**, com a Gemini chamada somente no servidor. Requer a chave Gemini (painel ou `.env`) e um **modelo ativo** escolhido no Laboratório de APIs; sem isso, a tela mostra que o Oráculo está "adormecido". As conversas ficam no banco (migração `0005`), podem ser apagadas pelo usuário e entram na exportação/exclusão de conta. Limites: 6 mensagens por minuto e 100 por dia por usuário.
-
-## Meu Herói (perfil, foto e avatar)
-
-- **Forja do Herói:** avatar em pixel art por camadas — pele, cabelo (7 estilos, 7 cores), olhos, traje (cavaleiro, mago, guardião, erudito) com cores primária/secundária, capa, acessório e item; botões Aleatório e Padrão.
-- **Retrato:** envio de foto (PNG, JPEG ou WebP) com **ajuste de enquadramento** — arrastar (mouse/toque/setas), zoom (controle, roda do mouse, + e −), grade de terços e prévia nos tamanhos usados no jogo. A foto é recortada em quadrado 384×384 no navegador (sem metadados de localização), até 400 KB, servida só ao dono. É possível escolher se o jogo exibe o avatar ou a foto.
-- **Sobre mim:** nome completo, bio, cidade/UF, ocupação e formação, editáveis em Configurações › Perfil.
-
-## Identidade visual da moldura
-
-Cenas em pixel art originais geradas por `python3 scripts/art/scenes.py` (paisagem ao entardecer e biblioteca do reino no cabeçalho, pedra da sidebar, muralha de fundo, estandartes e pergaminho), exibidas em escala inteira sem suavização. O herói do jogador é sobreposto à cena; telas de estudo (Oráculo, Academia, Biblioteca) usam a biblioteca.
-
-## Primeiro acesso e administrador
-
-1. Com `npm run dev` rodando, crie sua conta em http://localhost:5173/cadastro.
-2. Em outro terminal, promova a conta a administrador:
-
-   ```bash
-   npm run admin:grant -- viniciussouza742@gmail.com
-   ```
-
-3. Saia e entre novamente (ou recarregue): o item **Painel Administrativo** (`/admin`) aparece em "Sistema".
-
-Por segurança, não existe promoção automática por e-mail nem rota HTTP para isso — enquanto o envio de e-mails não estiver configurado, qualquer pessoa poderia se cadastrar com o seu endereço. A promoção exige acesso ao banco (`--revoke` remove o papel). Em preview/produção, rode o mesmo comando com as variáveis do Turso daquele ambiente.
-
-## Scripts
-
-| Script                               | Função                                                        |
-| ------------------------------------ | ------------------------------------------------------------- |
-| `npm run dev`                        | Servidor de desenvolvimento (SPA + API)                       |
-| `npm run build`                      | Typecheck + build de produção                                 |
-| `npm run typecheck` / `npm run lint` | Verificações estáticas                                        |
-| `npm test`                           | Testes unitários e de integração (Vitest)                     |
-| `npm run test:e2e`                   | E2E Playwright (`PW_CHROME_PATH` opcional)                    |
-| `npm run db:generate`                | Gera migração SQL a partir de `server/db/schema.ts`           |
-| `npm run db:migrate`                 | Aplica migrações no banco de `TURSO_DATABASE_URL`             |
-| `npm run check:secrets`              | Confere que nenhum segredo/código de servidor está em `dist/` |
-| `npm run verify`                     | lint + typecheck + testes + build + verificação de segredos   |
-| `npm run assets:frames`              | Regenera as molduras pixeladas (SVG)                          |
-| `npm run docs:capture`               | Prints, GIF e vídeo do app para a documentação (`docs/media`) |
-| `npm run gemini:diagnose`            | Testa a chave e os modelos Gemini e mostra o motivo de falhas |
-| `npm run env:vercel`                 | Gera o `.env.vercel` (não versionado) para importar na Vercel |
-| `npm run admin:create -- <email>`    | Cria a conta administradora no banco do `.env`                |
-| `npm run user:password -- <email>`   | Redefine a senha de uma conta                                 |
-
-## Estrutura
+Monólito modular: um único deploy, uma função serverless, domínio separado em serviços.
 
 ```
 api/            Vercel Function (adaptador HTTP fino)
-server/         auth, db (schema/migrações), http (roteador, CSRF, cookies), security, services
-shared/         contratos Zod, tipos da API e regras de domínio (sem código de servidor)
-src/            app (rotas), components (ui, layout, pixel, brand), features, lib, styles, assets
-drizzle/        migrações SQL versionadas
-tests/          unit, integration (banco real), e2e (Playwright)
-docs/           decisões, entregas, assets, screenshots, originais da marca
-prototypes/     protótipos de referência (WebP) — composição, não UI
+server/
+  ai/           cliente Gemini, prompts versionados (Escriba, Professor, Examinador, Revisor…)
+  auth/         cadastro, sessão, senhas (scrypt), e-mail (Gmail SMTP)
+  db/           schema Drizzle, migrações, cliente libSQL
+  http/         roteador, respostas, CSRF, cookies
+  research/     YouTube, Wikipédia, download seguro de PDF (anti-SSRF)
+  security/     cifra de segredos, rate limit, tokens
+  services/     regras de negócio (acesso à IA, planos, relatos, monitoramento, retenção…)
+shared/         contratos Zod, tipos da API e regras de domínio (usados no cliente e no servidor)
+src/            app (rotas), components (ui, layout, pixel), features (uma pasta por área), lib, styles, assets
+drizzle/        migrações SQL versionadas (0000 → 0009)
+tests/          unit · integration (banco real) · e2e · flows (fluxos críticos + axe) · docs (capturas)
+docs/           decisões, entregas, mídia, protótipos
+scripts/        setup, migração, admin, backup/restauração, capturas, diagnóstico
 ```
 
-## Segurança (resumo)
+**Stack:** Vite 8 · React 19 · TypeScript 6 · Tailwind CSS 4 · React Router 8 · TanStack Query 5 · Zod 4 · Drizzle ORM · Turso (libSQL) · Vercel Functions · Gemini API · YouTube Data API · Nodemailer (Gmail) · Vitest · Playwright · axe-core.
 
-- Segredos apenas em variáveis de servidor; nunca `VITE_*`. `npm run check:secrets` valida o bundle.
-- Senhas com scrypt (N=2¹⁵, r=8, p=1) e sal aleatório; tokens de sessão/recuperação guardados somente como HMAC-SHA256.
-- Cookie `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS/preview/produção; CSRF por cabeçalho obrigatório + verificação de origem.
-- `user_id` sempre derivado da sessão; recursos filhos verificados pelo dono do recurso pai (anti-IDOR).
-- Rate limit persistido no banco (login, cadastro, recuperação, exclusão de conta).
-- Erros sem stack trace, com `requestId`; auditoria sem dados sensíveis.
+## Começando (desenvolvimento local)
 
-## Prints e vídeos para a documentação
+Requisitos: **Node.js ≥ 22.12**.
 
 ```bash
-npx playwright install chromium ffmpeg   # uma vez (ffmpeg é necessário só para o vídeo)
-npm run docs:capture
+npm install
+npm run setup          # assistente: cria o .env (Turso opcional, AUTH_SECRET, chaves)
+npm run db:migrate     # só se o .env apontar para o Turso
+npm run dev            # http://localhost:5173 (frontend + API no mesmo servidor)
 ```
 
-Sobe um servidor **isolado** (porta 5199) com banco descartável `.data/docs.db` e uma conta fictícia, percorre as telas e grava em `docs/media/`: `screens/desktop-*.png`, `screens/mobile-*.png`, `tour.gif` (usado neste README) e `tour-desktop.webm`. Não toca no seu Turso nem usa suas chaves. Também dá para rodar no GitHub: **Actions › Documentação (prints e vídeo) › Run workflow** (resultado no artefato `docs-media`).
+- Sem `TURSO_DATABASE_URL`, o desenvolvimento usa um banco libSQL local (`.data/dev.db`), migrado automaticamente.
+- Com `AUTH_DEV_EMAIL_LOG=true` e sem Gmail configurado, os links de confirmação e de senha aparecem no terminal.
+- No Windows, se `node_modules` veio de outro sistema, rode `npm ci` (o cliente libSQL tem binário nativo).
 
-## Gemini não responde? Diagnóstico
+**Administrador** (não existe promoção por HTTP, de propósito):
 
 ```bash
-npm run gemini:diagnose                     # lista os modelos de texto e testa os sugeridos + o ativo
-npm run gemini:diagnose -- gemini-2.5-flash # testa um modelo específico
+npm run admin:create -- seu-email@gmail.com   # cria a conta admin no banco do .env (pede nome, nascimento e senha)
+npm run admin:grant  -- seu-email@gmail.com   # ou promove uma conta já existente (--revoke remove)
 ```
 
-Mostra, para cada modelo, se respondeu ou o motivo exato enviado pelo Google. **503 "high demand"** é sobrecarga momentânea do Google: o app repete automaticamente (até 2 vezes) e, se continuar, usa o **modelo reserva** definido em Configurações (“Usar como reserva”). Prefira um Flash-Lite ou `-latest` como ativo e outro como reserva. Causas comuns: **cota gratuita zerada** para o modelo (`RESOURCE_EXHAUSTED … limit: 0` — use um modelo Flash/Flash-Lite ou ative o faturamento no Google AI Studio), chave criada com restrição de API no Google Cloud, ou modelo que não gera texto (voz, imagem — esses já são escondidos da lista).
+Contas criadas antes do controle de idade informam a data de nascimento no próximo acesso.
 
-## GitHub
+## Painel Admin: configurar a plataforma
 
-O repositório remoto é `https://github.com/ViniciusKanh/Concurso_Legacy.git`. Primeiro envio:
+Tudo abaixo fica em **Painel Admin › Plataforma e uso da IA** (`/admin?aba=plataforma`) e vale para o ambiente atual (local, preview ou produção).
+
+### 1. E-mail pelo Gmail (confirmação de conta e redefinição de senha)
+
+1. Ative a **verificação em duas etapas** na Conta Google.
+2. Crie uma **senha de app** em [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) (nome: “Concurso Legacy”).
+3. No painel, informe o **endereço Gmail** e salve; cole a **senha de app** (16 letras — os espaços são removidos) em “Cadastrar chave”.
+4. Clique em **Enviar e-mail de teste para mim**.
+
+A senha de app fica cifrada no banco. Com o envio configurado, **a confirmação de e-mail passa a ser exigida para usar a IA**. O Gmail envia até ~500 mensagens por dia.
+
+### 2. Dados do controlador (LGPD)
+
+Nome, CPF/CNPJ, e-mail de contato e cidade aparecem na [Política de Privacidade](https://concursolegacy.vercel.app/privacidade). Ficam **no banco, nunca no código** (o repositório é público). O documento é exibido **mascarado** por padrão (`CPF 123.•••.•••-01`); você pode escolher “completo” ou “não exibir”. O e-mail de contato também recebe os alertas de erro.
+
+### 3. Uso da IA
+
+- **Teto diário global** (padrão 3.000 chamadas), **por estudante** (padrão 150) e **buscas no YouTube** com a chave da plataforma (padrão 90). `0` = sem teto.
+- Ao atingir um teto, o estudante vê uma mensagem clara (“renova à meia-noite, horário de Brasília”) e o que já foi criado continua disponível.
+- **Interruptor da IA** para emergências.
+
+### 4. Manutenção, retenção e CAPTCHA
+
+- **Modo manutenção** com mensagem (só administradores entram; `/status` continua aberta) e **comunicado** no topo para todos.
+- **Retenção:** prazo dos PDFs de editais (padrão 90 dias) e botão **Executar limpeza agora** (a limpeza automática roda todo dia pelo Vercel Cron).
+- **CAPTCHA (opcional):** crie um widget no [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile), informe a chave do site e cadastre a chave secreta. Sem as duas, o cadastro segue sem CAPTCHA (o rate limit por IP continua).
+
+### 5. Chave Gemini dos estudantes
+
+O estudante cria a chave em [aistudio.google.com/apikey](https://aistudio.google.com/apikey) e cola em _Configurações › Minhas chaves de IA_. Uma faixa no topo do app avisa enquanto faltar a chave ou a confirmação de e-mail.
+
+## Banco de dados, migrações e backup
+
+| Migração      | Conteúdo                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `0000`–`0004` | Fundação, papéis, laboratório, segredos do painel, perfil e foto                                              |
+| `0005`        | Oráculo                                                                                                       |
+| `0006`        | Arquivo Real (editais)                                                                                        |
+| `0007`        | Academia, Arena, Revisões e gamificação                                                                       |
+| `0008`        | Provas anteriores, níveis de aula, leituras                                                                   |
+| `0009`        | **Público:** idade, chaves por usuário, relatos, plano versionado, monitoramento, questões oficiais, retenção |
+
+**Sempre aplique a migração antes do push** (o deploy não migra sozinho):
 
 ```bash
-git status                 # deve estar limpo
-git push -u origin main
-```
-
-Se o GitHub recusar com `fetch first` (o repositório remoto já tem um commit inicial, ex.: um README criado pelo site):
-
-```bash
-git fetch origin
-git log --oneline origin/main   # se for só o commit inicial que você não precisa:
-git push --force-with-lease -u origin main
-```
-
-Envios seguintes: `git add -A && git commit -m "mensagem" && git push`.
-
-**Atualização com migração nova** (ex.: 0007): aplique primeiro no Turso e só depois envie, para o deploy não subir antes das tabelas:
-
-```bash
-npm run db:migrate   # usa TURSO_DATABASE_URL/TURSO_AUTH_TOKEN do seu .env
+npm run db:migrate
 git push
 ```
 
-**GitHub Actions** (`.github/workflows/`):
+**Backup e teste de restauração:**
 
-- **CI** — a cada push/PR na `main`: lint, tipos, testes, build, varredura de segredos e E2E (desktop e celular). O build (`dist`) fica como artefato por 7 dias. Não usa segredos reais.
-- **Documentação** — manual; gera prints, GIF e vídeo (artefato `docs-media`).
+```bash
+npm run db:backup                                   # dump SQL do banco do .env em backups/ (fora do Git)
+npm run db:restore-test -- backups/<arquivo>.sql    # restaura num banco temporário e confere tabela por tabela
+```
 
-O deploy não passa pelo Actions: a integração Git da Vercel publica a cada push na `main` e cria previews para PRs.
+O arquivo contém dados pessoais: guarde-o cifrado e apague cópias antigas. Além disso, o Turso mantém **recuperação para um ponto no tempo** conforme o plano contratado — confira a janela do seu plano no painel do Turso e faça um teste de restauração após cada mudança grande.
+
+## Testes e qualidade
+
+| Comando                | O que verifica                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run verify`       | lint + typecheck + 100+ testes (unidade e integração com banco libSQL real) + build + varredura de segredos no bundle                                                                                                                                                                                                |
+| `npm run test:e2e`     | E2E básico (cadastro, onboarding, concurso, navegação) em desktop e celular                                                                                                                                                                                                                                          |
+| `npm run test:flows`   | **Fluxos críticos** com IA simulada em banco descartável: cadastro 18+ → chave Gemini → edital (upload, leitura, conferência, aprovação) → curso → aula → relato → avaliação → resultado → Revisor → plano aprovado → exclusão da conta, com **auditoria de acessibilidade (axe, WCAG 2 A/AA)** nas telas principais |
+| `npm run docs:capture` | Prints, GIF e vídeo da documentação                                                                                                                                                                                                                                                                                  |
+
+Use `PW_CHROME_PATH=/caminho/do/chrome` se não quiser baixar o Chromium do Playwright. O **CI** (GitHub Actions) roda `verify`, `test:e2e` e `test:flows` a cada push e PR, sem segredos reais.
 
 ## Implantação (Vercel)
 
-1. **Banco pronto:** `npm run db:migrate` (aplica todas as migrações no Turso).
-2. **Variáveis:** `npm run env:vercel -- --origin=https://SEU-PROJETO.vercel.app` gera o arquivo `.env.vercel` (não versionado) com:
-   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AUTH_SECRET` (novo, só da produção), `SECRETS_ENCRYPTION_KEY` e, se informado, `APP_ORIGIN`.
-   O comando também cria a `SECRETS_ENCRYPTION_KEY` no seu `.env` (se faltar) e recifra com ela as chaves salvas no painel, para que funcionem igual no PC e na Vercel. Sem `--origin`, ele pergunta; pode deixar em branco e preencher depois.
-3. **Vercel:** _Add New › Project › Import_ o repositório do GitHub. O framework (Vite), o build (`npm run build`), a saída (`dist`) e a API (`api/index.ts`) já vêm do `vercel.json`. Em _Environment Variables_, use **Import .env** com o `.env.vercel` (marque Production e Preview). Node.js 22.x ou superior.
-4. **Deploy** e confira `https://SEU-PROJETO.vercel.app/api/health` → `{"status":"ok","database":"ok"}`.
-   Se aparecer **"configuração do servidor pendente"**, o `/api/health` lista as variáveis ausentes ou inválidas (só os nomes). Variáveis criadas ou alteradas **depois** de um deploy só valem após **Deployments › ⋯ › Redeploy**; confira também se foram marcadas para _Production_.
-5. Entre com a sua conta de administrador (é o mesmo banco). Se mudar o domínio, atualize `APP_ORIGIN` e faça _Redeploy_.
+1. **Banco:** `npm run db:migrate`.
+2. **Variáveis:** `npm run env:vercel -- --origin=https://SEU-DOMINIO` gera `.env.vercel` com `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AUTH_SECRET` (exclusivo da produção), `SECRETS_ENCRYPTION_KEY` e `APP_ORIGIN`. Acrescente:
+   - `CRON_SECRET` — segredo aleatório (≥ 16 caracteres) usado pelo **Vercel Cron** para a limpeza diária (`/api/cron/daily`, 04:00 de Brasília, definido em `vercel.json`).
+3. **Vercel › Import** do repositório; em _Environment Variables_ use **Import .env** (Production e Preview). Node.js 22+.
+4. Confira `https://SEU-DOMINIO/api/health` e `https://SEU-DOMINIO/status`.
+5. Entre como admin e configure o **Painel Admin › Plataforma** (Gmail, controlador, tetos).
 
-Não cadastre `AUTH_DEV_EMAIL_LOG` na Vercel. Nunca versione `.env` nem `.env.vercel` (já estão no `.gitignore`).
+**Domínio próprio:** em Vercel › Project › Settings › Domains, adicione o domínio e siga as instruções de DNS. Depois atualize `APP_ORIGIN` (e faça _Redeploy_), as URLs de `index.html` (Open Graph), `public/robots.txt` e `public/sitemap.xml`. Um e-mail de envio no domínio próprio exige um provedor com SMTP do domínio (Google Workspace, Zoho, etc.); o Gmail pessoal funciona para começar.
 
-## Documentação
+**Plano da Vercel:** o plano Hobby é para uso pessoal e não comercial. Enquanto a plataforma for gratuita e sem fins comerciais, ele atende; se houver cobrança, anúncios ou uso comercial, migre para o Pro.
 
-A documentação de produto (00–20) vive na base de conhecimento do Projeto "Concurso Legacy". O registro de decisões atualizado está em [`docs/00_DECISOES.md`](docs/00_DECISOES.md).
+Nunca versione `.env` nem `.env.vercel`. Não cadastre `AUTH_DEV_EMAIL_LOG` nem `AI_FAKE` na Vercel.
+
+## Segurança, privacidade e LGPD
+
+- **Segredos** só no servidor (nunca `VITE_*`); chaves do painel e dos estudantes cifradas com **AES-256-GCM**; `npm run check:secrets` valida o bundle.
+- **Senhas** com scrypt; tokens de sessão e de e-mail guardados só como HMAC; cookie `HttpOnly` + `SameSite=Lax` + `Secure`.
+- **CSRF** (cabeçalho obrigatório + origem), **CSP** restritiva, **HSTS**, `X-Frame-Options: DENY`.
+- **Anti-IDOR:** todo recurso é verificado pelo dono; **anti-SSRF** no download de PDFs; **prompt injection** tratada (dados do usuário delimitados e ignorados como instrução).
+- **Rate limit** persistido no banco; **tetos de IA**; **CAPTCHA** opcional.
+- **Menores de 18** bloqueados (podem excluir a conta); **idade** exigida no cadastro.
+- **Direitos do titular:** exportação completa (JSON) e exclusão definitiva em Configurações › Privacidade.
+- **Retenção:** PDF de edital (90 dias, configurável), PDF de prova (apagado após a análise), envios abandonados (2 dias), uso de IA (400 dias), erros resolvidos (90 dias).
+- Textos completos em [`/privacidade`](https://concursolegacy.vercel.app/privacidade) e [`/termos`](https://concursolegacy.vercel.app/termos) — recomenda-se revisão por profissional jurídico.
+
+## Operação e monitoramento
+
+- **Painel Admin › Monitoramento:** erros 5xx do servidor e falhas do navegador, agrupados por assinatura, sem dados pessoais; alerta por e-mail (no máximo 1/hora por erro).
+- **Painel Admin › Relatos de erro:** conteúdo reportado pelos estudantes, com o parecer do Revisor.
+- **`/status`:** página pública com servidor, banco, IA, e-mail e manutenção.
+- **Logs completos:** Vercel › Project › Logs (filtre por `requestId`, que aparece nas respostas de erro).
+
+## Diagnóstico de problemas
+
+| Sintoma                                     | O que fazer                                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/api/health` diz “configuração pendente”   | A resposta lista as variáveis ausentes; cadastre na Vercel e faça _Redeploy_                 |
+| “Banco Turso sem as migrações”              | `npm run db:migrate` e reinicie                                                              |
+| E-mail de teste falha com “recusou o login” | Use **senha de app** (não a senha normal) e confira a verificação em duas etapas             |
+| Gemini não responde                         | `npm run gemini:diagnose` (mostra o motivo exato por modelo: cota, plano, chave, sobrecarga) |
+| Estudante sem acesso à IA                   | A mensagem diz o motivo: confirmar e-mail, cadastrar chave, teto diário ou IA desligada      |
+| Questão com erro                            | O estudante usa “Reportar erro”; você corrige em Relatos de erro                             |
+
+## Scripts
+
+| Script                                                               | Função                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------- |
+| `npm run dev`                                                        | Servidor de desenvolvimento (SPA + API)                   |
+| `npm run build`                                                      | Typecheck + build de produção                             |
+| `npm run verify`                                                     | lint + typecheck + testes + build + varredura de segredos |
+| `npm test`                                                           | Testes unitários e de integração (Vitest)                 |
+| `npm run test:e2e` / `npm run test:flows`                            | E2E básico / fluxos críticos + acessibilidade             |
+| `npm run db:generate` / `npm run db:migrate`                         | Gera / aplica migrações                                   |
+| `npm run db:backup` / `npm run db:restore-test -- <arquivo>`         | Backup e teste de restauração                             |
+| `npm run setup` / `npm run env:vercel`                               | Assistente do `.env` / arquivo de variáveis para a Vercel |
+| `npm run admin:create -- <email>` / `npm run admin:grant -- <email>` | Conta administradora                                      |
+| `npm run user:password -- <email>`                                   | Redefine a senha de uma conta pelo terminal               |
+| `npm run gemini:diagnose`                                            | Diagnóstico da chave e dos modelos Gemini                 |
+| `npm run docs:capture`                                               | Prints, GIF e vídeo para a documentação                   |
+| `npm run assets:frames`                                              | Regenera as molduras pixeladas                            |
+
+## Histórico de versões e documentação
+
+| Versão  | Entrega                                                                                                                                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1     | Fundação do Reino — autenticação, perfil, layout, Turso, Oráculo, Arquivo Real                                                                                                                                                                                        |
+| 0.2     | Academia do Reino — cursos, aulas, Arena, simulados, revisões, gamificação                                                                                                                                                                                            |
+| 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                               |
+| **0.4** | **Pronto para o público** — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe |
+
+- Relatórios de entrega: [`docs/entregas/`](docs/entregas/)
+- Registro de decisões: [`docs/00_DECISOES.md`](docs/00_DECISOES.md)
+- Documentação de produto (00–20): base de conhecimento do projeto
+
+---
+
+<div align="center">
+<sub>Concurso Legacy · arte em pixel original · © 2026 ViniciusKanh</sub>
+</div>
