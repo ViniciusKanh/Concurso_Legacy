@@ -108,7 +108,7 @@ export function StatusPage() {
       ) : null}
       <ul className="mt-4 flex flex-col gap-2">
         {rows.map((r) => (
-          <li key={r.label} className="flex items-center gap-3 border-2 border-parchment-3 bg-[#fbf3de] p-3">
+          <li key={r.label} className="flex items-center gap-3 border-2 border-parchment-3 bg-paper-soft p-3">
             <span
               aria-hidden="true"
               className={cn(
@@ -210,7 +210,7 @@ export function FaqPage() {
     <PublicShell title="Perguntas frequentes" icon="scroll">
       <div className="mt-4 flex flex-col gap-2">
         {FAQ.map(([q, a]) => (
-          <details key={q} className="border-2 border-parchment-3 bg-[#fbf3de] p-3 open:bg-[#fffaf0]">
+          <details key={q} className="border-2 border-parchment-3 bg-paper-soft p-3 open:bg-paper-soft">
             <summary className="cursor-pointer font-display font-bold">{q}</summary>
             <div className="mt-2 text-ink-soft">{a}</div>
           </details>

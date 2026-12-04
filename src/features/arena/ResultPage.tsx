@@ -96,7 +96,7 @@ function QuestionItem({
                         ? 'border-emerald-dark bg-emerald/50 font-bold'
                         : chosenWrong
                           ? 'border-ruby-dark bg-ruby/30'
-                          : 'border-parchment-3 bg-[#fbf3de]',
+                          : 'border-parchment-3 bg-paper-soft',
                     )}
                   >
                     {right ? (

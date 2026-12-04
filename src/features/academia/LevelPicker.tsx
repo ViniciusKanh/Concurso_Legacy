@@ -47,7 +47,7 @@ export function LevelPicker({
                 ? 'bg-gold text-ink shadow-[inset_0_-3px_0_var(--color-gold-dark)]'
                 : tone === 'dark'
                   ? 'bg-surface-2 hover:bg-surface-3'
-                  : 'bg-[#fbf3de] hover:bg-gold/30',
+                  : 'bg-paper-soft hover:bg-gold/30',
             )}
           >
             {LEVEL_LABEL[lv]}

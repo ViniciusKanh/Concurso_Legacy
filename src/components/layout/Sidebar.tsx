@@ -110,7 +110,7 @@ export function Sidebar({
           src={bannersUrl}
           alt=""
           aria-hidden="true"
-          className="decor pixelated mx-auto -mb-1 h-[72px] w-auto shrink-0"
+          className="decor theme-reino-only pixelated mx-auto -mb-1 h-[72px] w-auto shrink-0"
           draggable={false}
         />
       ) : null}

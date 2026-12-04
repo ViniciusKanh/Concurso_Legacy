@@ -16,7 +16,6 @@ import {
   RealmBanner,
   RealmTabs,
 } from '@/components/ui/Realm';
-import studyUrl from '@/assets/scenes/study-hall.png';
 import { BREAK, hhmm } from '@/features/today/schedule';
 import { useIncidence } from '@/features/bancas/provas';
 import { WEEKDAYS } from '@shared/schemas/profile';
@@ -36,6 +35,7 @@ import { subjectIcon } from '@/features/academia/kit';
 import { agendaFor, fmtMinutes, type AgendaBlock } from '@shared/domain/plan';
 import type { PlanModeId } from '@shared/api';
 import { MODE_LABEL, PlanVersions, plannedFrom, usePlans } from './PlanVersions';
+import { useScene } from '@/lib/themeAssets';
 
 const KIND: Record<AgendaBlock['kind'], { icon: IconName; bg: string; verb: string }> = {
   Teoria: {
@@ -206,6 +206,7 @@ function IncBars({ share, max }: { share: number | null; max: number }) {
 
 /** T40 — Planejador Inteligente (protótipo v0.6): plano aprovado e versionado, com dados reais. */
 export function PlannerPage() {
+  const studyBg = useScene('study');
   useDocumentTitle('Planejador de Estudos');
   const profile = useProfile();
   const dashboard = useDashboard();
@@ -361,9 +362,9 @@ export function PlannerPage() {
               <div
                 className="relative min-h-36 overflow-hidden border-2 border-outline bg-cover"
                 style={{
-                  backgroundImage: `url(${studyUrl})`,
-                  backgroundPosition: '30% 70%',
-                  imageRendering: 'pixelated',
+                  backgroundImage: `url(${studyBg.url})`,
+                  backgroundPosition: studyBg.pixel ? '30% 70%' : '40% 60%',
+                  imageRendering: studyBg.rendering,
                 }}
                 aria-hidden="true"
               >
@@ -448,7 +449,12 @@ export function PlannerPage() {
                 title={`Disciplinas do Plano (${planned.length})`}
                 extra={<span className="text-xs">{MODE_LABEL[mode].label}</span>}
               >
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de disciplinas do plano">
+                <div
+                  className="overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Tabela de disciplinas do plano"
+                >
                   <table className="w-full min-w-[680px] text-sm">
                     <thead>
                       <tr className="border-b-2 border-paper-line text-left font-display text-xs">

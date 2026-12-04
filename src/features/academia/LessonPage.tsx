@@ -60,7 +60,7 @@ function Section({ n, heading, body }: { n: number; heading: string; body: strin
 function Diagram({ d }: { d: NonNullable<LessonContent['diagram']> }) {
   const icons: IconName[] = ['shield', 'target', 'scroll', 'eye', 'check', 'star'];
   return (
-    <figure className="border-2 border-parchment-3 bg-[#fbf3de] p-2" aria-label={d.title}>
+    <figure className="border-2 border-parchment-3 bg-paper-soft p-2" aria-label={d.title}>
       <figcaption className="mx-auto mb-2 w-fit bg-gold px-3 py-1 text-center font-display font-bold">
         {d.title}
       </figcaption>
@@ -94,7 +94,7 @@ function Flashcard({ front, back }: { front: string; back: string }) {
       aria-pressed={open}
       className={cn(
         'flex min-h-[120px] flex-col justify-center border-[3px] border-outline p-3 text-left',
-        open ? 'bg-emerald/30' : 'bg-[#fbf3de] hover:bg-gold/20',
+        open ? 'bg-emerald/30' : 'bg-paper-soft hover:bg-gold/20',
       )}
     >
       <span className="mb-1 font-display text-xs font-bold text-ink-soft">
@@ -586,7 +586,7 @@ export function LessonPage() {
                   icon: 'openbook',
                   content: (
                     <div className="mt-2">
-                      <div className="mb-3 border-l-4 border-gold-dark bg-[#fbf3de] p-3">
+                      <div className="mb-3 border-l-4 border-gold-dark bg-paper-soft p-3">
                         <p className="mb-1 font-display font-bold">Objetivos</p>
                         <ul className="text-sm">
                           {l.objectives.map((o) => (
@@ -658,7 +658,7 @@ export function LessonPage() {
                             </thead>
                             <tbody>
                               {c.comparison.rows.map((r, i) => (
-                                <tr key={i} className={i % 2 ? 'bg-[#fbf3de]' : 'bg-[#f3e7c9]'}>
+                                <tr key={i} className={i % 2 ? 'bg-paper-soft' : 'bg-[#f3e7c9]'}>
                                   {r.map((cell, j) => (
                                     <td key={j} className="border-2 border-outline px-2 py-1 align-top">
                                       {cell}
@@ -727,7 +727,7 @@ export function LessonPage() {
                       <p className="mb-2 font-display text-lg font-bold">Exercícios guiados</p>
                       <ol className="flex flex-col gap-2">
                         {c.guided.map((g, i) => (
-                          <li key={i} className="border-2 border-parchment-3 bg-[#fbf3de] p-3">
+                          <li key={i} className="border-2 border-parchment-3 bg-paper-soft p-3">
                             <p className="font-semibold">
                               {i + 1}. {g.question}
                             </p>
@@ -869,7 +869,7 @@ export function LessonPage() {
               </h2>
               <ul className="flex flex-col gap-2 text-sm">
                 {l.readings.map((r) => (
-                  <li key={r.url} className="border-2 border-parchment-3 bg-[#fbf3de] p-2">
+                  <li key={r.url} className="border-2 border-parchment-3 bg-paper-soft p-2">
                     <a
                       href={r.url}
                       target="_blank"

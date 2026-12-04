@@ -204,7 +204,7 @@ function OnboardingFlow({ initial }: { initial: Draft }) {
           <div className="decor shrink-0">
             <OracleSprite scale={3} />
           </div>
-          <div className="relative flex-1 border-2 border-ink bg-[#fffaf0] p-3 shadow-[3px_3px_0_var(--color-outline)]">
+          <div className="relative flex-1 border-2 border-ink bg-paper-soft p-3 shadow-[3px_3px_0_var(--color-outline)]">
             <h1 className="text-xl font-bold text-violet-dark sm:text-2xl">
               Etapa {step + 1} de {STEPS.length}: {STEPS[step]}
             </h1>

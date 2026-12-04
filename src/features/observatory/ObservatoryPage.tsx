@@ -295,7 +295,7 @@ export function ObservatoryPage() {
                     <li key={x.label}>
                       <Link
                         to={x.href}
-                        className="flex items-start gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2 hover:border-gold-dark"
+                        className="flex items-start gap-2 border-2 border-parchment-3 bg-paper-soft p-2 hover:border-gold-dark"
                       >
                         <PixelIcon name="warning" size={20} className="shrink-0" />
                         <span>
@@ -453,7 +453,7 @@ export function ObservatoryPage() {
               { label: 'Consultar o Oráculo 5 dias seguidos', done: Math.min(d.oracleStreak, 5), total: 5 },
               { label: 'Resolver 100 questões', done: Math.min(100, d.questionsAnswered ?? 0), total: 100 },
             ].map((g) => (
-              <div key={g.label} className="flex-1 border-2 border-parchment-3 bg-[#fbf3de] p-2 text-ink">
+              <div key={g.label} className="flex-1 border-2 border-parchment-3 bg-paper-soft p-2 text-ink">
                 <p className="flex items-center gap-1.5 text-sm font-semibold">
                   <PixelIcon name={g.done >= g.total ? 'check' : 'target'} size={16} /> {g.label}
                 </p>

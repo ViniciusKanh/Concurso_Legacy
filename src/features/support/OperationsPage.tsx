@@ -206,7 +206,7 @@ function Overview({
                 onClick={b.on}
                 className={cn(
                   'flex items-center justify-center gap-2 border-[3px] border-outline px-3 py-2.5 font-display text-lg font-bold shadow-[inset_0_-4px_0_rgb(0_0_0_/_0.2)] hover:brightness-110',
-                  b.primary ? 'bg-emerald text-parchment text-shadow-pixel' : 'bg-[#fbf3de] text-ink',
+                  b.primary ? 'bg-emerald text-parchment text-shadow-pixel' : 'bg-paper-soft text-ink',
                 )}
               >
                 <PixelIcon name={b.icon} size={26} />
@@ -377,7 +377,7 @@ function Overview({
               {d.alerts.map((a) => (
                 <li
                   key={a.title}
-                  className="flex items-start gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                  className="flex items-start gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                 >
                   <PixelIcon name={a.level === 'info' ? 'info' : 'warning'} size={26} />
                   <div className="flex-1">

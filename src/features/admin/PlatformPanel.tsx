@@ -29,7 +29,7 @@ function Kpi({
   tone?: string;
 }) {
   return (
-    <li className="flex flex-col border-2 border-parchment-3 bg-[#fbf3de] p-2">
+    <li className="flex flex-col border-2 border-parchment-3 bg-paper-soft p-2">
       <span className="text-xs font-semibold text-ink-soft">{label}</span>
       <span className={cn('font-display text-2xl font-bold', tone === 'ruby' && 'text-ruby-dark')}>
         {value}
@@ -169,7 +169,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cn('border-2 bg-[#fbf3de] p-3', dirty ? 'border-gold-dark' : 'border-parchment-3')}>
+    <section className={cn('border-2 bg-paper-soft p-3', dirty ? 'border-gold-dark' : 'border-parchment-3')}>
       <h3 className="mb-2 flex flex-wrap items-center gap-2 font-display text-lg font-bold">
         <PixelIcon name={icon} size={24} /> {title}
         {dirty ? <StatusBadge tone="warning">Alterações não salvas</StatusBadge> : null}
@@ -278,7 +278,7 @@ function ControllerPreview({ s }: { s: S }) {
   const contact = (s['legal.contactEmail'] ?? '').trim();
   const city = (s['legal.city'] ?? '').trim();
   return (
-    <div className="mt-2 border-2 border-gold-dark bg-[#fffaf0] p-3 text-sm">
+    <div className="mt-2 border-2 border-gold-dark bg-paper-soft p-3 text-sm">
       <p className="mb-1 font-display text-xs font-bold text-ink-soft">
         PRÉVIA — como aparece em /privacidade
       </p>

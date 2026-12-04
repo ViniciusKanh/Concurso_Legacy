@@ -58,7 +58,7 @@ function ColorChoices<O extends Record<string, readonly [string, string, ...stri
                 'flex min-h-[44px] items-center gap-2 border-2 px-2 text-sm font-semibold text-ink',
                 on
                   ? 'border-ink bg-gold shadow-[2px_2px_0_var(--color-outline)]'
-                  : 'border-parchment-3 bg-[#fbf3de] hover:border-ink-soft',
+                  : 'border-parchment-3 bg-paper-soft hover:border-ink-soft',
               )}
             >
               <span aria-hidden="true" className="flex border-2 border-outline">
@@ -106,7 +106,7 @@ function SpriteChoices<K extends Key>({
                 'flex flex-col items-center gap-1 border-2 p-1 text-xs font-semibold text-ink',
                 on
                   ? 'border-ink bg-gold shadow-[2px_2px_0_var(--color-outline)]'
-                  : 'border-parchment-3 bg-[#fbf3de] hover:border-ink-soft',
+                  : 'border-parchment-3 bg-paper-soft hover:border-ink-soft',
               )}
             >
               <span className="flex h-[84px] w-full items-end justify-center overflow-hidden bg-surface-2">
@@ -253,7 +253,7 @@ export function AvatarEditor({
                       onClick={() => set('cape', on)}
                       className={cn(
                         'min-h-[44px] border-2 px-3 font-semibold text-ink',
-                        value.cape === on ? 'border-ink bg-gold' : 'border-parchment-3 bg-[#fbf3de]',
+                        value.cape === on ? 'border-ink bg-gold' : 'border-parchment-3 bg-paper-soft',
                       )}
                     >
                       {on ? 'Com capa' : 'Sem capa'}

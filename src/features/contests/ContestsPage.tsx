@@ -22,7 +22,7 @@ import { StatusBadge } from '@/components/ui/Game';
 import { ConfirmDialog } from '@/components/ui/Overlay';
 import { Input, Select } from '@/components/ui/Form';
 import { BoardTitle, CHART, HBar, Legend, NoData, Panel, PillTabs, RadarChart } from '@/components/ui/Board';
-import hallUrl from '@/assets/scenes/atlas-hall.png';
+import { useScene } from '@/lib/themeAssets';
 
 type Tab = 'radar' | 'meus' | 'comparador' | 'calendario';
 
@@ -34,6 +34,7 @@ function fmt(d: string | null | undefined) {
 const level = (c: ContestSummary) => (c.level ? POSITION_LEVELS[c.level] : '—');
 
 export function ContestsPage() {
+  const hallBg = useScene('atlas');
   useDocumentTitle('Atlas dos Concursos');
   const qc = useQueryClient();
   const toast = useToast();
@@ -168,7 +169,7 @@ export function ContestsPage() {
             <div
               aria-hidden="true"
               className="absolute inset-0 bg-cover bg-center"
-              style={{ backgroundImage: `url(${hallUrl})`, imageRendering: 'pixelated' }}
+              style={{ backgroundImage: `url(${hallBg.url})`, imageRendering: hallBg.rendering }}
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-night via-night/85 to-transparent p-3 pt-10">
               <span className="border-2 border-outline bg-emerald-dark px-1.5 text-xs font-bold">
@@ -283,7 +284,7 @@ export function ContestsPage() {
                 {others.map((c) => (
                   <li
                     key={c.positionId}
-                    className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                    className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                   >
                     <PixelIcon
                       name="star"
@@ -497,7 +498,7 @@ export function ContestsPage() {
               .map((e) => (
                 <li
                   key={e.k}
-                  className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                  className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                 >
                   <PixelIcon name="calendar" size={22} />
                   <span className="flex-1 font-semibold">{e.label}</span>

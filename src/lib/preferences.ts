@@ -1,16 +1,13 @@
-import { useEffect } from 'react';
 import type { ProfileDto } from '@shared/api';
+import { useAppearanceSync } from './appearance';
 
-/** Aplica preferências de acessibilidade como atributos no <html> (lidos pelo CSS). */
-export function applyPreferences(p: ProfileDto['preferences'] | undefined) {
-  const root = document.documentElement;
-  root.dataset.motion = p?.motion ?? 'system';
-  root.dataset.textSize = p?.textSize ?? 'normal';
-  root.dataset.decorations = p?.decorations ?? 'full';
-}
-
-export function usePreferencesEffect(p: ProfileDto['preferences'] | undefined) {
-  useEffect(() => {
-    applyPreferences(p);
-  }, [p]);
+/**
+ * Aplica as preferências de interface da conta no documento (via controlador de aparência).
+ * Preferências antigas (motion/textSize/decorations) foram migradas para `appearance` (D022).
+ */
+export function usePreferencesEffect(
+  userId: string | null | undefined,
+  p: ProfileDto['preferences'] | undefined,
+) {
+  useAppearanceSync(userId, p?.appearance);
 }

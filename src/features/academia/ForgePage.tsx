@@ -11,10 +11,9 @@ import { ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { cn } from '@/lib/cn';
-import forgeUrl from '@/assets/scenes/forge.png';
-import landscapeUrl from '@/assets/scenes/hud-landscape.png';
 import { ActiveContestCard, RealmBanner, StatusChip, StepBar, type ChipTone } from '@/components/ui/Realm';
 import { civil, fmtDuration, useNow } from './kit';
+import { useScene } from '@/lib/themeAssets';
 
 type StepState = 'done' | 'running' | 'waiting' | 'optional' | 'failed';
 interface Log {
@@ -45,6 +44,8 @@ const now = () =>
 /** T49 — Forja do Conhecimento: estruturação real de todos os cursos do edital, uma disciplina por vez. */
 export function ForgePage() {
   useDocumentTitle('Forja do Conhecimento');
+  const landscapeBg = useScene('landscape');
+  const forgeBg = useScene('forge');
   const a = useAcademia();
   const board = useBoard();
   const dash = useDashboard();
@@ -216,9 +217,9 @@ export function ForgePage() {
             aria-hidden="true"
             className="hidden min-h-28 bg-cover sm:block"
             style={{
-              backgroundImage: `url(${landscapeUrl})`,
-              backgroundPosition: '32% 50%',
-              imageRendering: 'pixelated',
+              backgroundImage: `url(${landscapeBg.url})`,
+              backgroundPosition: landscapeBg.pixel ? '32% 50%' : '30% 60%',
+              imageRendering: landscapeBg.rendering,
             }}
           />
           <div className="p-3">
@@ -257,7 +258,12 @@ export function ForgePage() {
       <div className="grid gap-3 xl:grid-cols-[320px_minmax(0,1fr)_380px]">
         <div
           className="pixelated relative aspect-[168/150] w-full self-start border-[3px] border-outline bg-no-repeat shadow-[inset_0_0_0_3px_var(--color-gold-dark)]"
-          style={{ backgroundImage: `url(${forgeUrl})`, backgroundSize: '100% 100%' }}
+          style={{
+            backgroundImage: `url(${forgeBg.url})`,
+            backgroundSize: forgeBg.pixel ? '100% 100%' : 'cover',
+            backgroundPosition: 'center',
+            imageRendering: forgeBg.rendering,
+          }}
           role="img"
           aria-label="O mago forjando o conhecimento na bigorna"
         >

@@ -115,7 +115,7 @@ export function BestiaryPage() {
               {d.items.map((i) => (
                 <li
                   key={i.questionId}
-                  className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1 text-sm"
+                  className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft px-2 py-1 text-sm"
                 >
                   <PixelIcon name="slime" size={20} />
                   <span className="min-w-0 flex-1 truncate">{i.stem}</span>

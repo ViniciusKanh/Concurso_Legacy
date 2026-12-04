@@ -157,7 +157,7 @@ function GeminiLab() {
               return (
                 <li
                   key={m.id}
-                  className={`flex flex-col gap-1 border-2 p-2 ${isActive ? 'border-violet-dark bg-[#ece4ff]' : 'border-parchment-3 bg-[#fbf3de]'}`}
+                  className={`flex flex-col gap-1 border-2 p-2 ${isActive ? 'border-violet-dark bg-[#ece4ff]' : 'border-parchment-3 bg-paper-soft'}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -240,7 +240,7 @@ function GeminiLab() {
           </p>
         ) : null}
         {gen.data ? (
-          <div className="border-2 border-ink bg-[#fffaf0] p-3" aria-live="polite">
+          <div className="border-2 border-ink bg-paper-soft p-3" aria-live="polite">
             <p className="mb-2 flex flex-wrap gap-2 text-xs">
               <StatusBadge tone="ai">{gen.data.model}</StatusBadge>
               <StatusBadge tone="info">{gen.data.latencyMs} ms</StatusBadge>
@@ -341,7 +341,7 @@ function YouTubeLab() {
               {search.data.results.map((v) => (
                 <li
                   key={v.videoId}
-                  className="flex flex-col gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                  className="flex flex-col gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                 >
                   {preview === v.videoId ? (
                     <div className="aspect-video w-full">

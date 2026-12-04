@@ -9,8 +9,7 @@ import { cn } from '@/lib/cn';
 import { useDashboard } from '@/lib/session';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
-import landscapeUrl from '@/assets/scenes/hud-landscape.png';
-import studyUrl from '@/assets/scenes/study-hall.png';
+import { useScene } from '@/lib/themeAssets';
 
 /** Faixa de abertura: cena à esquerda, título em fita central e um slot à direita. */
 export function RealmBanner({
@@ -28,15 +27,16 @@ export function RealmBanner({
   right?: ReactNode;
   wizard?: boolean;
 }) {
+  const bg = useScene(scene);
   return (
     <header className="frame frame-gold-night relative mb-3 overflow-hidden p-0 text-parchment">
       <div
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-[34%] bg-cover opacity-90"
+        className={`absolute inset-y-0 left-0 w-[34%] bg-cover ${bg.pixel ? 'opacity-90' : 'opacity-55'}`}
         style={{
-          backgroundImage: `url(${scene === 'landscape' ? landscapeUrl : studyUrl})`,
-          backgroundPosition: scene === 'landscape' ? '32% 50%' : '20% 60%',
-          imageRendering: 'pixelated',
+          backgroundImage: `url(${bg.url})`,
+          backgroundPosition: !bg.pixel ? '30% 60%' : scene === 'landscape' ? '32% 50%' : '20% 60%',
+          imageRendering: bg.rendering,
           maskImage: 'linear-gradient(90deg, #000 55%, transparent)',
           WebkitMaskImage: 'linear-gradient(90deg, #000 55%, transparent)',
         }}

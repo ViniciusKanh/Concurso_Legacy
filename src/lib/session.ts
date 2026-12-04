@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DashboardDto, ProfileDto, SessionUser } from '@shared/api';
 import { api } from './api';
+import { resetAppearanceOnLogout } from './appearance';
 
 export const keys = {
   session: ['session'] as const,
@@ -33,6 +34,7 @@ export function useLogout() {
     onSettled: () => {
       qc.clear();
       qc.setQueryData(keys.session, { user: null });
+      resetAppearanceOnLogout();
     },
   });
 }

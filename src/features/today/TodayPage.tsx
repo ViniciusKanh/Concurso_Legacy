@@ -418,7 +418,7 @@ export function TodayPage() {
                           ? 'bg-[#cfe9d3] text-ink'
                           : isNow
                             ? 'bg-[#dbe8f7] text-ink shadow-[0_0_0_2px_var(--color-blue)]'
-                            : 'bg-[#fbf3de] text-ink',
+                            : 'bg-paper-soft text-ink',
                       )}
                     >
                       <PixelIcon name={k.icon} size={28} />

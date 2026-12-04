@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { resetAppearanceOnLogout } from '@/lib/appearance';
 import { Navigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiRequestError, fieldErrors } from '@/lib/api';
@@ -28,6 +29,7 @@ export function AgeGatePage() {
       api('/api/account', { method: 'DELETE', body: { password: pw, confirmation: 'EXCLUIR' } }),
     onSuccess: () => {
       qc.clear();
+      resetAppearanceOnLogout();
       qc.setQueryData(keys.session, { user: null });
     },
   });

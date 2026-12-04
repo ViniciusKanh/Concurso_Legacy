@@ -21,7 +21,7 @@ import { HeroPortrait } from '@/components/pixel/HeroPortrait';
 import { cn } from '@/lib/cn';
 import { SafeMarkdown } from './SafeMarkdown';
 import { useSyllabus } from '@/lib/syllabus';
-import libraryUrl from '@/assets/scenes/hud-library.png';
+import { useScene } from '@/lib/themeAssets';
 
 const oracleKeys = {
   status: ['oracle', 'status'] as const,
@@ -112,7 +112,7 @@ function Message({ m, hero }: { m: OracleMessageDto; hero: React.ReactNode }) {
           'max-w-[min(100%,46rem)] min-w-0 border-2 px-3 py-2 break-words',
           mine
             ? 'border-blue-dark bg-[#dbe8f7] text-ink'
-            : 'border-violet-dark bg-[#fbf3de] text-ink shadow-[3px_3px_0_0_var(--color-outline)]',
+            : 'border-violet-dark bg-paper-soft text-ink shadow-[3px_3px_0_0_var(--color-outline)]',
         )}
       >
         <p className="sr-only">{mine ? 'Você disse:' : 'O Oráculo respondeu:'}</p>
@@ -160,6 +160,7 @@ function Unavailable({ status, isAdmin }: { status: OracleStatusDto; isAdmin: bo
 }
 
 export function OraclePage() {
+  const libraryBg = useScene('library');
   useDocumentTitle('Oráculo — Professor IA');
   const toast = useToast();
   const qc = useQueryClient();
@@ -333,12 +334,16 @@ export function OraclePage() {
         >
           <div className="frame frame-gold overflow-hidden p-0">
             <div className="relative h-[190px] overflow-hidden" aria-hidden="true">
-              <img
-                src={libraryUrl}
-                alt=""
-                className="pixelated absolute top-0 h-full max-w-none"
-                style={{ left: '-128%' }}
-              />
+              {libraryBg.pixel ? (
+                <img
+                  src={libraryBg.url}
+                  alt=""
+                  className="pixelated absolute top-0 h-full max-w-none"
+                  style={{ left: '-128%' }}
+                />
+              ) : (
+                <img src={libraryBg.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              )}
               <div className="absolute inset-x-0 bottom-0 flex justify-center">
                 <OracleSprite scale={6} className="drop-shadow-[4px_4px_0_rgb(0_0_0_/_0.5)]" />
               </div>
@@ -537,7 +542,7 @@ export function OraclePage() {
                           `Explique "${t.label}" (${s.name}) e como isso costuma ser cobrado na minha banca.`,
                         );
                       }}
-                      className="w-full border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1 text-left text-sm text-ink italic hover:border-gold-dark"
+                      className="w-full border-2 border-parchment-3 bg-paper-soft px-2 py-1 text-left text-sm text-ink italic hover:border-gold-dark"
                     >
                       “Explique {t.label}.”
                     </button>

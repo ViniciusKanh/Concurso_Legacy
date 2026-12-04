@@ -263,7 +263,7 @@ export function SkillTreePage() {
                         'flex w-full items-center gap-2 border-2 p-2 text-left',
                         i === subjectIdx
                           ? 'border-gold-dark bg-[#fff1c9] shadow-[3px_3px_0_var(--color-outline)]'
-                          : 'border-parchment-3 bg-[#fbf3de] hover:border-gold-dark',
+                          : 'border-parchment-3 bg-paper-soft hover:border-gold-dark',
                       )}
                     >
                       <PixelIcon name={subjectIcon(s.name)} size={28} />
@@ -288,7 +288,7 @@ export function SkillTreePage() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2">
+              <div className="mt-3 flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft p-2">
                 <PixelIcon name="tree" size={32} />
                 <div className="flex-1">
                   <p className="font-display text-sm font-bold">Progresso Geral da Árvore</p>

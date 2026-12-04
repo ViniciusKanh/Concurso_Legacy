@@ -6,6 +6,7 @@ import { ApiRequestError } from '@/lib/api';
 import { ToastProvider } from '@/components/ui/Feedback';
 import { router } from '@/app/router';
 import '@/styles/index.css';
+import '@/styles/themes.css';
 import { installTelemetry } from '@/lib/telemetry';
 
 installTelemetry();

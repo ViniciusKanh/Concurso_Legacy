@@ -107,6 +107,7 @@ import {
 } from '../../shared/schemas/profile.js';
 import { contestCreateSchema } from '../../shared/schemas/contest.js';
 import * as supportSvc from '../services/support.js';
+import { appearanceSchema } from '../../shared/schemas/appearance.js';
 import * as kbSvc from '../services/kb.js';
 import { CHANGELOG } from '../../shared/domain/changelog.js';
 const kbVoteSchema = zod.object({ helpful: zod.boolean() });
@@ -381,6 +382,12 @@ route('PUT', '/api/profile/availability', { auth: true }, async ({ ctx, db, sess
 route('PUT', '/api/profile/avatar', { auth: true }, async ({ ctx, db, session, body }) =>
   ok(ctx, await profile.setAvatar(db, requireUser(session).id, parse(avatarSchema, body))),
 );
+route('PATCH', '/api/profile/appearance', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const a = parse(appearanceSchema, body);
+  await consumeRateLimit(db, `appearance:${user.id}`, 60, 600);
+  return ok(ctx, await profile.setAppearance(db, user.id, a));
+});
 route('PUT', '/api/profile/preferences', { auth: true }, async ({ ctx, db, session, body }) =>
   ok(ctx, await profile.setPreferences(db, requireUser(session).id, parse(preferencesSchema, body))),
 );
@@ -830,7 +837,10 @@ route('GET', '/api/skills', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await getSkills(db, requireUser(session).id)),
 );
 route('GET', '/api/today', { auth: true }, async ({ ctx, db, session, request }) =>
-  ok(ctx, await getToday(db, requireUser(session).id, new URL(request.url).searchParams.get('date') ?? undefined)),
+  ok(
+    ctx,
+    await getToday(db, requireUser(session).id, new URL(request.url).searchParams.get('date') ?? undefined),
+  ),
 );
 // ---------- Provas anteriores e Mapa de Incidência ----------
 route('GET', '/api/provas', { auth: true }, async ({ ctx, db, session }) =>
@@ -1018,16 +1028,26 @@ route('GET', '/api/support/tickets/:id', { auth: true }, async ({ ctx, db, sessi
   const user = requireUser(session);
   return ok(ctx, await supportSvc.getTicket(db, user.id, paramId(params, 'id'), false));
 });
-route('POST', '/api/support/tickets/:id/messages', { auth: true }, async ({ ctx, db, session, params, body }) => {
-  const user = requireUser(session);
-  const input = parse(supportSvc.replySchema, body);
-  await consumeRateLimit(db, `support-msg:${user.id}`, 30, 600);
-  return ok(ctx, await supportSvc.userReply(db, user.id, paramId(params, 'id'), input.body));
-});
+route(
+  'POST',
+  '/api/support/tickets/:id/messages',
+  { auth: true },
+  async ({ ctx, db, session, params, body }) => {
+    const user = requireUser(session);
+    const input = parse(supportSvc.replySchema, body);
+    await consumeRateLimit(db, `support-msg:${user.id}`, 30, 600);
+    return ok(ctx, await supportSvc.userReply(db, user.id, paramId(params, 'id'), input.body));
+  },
+);
 route('POST', '/api/support/tickets/:id/rate', { auth: true }, async ({ ctx, db, session, params, body }) =>
   ok(
     ctx,
-    await supportSvc.rateTicket(db, requireUser(session).id, paramId(params, 'id'), parse(supportSvc.rateSchema, body)),
+    await supportSvc.rateTicket(
+      db,
+      requireUser(session).id,
+      paramId(params, 'id'),
+      parse(supportSvc.rateSchema, body),
+    ),
   ),
 );
 route('POST', '/api/support/tickets/:id/cancel', { auth: true }, async ({ ctx, db, session, params }) =>
@@ -1072,17 +1092,41 @@ route('POST', '/api/admin/support/next', { auth: true }, async ({ ctx, db, sessi
 route('GET', '/api/admin/support/tickets/:id', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await supportSvc.getTicket(db, requireAdmin(session).id, paramId(params, 'id'), true)),
 );
-route('POST', '/api/admin/support/tickets/:id/messages', { auth: true }, async ({ ctx, db, session, params, body, origin }) => {
-  const admin = requireAdmin(session);
-  return ok(
-    ctx,
-    await supportSvc.staffReply(db, admin.id, paramId(params, 'id'), parse(supportSvc.staffReplySchema, body), origin),
-  );
-});
-route('PATCH', '/api/admin/support/tickets/:id', { auth: true }, async ({ ctx, db, session, params, body }) => {
-  const admin = requireAdmin(session);
-  return ok(ctx, await supportSvc.staffUpdate(db, admin.id, paramId(params, 'id'), parse(supportSvc.staffUpdateSchema, body)));
-});
+route(
+  'POST',
+  '/api/admin/support/tickets/:id/messages',
+  { auth: true },
+  async ({ ctx, db, session, params, body, origin }) => {
+    const admin = requireAdmin(session);
+    return ok(
+      ctx,
+      await supportSvc.staffReply(
+        db,
+        admin.id,
+        paramId(params, 'id'),
+        parse(supportSvc.staffReplySchema, body),
+        origin,
+      ),
+    );
+  },
+);
+route(
+  'PATCH',
+  '/api/admin/support/tickets/:id',
+  { auth: true },
+  async ({ ctx, db, session, params, body }) => {
+    const admin = requireAdmin(session);
+    return ok(
+      ctx,
+      await supportSvc.staffUpdate(
+        db,
+        admin.id,
+        paramId(params, 'id'),
+        parse(supportSvc.staffUpdateSchema, body),
+      ),
+    );
+  },
+);
 route('GET', '/api/admin/kb', { auth: true }, async ({ ctx, db, session }) => {
   requireAdmin(session);
   return ok(ctx, await kbSvc.listArticles(db, { all: true }));
@@ -1093,7 +1137,10 @@ route('POST', '/api/admin/kb', { auth: true }, async ({ ctx, db, session, body }
 });
 route('PUT', '/api/admin/kb/:id', { auth: true }, async ({ ctx, db, session, params, body }) => {
   const admin = requireAdmin(session);
-  return ok(ctx, await kbSvc.saveArticle(db, admin.id, paramId(params, 'id'), parse(kbSvc.kbArticleSchema, body)));
+  return ok(
+    ctx,
+    await kbSvc.saveArticle(db, admin.id, paramId(params, 'id'), parse(kbSvc.kbArticleSchema, body)),
+  );
 });
 route('DELETE', '/api/admin/kb/:id', { auth: true }, async ({ ctx, db, session, params }) => {
   requireAdmin(session);

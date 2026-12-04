@@ -126,7 +126,7 @@ export function ArenaPage() {
               {d.assessments.map((x) => (
                 <li
                   key={x.lessonId}
-                  className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                  className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                 >
                   <PixelIcon name={subjectIcon(x.subjectName)} size={26} />
                   <div className="min-w-0 flex-1">

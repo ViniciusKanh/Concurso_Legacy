@@ -11,8 +11,8 @@ import { PixelIcon } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { ActiveContestCard, RealmBanner, RealmTabs } from '@/components/ui/Realm';
 import { cn } from '@/lib/cn';
-import studyUrl from '@/assets/scenes/study-hall.png';
 import { AiWorking, fmtMin, pct, subjectIcon } from './kit';
+import { useScene } from '@/lib/themeAssets';
 
 type Tab = 'catalogo' | 'meus' | 'planos';
 type Filter = 'todos' | 'andamento' | 'novo' | 'concluido' | 'estruturar';
@@ -124,6 +124,7 @@ function CourseCard({
 
 /** T50 — Academia Legacy: catálogo de cursos gerados a partir do edital aprovado. */
 export function AcademiaPage() {
+  const studyBg = useScene('study');
   useDocumentTitle('Academia Legacy');
   const q = useAcademia();
   const nav = useNavigate();
@@ -200,9 +201,9 @@ export function AcademiaPage() {
         <div
           className="relative min-h-[150px] bg-cover"
           style={{
-            backgroundImage: `url(${studyUrl})`,
-            backgroundPosition: '35% 70%',
-            imageRendering: 'pixelated',
+            backgroundImage: `url(${studyBg.url})`,
+            backgroundPosition: studyBg.pixel ? '35% 70%' : '50% 60%',
+            imageRendering: studyBg.rendering,
           }}
           aria-hidden="true"
         >
@@ -419,7 +420,7 @@ function LessonPlans({ d }: { d: AcademiaDto }) {
               <li key={p.lessonId}>
                 <Link
                   to={`/app/academia/aula/${p.lessonId}/plano`}
-                  className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1.5 hover:border-gold-dark"
+                  className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft px-2 py-1.5 hover:border-gold-dark"
                 >
                   <PixelIcon
                     name={p.done ? 'check' : p.status === 'ready' ? 'openbook' : 'scroll'}

@@ -44,7 +44,14 @@ export interface ProfileDto {
   goalNote: string | null;
   availability: { minutesByWeekday: number[] } | null;
   avatar: AvatarConfig | null;
-  preferences: { sound: boolean; motion: string; textSize: string; decorations: string; studyStart: string };
+  preferences: {
+    sound: boolean;
+    motion: string;
+    textSize: string;
+    decorations: string;
+    studyStart: string;
+    appearance: import('./schemas/appearance.js').Appearance;
+  };
   onboardingCompletedAt: string | null;
   fullName: string | null;
   bio: string | null;
@@ -90,7 +97,11 @@ export interface DashboardDto {
   };
   achievements: Array<{ code: string; title: string; earnedAt: string }>;
   /** Atividades recentes reais (aulas, avaliações, editais, conquistas, missões). */
-  activity: Array<{ kind: 'aula' | 'questoes' | 'edital' | 'conquista' | 'missao'; text: string; at: string }>;
+  activity: Array<{
+    kind: 'aula' | 'questoes' | 'edital' | 'conquista' | 'missao';
+    text: string;
+    at: string;
+  }>;
   /** Progressão pelas aulas e módulos (campanha). */
   campaign: {
     continue: {

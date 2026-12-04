@@ -33,7 +33,7 @@ export function AvailabilityEditor({
           return (
             <div
               key={d}
-              className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1"
+              className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft px-2 py-1"
             >
               <label htmlFor={id} className="w-20 font-display font-bold">
                 {WEEKDAYS[d]}

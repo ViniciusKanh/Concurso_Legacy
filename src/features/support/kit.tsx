@@ -24,7 +24,7 @@ import { PixelButton } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Overlay';
 import { FormField, Input, Select } from '@/components/ui/Form';
 import { CHART, relTime } from '@/components/ui/Board';
-import sceneUrl from '@/assets/scenes/support-desk.png';
+import { useScene } from '@/lib/themeAssets';
 
 export const CATEGORY_ICON: Record<SupportCategoryDto, IconName> = {
   aulas: 'openbook',
@@ -183,11 +183,12 @@ export function TicketsTable({
 
 /** Cena do atendimento (pixel art original). */
 export function SupportScene({ className }: { className?: string }) {
+  const bg = useScene('support');
   return (
     <div
       aria-hidden="true"
-      className={cn('pixelated border-2 border-outline bg-cover bg-center', className)}
-      style={{ backgroundImage: `url(${sceneUrl})`, imageRendering: 'pixelated' }}
+      className={cn('border-2 border-outline bg-cover bg-center', className)}
+      style={{ backgroundImage: `url(${bg.url})`, imageRendering: bg.rendering }}
     />
   );
 }

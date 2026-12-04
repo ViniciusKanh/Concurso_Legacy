@@ -8,6 +8,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { useMissions } from '@/lib/academia';
 import { useAiReadiness } from '@/lib/platform';
 import { cn } from '@/lib/cn';
+import { ThemeToggle } from './ThemeToggle';
 
 /** Contador do cabeçalho com o atalho "+" (ganhar mais = cumprir missões). Sem valor = não exibe número fictício. */
 function Counter({ kind, value }: { kind: 'crystal' | 'coin'; value: number | null }) {
@@ -159,7 +160,7 @@ export function HeroHUD({
   const span = hero ? hero.nextLevelXp - hero.currentLevelXp : 1;
   const pct = span > 0 ? Math.min(100, (within / span) * 100) : 0;
   return (
-    <header className="relative border-b-4 border-gold-dark bg-[linear-gradient(180deg,#232a4a_0%,#171a2c_100%)] shadow-[0_3px_0_var(--color-outline)]">
+    <header className="hud-bar relative border-b-4 border-gold-dark bg-[linear-gradient(180deg,#232a4a_0%,#171a2c_100%)] shadow-[0_3px_0_var(--color-outline)]">
       <div className="flex h-[76px] items-center gap-2 px-2 sm:gap-4 sm:px-4">
         <button
           type="button"
@@ -222,6 +223,7 @@ export function HeroHUD({
             <Counter kind="crystal" value={hero?.crystals ?? null} />
           </div>
           <NoticesBell hero={!!hero} campaign={campaign} />
+          <ThemeToggle />
           <Link to="/app/configuracoes" className="hud-btn" aria-label="Configurações">
             <PixelIcon name="gear" size={26} />
           </Link>

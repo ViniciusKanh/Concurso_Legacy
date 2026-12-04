@@ -105,7 +105,7 @@ function Ticket({ t, staff }: { t: TicketDetailDto; staff: boolean }) {
                       ? 'self-center border-dashed bg-gold/25'
                       : m.role === 'staff'
                         ? 'self-start bg-[#dde8f6]'
-                        : 'self-end bg-[#fbf3de]',
+                        : 'self-end bg-paper-soft',
                   )}
                 >
                   <p className="mb-1 flex items-center gap-1.5 text-xs font-bold">

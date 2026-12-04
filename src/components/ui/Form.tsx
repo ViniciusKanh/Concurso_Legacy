@@ -127,7 +127,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         />
         <span
           aria-hidden="true"
-          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-ink bg-[#fffaf0] shadow-[inset_2px_2px_0_rgb(41_34_56/0.15)] peer-checked:bg-emerald peer-focus-visible:outline-3 peer-focus-visible:outline-blue-dark peer-checked:[&>svg]:block"
+          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-ink bg-paper-soft shadow-[inset_2px_2px_0_rgb(41_34_56/0.15)] peer-checked:bg-emerald peer-focus-visible:outline-3 peer-focus-visible:outline-blue-dark peer-checked:[&>svg]:block"
         >
           <svg viewBox="0 0 8 8" width="16" height="16" shapeRendering="crispEdges" className="hidden">
             <path d="M1 4h1v1h1v1h1V5h1V4h1V3h1V2h1v1H7v1H6v1H5v1H4v1H3V6H2V5H1z" fill="#fffaf0" />

@@ -36,7 +36,7 @@ function ReportItem({ r }: { r: ReportDto }) {
   });
   const st = STATUS_LABEL[r.status];
   return (
-    <li className="border-2 border-parchment-3 bg-[#fbf3de] p-3">
+    <li className="border-2 border-parchment-3 bg-paper-soft p-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
         <StatusBadge tone="ai">{REPORT_LABEL[r.category]}</StatusBadge>
@@ -186,7 +186,7 @@ export function MonitoringPanel() {
           {q.data.map((e) => (
             <li
               key={e.fingerprint}
-              className="flex flex-wrap items-start gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+              className="flex flex-wrap items-start gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
             >
               <StatusBadge tone={e.source === 'server' ? 'danger' : 'warning'}>
                 {e.source === 'server' ? 'Servidor' : 'Navegador'}

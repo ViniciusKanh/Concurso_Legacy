@@ -34,7 +34,7 @@ function ModuleRow({
         aria-pressed={active}
         className={cn(
           'flex w-full items-center gap-3 border-2 px-3 py-2 text-left',
-          active ? 'border-gold-dark bg-gold/35' : 'border-parchment-3 bg-[#fbf3de] hover:border-gold-dark',
+          active ? 'border-gold-dark bg-gold/35' : 'border-parchment-3 bg-paper-soft hover:border-gold-dark',
         )}
       >
         <span
@@ -235,7 +235,7 @@ export function SubjectPage() {
                           <li key={l.id}>
                             <Link
                               to={`/app/academia/aula/${l.id}/plano`}
-                              className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1.5 text-sm hover:border-gold-dark"
+                              className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft px-2 py-1.5 text-sm hover:border-gold-dark"
                             >
                               <PixelIcon
                                 name={l.done ? 'check' : l.status === 'ready' ? 'openbook' : 'scroll'}
@@ -286,7 +286,7 @@ export function SubjectPage() {
                       ].map(([icon, v, l]) => (
                         <div
                           key={l as string}
-                          className="flex flex-col items-center border-2 border-parchment-3 bg-[#fbf3de] p-3"
+                          className="flex flex-col items-center border-2 border-parchment-3 bg-paper-soft p-3"
                         >
                           <PixelIcon name={icon as 'scroll'} size={32} />
                           <span className="font-display text-2xl font-bold">{v}</span>

@@ -3,6 +3,18 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-04',
+    kind: 'novo',
+    text: 'Novo tema Investigação Clássica e seção Aparência nas Configurações',
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-04',
+    kind: 'atualizacao',
+    text: 'Alto contraste, densidade, tamanho do texto e movimento reduzido salvos na conta',
+  },
+  {
     version: '0.6.0',
     date: '2026-12-04',
     kind: 'atualizacao',

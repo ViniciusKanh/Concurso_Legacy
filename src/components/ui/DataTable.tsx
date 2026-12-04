@@ -41,7 +41,7 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={rowKey(r)} className="border-b border-parchment-3 odd:bg-[#fbf3de]">
+            <tr key={rowKey(r)} className="border-b border-parchment-3 odd:bg-paper-soft">
               {columns.map((c) => (
                 <td key={c.key} className={c.className ?? 'px-3 py-2 align-middle'}>
                   {c.render(r)}

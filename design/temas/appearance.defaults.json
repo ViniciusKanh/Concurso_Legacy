@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "theme": "reino-legacy",
+  "contrast": "standard",
+  "density": "comfortable",
+  "fontScale": "normal",
+  "textures": true,
+  "animations": true,
+  "reducedMotion": false,
+  "ambientSound": false,
+  "volume": 40,
+  "fontMode": "thematic"
+}

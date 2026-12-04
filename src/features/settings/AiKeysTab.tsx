@@ -99,7 +99,7 @@ function KeyCard({ k }: { k: UserKeyDto }) {
     },
   });
   return (
-    <section className="border-2 border-parchment-3 bg-[#fbf3de] p-3">
+    <section className="border-2 border-parchment-3 bg-paper-soft p-3">
       <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold">
         <PixelIcon name={k.id === 'gemini' ? 'wizard' : 'play'} size={24} /> {m.title}
         {k.configured ? (

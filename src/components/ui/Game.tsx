@@ -170,7 +170,7 @@ export function QuestCard({
       <span
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center border-2 border-outline',
-          done ? 'bg-emerald' : 'bg-[#fffaf0]',
+          done ? 'bg-emerald' : 'bg-paper-soft',
         )}
         aria-hidden="true"
       >
@@ -193,7 +193,7 @@ export function QuestCard({
   );
   const cls = cn(
     'flex min-h-[48px] items-center gap-3 border-2 border-parchment-3 px-2 py-1 text-ink',
-    done ? 'bg-[#dcefd9]' : 'bg-[#fbf3de]',
+    done ? 'bg-[#dcefd9]' : 'bg-paper-soft',
     href && available && !done && 'hover:border-gold-dark hover:bg-[#fff6dc]',
   );
   if (href && available && !done) {
@@ -208,7 +208,7 @@ export function QuestCard({
 
 export function AchievementBadge({ title, earnedAt }: { title: string; earnedAt: string }) {
   return (
-    <div className="flex items-center gap-3 border-2 border-parchment-3 bg-[#fbf3de] p-2 text-ink">
+    <div className="flex items-center gap-3 border-2 border-parchment-3 bg-paper-soft p-2 text-ink">
       <PixelIcon name="trophy" size={32} />
       <div className="flex-1">
         <p className="font-display font-bold">{title}</p>

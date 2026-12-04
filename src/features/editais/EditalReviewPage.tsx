@@ -300,7 +300,7 @@ function Review({ detail }: { detail: EditalDetailDto }) {
                         'flex cursor-pointer items-start gap-2 border-2 p-2',
                         posIdx === i
                           ? 'border-gold-dark bg-[#fff1c9]'
-                          : 'border-parchment-3 bg-[#fbf3de] hover:border-gold-dark',
+                          : 'border-parchment-3 bg-paper-soft hover:border-gold-dark',
                         approved && 'cursor-default',
                       )}
                     >
@@ -360,7 +360,7 @@ function Review({ detail }: { detail: EditalDetailDto }) {
               {pos.subjects.map((s, si) => {
                 const open = openSubject === si;
                 return (
-                  <li key={si} className="border-2 border-parchment-3 bg-[#fbf3de]">
+                  <li key={si} className="border-2 border-parchment-3 bg-paper-soft">
                     <div className="flex items-center gap-2 p-2">
                       <button
                         type="button"

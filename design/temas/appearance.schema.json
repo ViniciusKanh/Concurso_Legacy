@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Preferências de aparência v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "theme",
+    "contrast",
+    "density",
+    "fontScale",
+    "textures",
+    "animations",
+    "reducedMotion",
+    "ambientSound",
+    "volume",
+    "fontMode"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "theme": {
+      "enum": [
+        "reino-legacy",
+        "investigacao"
+      ]
+    },
+    "contrast": {
+      "enum": [
+        "standard",
+        "high"
+      ]
+    },
+    "density": {
+      "enum": [
+        "comfortable",
+        "compact"
+      ]
+    },
+    "fontScale": {
+      "enum": [
+        "small",
+        "normal",
+        "large",
+        "extraLarge"
+      ]
+    },
+    "fontMode": {
+      "enum": [
+        "thematic",
+        "readable"
+      ]
+    },
+    "volume": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "textures": {
+      "type": "boolean"
+    },
+    "animations": {
+      "type": "boolean"
+    },
+    "reducedMotion": {
+      "type": "boolean"
+    },
+    "ambientSound": {
+      "type": "boolean"
+    }
+  }
+}

@@ -125,7 +125,7 @@ function SimuladosView({ d }: { d: SimuladoSetupDto }) {
               {d.subjects.map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1"
+                  className="flex items-center gap-2 border-2 border-parchment-3 bg-paper-soft px-2 py-1"
                 >
                   <input
                     type="checkbox"

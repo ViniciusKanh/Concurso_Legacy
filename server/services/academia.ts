@@ -1247,7 +1247,12 @@ export async function getLibrary(db: Db, userId: string): Promise<LibraryDto> {
         .select({ id: lessons.id, title: lessons.title, subjectName: syllabusSubjects.name })
         .from(lessons)
         .innerJoin(syllabusSubjects, eq(syllabusSubjects.id, lessons.subjectId))
-        .where(inArray(lessons.id, deckRows.map((r) => r.lessonId)))
+        .where(
+          inArray(
+            lessons.id,
+            deckRows.map((r) => r.lessonId),
+          ),
+        )
     : [];
   return {
     videos: vids.map((v) => {

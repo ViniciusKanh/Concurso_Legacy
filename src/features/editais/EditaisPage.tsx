@@ -199,7 +199,7 @@ function ImportPanel({ contests }: { contests: ContestSummary[] }) {
                   'flex cursor-pointer gap-2 border-2 p-2 transition-colors',
                   isCurrent === o.v
                     ? 'border-gold-dark bg-[#fff1c9] shadow-[3px_3px_0_var(--color-outline)]'
-                    : 'border-parchment-3 bg-[#fbf3de] hover:border-gold-dark',
+                    : 'border-parchment-3 bg-paper-soft hover:border-gold-dark',
                 )}
               >
                 <input
@@ -251,7 +251,7 @@ function ImportPanel({ contests }: { contests: ContestSummary[] }) {
             onDrop={onDrop}
             className={cn(
               'flex flex-col items-center gap-2 border-4 border-dashed px-3 py-5 text-center',
-              dragging ? 'border-gold-dark bg-[#fff1c9]' : 'border-parchment-3 bg-[#fbf3de]',
+              dragging ? 'border-gold-dark bg-[#fff1c9]' : 'border-parchment-3 bg-paper-soft',
             )}
           >
             <PixelIcon name="scroll" size={40} />
@@ -406,7 +406,7 @@ function EditalCard({ e }: { e: EditalSummaryDto }) {
   const [mountedAt] = useState(() => Date.now());
   const stale = e.status === 'extracting' && mountedAt - new Date(e.updatedAt).getTime() > 6 * 60 * 1000;
   return (
-    <li className="flex flex-col gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-3 text-ink shadow-[3px_3px_0_var(--color-outline)]">
+    <li className="flex flex-col gap-2 border-2 border-parchment-3 bg-paper-soft p-3 text-ink shadow-[3px_3px_0_var(--color-outline)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 truncate font-display font-bold">
@@ -841,7 +841,7 @@ export function EditaisPage() {
                             <Link
                               to={`/app/editais/${e.id}`}
                               aria-label={`Abrir ${e.fileName}`}
-                              className="mr-1 inline-flex h-8 w-8 items-center justify-center border-2 border-outline bg-[#fbf3de] hover:bg-gold/40"
+                              className="mr-1 inline-flex h-8 w-8 items-center justify-center border-2 border-outline bg-paper-soft hover:bg-gold/40"
                             >
                               <PixelIcon name="eye" size={18} />
                             </Link>
@@ -850,7 +850,7 @@ export function EditaisPage() {
                             type="button"
                             onClick={() => setActions(e)}
                             aria-label={`Ações de ${e.fileName}`}
-                            className="inline-flex h-8 w-8 items-center justify-center border-2 border-outline bg-[#fbf3de] font-bold hover:bg-gold/40"
+                            className="inline-flex h-8 w-8 items-center justify-center border-2 border-outline bg-paper-soft font-bold hover:bg-gold/40"
                           >
                             ⋯
                           </button>
@@ -872,7 +872,7 @@ export function EditaisPage() {
                 .filter((e) => e.positionId === pid)
                 .sort((a, b) => (ver.get(a.id) ?? 0) - (ver.get(b.id) ?? 0));
               return (
-                <li key={pid} className="border-2 border-parchment-3 bg-[#fbf3de] p-2">
+                <li key={pid} className="border-2 border-parchment-3 bg-paper-soft p-2">
                   <p className="mb-1 font-display font-bold">{vs[0]!.contestLabel}</p>
                   <ol className="flex flex-col gap-1 text-sm">
                     {vs.map((e) => (
@@ -906,7 +906,7 @@ export function EditaisPage() {
               .map((e) => (
                 <li
                   key={e.id}
-                  className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2"
+                  className="flex flex-wrap items-center gap-2 border-2 border-parchment-3 bg-paper-soft p-2"
                 >
                   <PixelIcon name="wizard" size={22} />
                   <span className="flex-1">

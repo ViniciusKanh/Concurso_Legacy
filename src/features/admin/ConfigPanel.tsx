@@ -245,7 +245,10 @@ export function ConfigPanel() {
             {g.vars.map((v) => {
               const managed = q.data.secrets.find((x) => x.name === v.name);
               return (
-                <li key={v.name} className="flex flex-col gap-1 border-2 border-parchment-3 bg-[#fbf3de] p-2">
+                <li
+                  key={v.name}
+                  className="flex flex-col gap-1 border-2 border-parchment-3 bg-paper-soft p-2"
+                >
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-mono font-bold">{v.name}</p>

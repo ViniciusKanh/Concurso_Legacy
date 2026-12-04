@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import type { Appearance } from '../../shared/schemas/appearance.js';
 import type { Db } from '../db/client.js';
 import { profilePhotos, profiles } from '../db/schema.js';
 import { HttpError, notFound } from '../http/errors.js';
@@ -233,10 +234,32 @@ export async function setAvatar(db: Db, userId: string, avatar: AvatarConfig): P
   return getProfile(db, userId);
 }
 
-export async function setPreferences(db: Db, userId: string, prefs: Preferences): Promise<ProfileDto> {
+/**
+ * Atualiza só a aparência, numa única instrução (json_set), sem tocar nas demais preferências.
+ * Registros antigos sem JSON válido recebem as preferências padrão antes.
+ */
+export async function setAppearance(db: Db, userId: string, appearance: Appearance): Promise<ProfileDto> {
+  await getProfile(db, userId);
   await db
     .update(profiles)
-    .set({ preferencesJson: JSON.stringify(prefs), updatedAt: nowIso() })
+    .set({
+      preferencesJson: sql`json_set(case when json_valid(${profiles.preferencesJson}) then ${profiles.preferencesJson} else ${JSON.stringify(DEFAULT_PREFERENCES)} end, '$.appearance', json(${JSON.stringify(appearance)}))`,
+      updatedAt: nowIso(),
+    })
+    .where(eq(profiles.userId, userId));
+  return getProfile(db, userId);
+}
+
+/**
+ * Preferências gerais. A aparência NÃO muda por aqui (só por setAppearance): o valor salvo é preservado,
+ * evitando que uma cópia antiga enviada por outra tela desfaça um tema recém-escolhido.
+ */
+export async function setPreferences(db: Db, userId: string, prefs: Preferences): Promise<ProfileDto> {
+  const current = await getProfile(db, userId);
+  const merged: Preferences = { ...prefs, appearance: current.preferences.appearance };
+  await db
+    .update(profiles)
+    .set({ preferencesJson: JSON.stringify(merged), updatedAt: nowIso() })
     .where(eq(profiles.userId, userId));
   return getProfile(db, userId);
 }

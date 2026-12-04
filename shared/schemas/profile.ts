@@ -86,19 +86,33 @@ export const availabilitySchema = z.object({
 });
 export type Availability = z.infer<typeof availabilitySchema>;
 
+import { appearanceFromLegacy, appearanceSchema, DEFAULT_APPEARANCE, parseAppearance } from './appearance.js';
+
 export { avatarSchema, DEFAULT_AVATAR, normalizeAvatar, type AvatarConfig } from '../domain/avatar.js';
 
-export const preferencesSchema = z.object({
-  sound: z.boolean(),
-  motion: z.enum(['system', 'reduced', 'full']),
-  textSize: z.enum(['normal', 'large']),
-  decorations: z.enum(['full', 'reduced']),
-  /** Horário de início dos estudos (agenda do Meu Dia). */
-  studyStart: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM.')
-    .default('08:00'),
-});
+/** Garante a aparência v1: registros antigos (sem aparência ou com valor inválido) são migrados sem perder o resto. */
+function withAppearance(v: unknown) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = v as Record<string, unknown>;
+  return parseAppearance(o.appearance) ? o : { ...o, appearance: appearanceFromLegacy(o) };
+}
+
+export const preferencesSchema = z.preprocess(
+  withAppearance,
+  z.object({
+    sound: z.boolean(),
+    motion: z.enum(['system', 'reduced', 'full']),
+    textSize: z.enum(['normal', 'large']),
+    decorations: z.enum(['full', 'reduced']),
+    /** Horário de início dos estudos (agenda do Meu Dia). */
+    studyStart: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM.')
+      .default('08:00'),
+    /** Aparência v1 (tema, contraste, densidade, fonte, texturas, movimento, som). */
+    appearance: appearanceSchema,
+  }),
+);
 export type Preferences = z.infer<typeof preferencesSchema>;
 export const DEFAULT_PREFERENCES: Preferences = {
   sound: false,
@@ -106,6 +120,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   textSize: 'normal',
   decorations: 'full',
   studyStart: '08:00',
+  appearance: DEFAULT_APPEARANCE,
 };
 
 export const profileUpdateSchema = z

@@ -7,7 +7,7 @@
 Plataforma web **gratuita** e gamificada de preparação para concursos públicos brasileiros, com visual de **RPG medieval de 16 bits**.
 Você envia o edital — a IA monta o curso, as aulas, as questões, os simulados e o plano de estudos, e o seu herói evolui com estudo real.
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-0.6.0-E9B95E?style=flat-square)
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-E9B95E?style=flat-square)
 ![Vite](https://img.shields.io/badge/Vite-8-75A9DF?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-75A9DF?style=flat-square)
 ![Turso](https://img.shields.io/badge/Turso-libSQL-65B987?style=flat-square)
@@ -84,6 +84,7 @@ Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios*
 - **Meu Dia:** navegue entre os dias; **agenda com horários** (a partir do seu horário de início), bloco "agora" em destaque, resumo do dia (meta, realizado, restante, sessões), foco, próximos compromissos e missões.
 - **Missões:** **diárias, semanais e especiais**, **baú da semana** e sequência de missões — tudo por estudo real e com resgate idempotente.
 - **Mapa da Jornada, Árvore de Habilidades e Conquistas:** progresso por tópico e recompensas idempotentes.
+- **Aparência:** escolha entre **Reino Legacy** (pixel art medieval) e **Investigação Clássica** (arquivo investigativo vintage), com alto contraste, densidade, fonte legível, tamanho do texto, texturas, animações e movimento reduzido — salvo na sua conta, com prévia antes de aplicar.
 
 </details>
 
@@ -389,6 +390,7 @@ Nunca versione `.env` nem `.env.vercel`. Não cadastre `AUTH_DEV_EMAIL_LOG` nem 
 | `npm run gemini:diagnose`                                            | Diagnóstico da chave e dos modelos Gemini                 |
 | `npm run docs:capture`                                               | Prints, GIF e vídeo para a documentação                   |
 | `npm run assets:frames`                                              | Regenera as molduras pixeladas                            |
+| `npm run tokens:themes` / `npm run assets:inv-scenes`                | Regenera os tokens dos temas / as cenas do Investigação   |
 
 ## Histórico de versões e documentação
 
@@ -399,7 +401,8 @@ Nunca versione `.env` nem `.env.vercel`. Não cadastre `AUTH_DEV_EMAIL_LOG` nem 
 | 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                           |
 | 0.4     | Pronto para o público — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe |
 | 0.5     | Central de Atendimento e Central de Operações (chamados, SLA, CSAT, Base de Conhecimento), missões semanais/especiais e baú, novos Meu Dia, Atlas, Arquivo Real e Central da Jornada                                                                              |
-| **0.6** | **Redesign do Reino (UI Kit)** — novos Planejador, Academia, Forja e Biblioteca (videoteca com aula selecionada, resumos, referências e baralhos de flashcards), tokens de cor e componentes do kit                                                               |
+| 0.6     | Redesign do Reino (UI Kit) — novos Planejador, Academia, Forja e Biblioteca (videoteca com aula selecionada, resumos, referências e baralhos de flashcards), tokens de cor e componentes do kit                                                                   |
+| **0.7** | **Dois temas de aparência** — Reino Legacy e Investigação Clássica, seção Configurações › Aparência (contraste, densidade, fonte, tamanho, texturas, animações, movimento), salvos na conta, atalho no HUD                                                        |
 
 - Relatórios de entrega: [`docs/entregas/`](docs/entregas/)
 - Registro de decisões: [`docs/00_DECISOES.md`](docs/00_DECISOES.md)

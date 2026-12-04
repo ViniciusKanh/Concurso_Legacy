@@ -256,7 +256,12 @@ async function recentActivity(db: Db, userId: string): Promise<DashboardDto['act
     .where(
       and(
         eq(progressEvents.userId, userId),
-        inArray(progressEvents.kind, ['lesson_completed', 'attempt_submitted', 'chest_claimed', 'mission_special_claimed']),
+        inArray(progressEvents.kind, [
+          'lesson_completed',
+          'attempt_submitted',
+          'chest_claimed',
+          'mission_special_claimed',
+        ]),
       ),
     )
     .orderBy(desc(progressEvents.occurredAt))
@@ -264,7 +269,9 @@ async function recentActivity(db: Db, userId: string): Promise<DashboardDto['act
   const out: DashboardDto['activity'] = [];
   for (const e of ev) {
     if (e.kind === 'lesson_completed' && e.rid) {
-      const l = (await db.select({ t: lessons.title }).from(lessons).where(eq(lessons.id, e.rid)).limit(1))[0];
+      const l = (
+        await db.select({ t: lessons.title }).from(lessons).where(eq(lessons.id, e.rid)).limit(1)
+      )[0];
       out.push({ kind: 'aula', text: `Aula concluída: ${l?.t ?? 'aula'}`, at: e.at });
     } else if (e.kind === 'attempt_submitted' && e.rid) {
       const a = (
@@ -280,7 +287,8 @@ async function recentActivity(db: Db, userId: string): Promise<DashboardDto['act
           text: `${a.total - (a.blank ?? 0)} questões resolvidas (${a.correct ?? 0} acertos)`,
           at: e.at,
         });
-    } else if (e.kind === 'chest_claimed') out.push({ kind: 'missao', text: 'Baú da semana aberto', at: e.at });
+    } else if (e.kind === 'chest_claimed')
+      out.push({ kind: 'missao', text: 'Baú da semana aberto', at: e.at });
     else out.push({ kind: 'missao', text: 'Missão especial concluída', at: e.at });
   }
   const ed = await db

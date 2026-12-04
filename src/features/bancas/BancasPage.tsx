@@ -117,7 +117,7 @@ export function BancasPage() {
 
             <div className="flex min-w-0 flex-col gap-3">
               <section className="frame frame-parchment flex flex-wrap items-center gap-3">
-                <span className="flex h-20 w-20 items-center justify-center border-[3px] border-outline bg-[#fbf3de]">
+                <span className="flex h-20 w-20 items-center justify-center border-[3px] border-outline bg-paper-soft">
                   <PixelIcon name="temple" size={52} />
                 </span>
                 <div className="min-w-0 flex-1">

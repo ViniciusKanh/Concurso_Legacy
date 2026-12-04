@@ -23,7 +23,7 @@ export function MissionList({ missions, compact }: { missions: MissionDto[]; com
               : m.done
                 ? 'border-gold-dark bg-gold/30'
                 : m.available
-                  ? 'border-parchment-3 bg-[#fbf3de]'
+                  ? 'border-parchment-3 bg-paper-soft'
                   : 'border-parchment-3 bg-[#e5dcc6] opacity-75',
           )}
         >

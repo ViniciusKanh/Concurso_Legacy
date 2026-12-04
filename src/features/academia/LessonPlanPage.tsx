@@ -203,7 +203,7 @@ export function LessonPlanPage() {
                     <p className="font-display font-bold">{p.title}</p>
                     {p.description ? <p className="text-xs text-ink-soft">{p.description}</p> : null}
                   </div>
-                  <span className="flex shrink-0 items-center gap-1 border-2 border-parchment-3 bg-[#fbf3de] px-2 py-0.5 font-display text-sm font-bold">
+                  <span className="flex shrink-0 items-center gap-1 border-2 border-parchment-3 bg-paper-soft px-2 py-0.5 font-display text-sm font-bold">
                     <PixelIcon name="hourglass" size={16} /> {p.minutes} min
                   </span>
                 </li>

@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { resetAppearanceOnLogout } from '@/lib/appearance';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { EDUCATION, EXPERIENCE, GOALS, INTEREST_AREAS, UFS, type Preferences } from '@shared/schemas/profile';
+import { EDUCATION, EXPERIENCE, GOALS, INTEREST_AREAS, UFS } from '@shared/schemas/profile';
 import type { ProfileDto } from '@shared/api';
 import { api, ApiRequestError, errorMessage, fieldErrors } from '@/lib/api';
 import { keys, useLogout, useProfile, useSession } from '@/lib/session';
-import { applyPreferences } from '@/lib/preferences';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PageHeader, Tabs } from '@/components/ui/Navigation';
 import { ParchmentCard } from '@/components/ui/Panel';
@@ -18,6 +18,7 @@ import { AvailabilityEditor } from '@/features/profile/AvailabilityEditor';
 import { ChoiceGrid } from '@/features/profile/ChoiceGrid';
 import { BR_TIMEZONES } from '@/features/profile/timezones';
 import { AiKeysTab } from './AiKeysTab';
+import { AppearanceTab } from './AppearanceTab';
 
 type Ed = keyof typeof EDUCATION;
 type Ex = keyof typeof EXPERIENCE;
@@ -125,7 +126,7 @@ function ProfileTab({ p }: { p: ProfileDto }) {
           )}
         </FormField>
       </div>
-      <fieldset className="grid gap-3 border-2 border-parchment-3 bg-[#fbf3de] p-3 sm:grid-cols-2">
+      <fieldset className="grid gap-3 border-2 border-parchment-3 bg-paper-soft p-3 sm:grid-cols-2">
         <legend className="px-1 font-display text-lg font-bold">Sobre você</legend>
         <FormField label="Nome completo (opcional)" error={errors.fullName}>
           {({ id, describedBy, invalid }) => (
@@ -292,59 +293,6 @@ function AvailabilityTab({ p }: { p: ProfileDto }) {
   );
 }
 
-function InterfaceTab({ p }: { p: ProfileDto }) {
-  const saved = useSaved();
-  const [prefs, setPrefs] = useState<Preferences>(p.preferences as Preferences);
-  useEffect(() => applyPreferences(prefs), [prefs]);
-  const m = useMutation({
-    mutationFn: () => api<ProfileDto>('/api/profile/preferences', { method: 'PUT', body: prefs }),
-    onSuccess: (d) => saved(d, 'Preferências salvas.'),
-    onError: () => applyPreferences(p.preferences),
-  });
-  return (
-    <div className="flex flex-col gap-4">
-      <ChoiceGrid
-        legend="Movimento e animações"
-        options={{
-          system: 'Seguir o sistema operacional',
-          reduced: 'Reduzir movimento',
-          full: 'Animações completas',
-        }}
-        value={[prefs.motion]}
-        onChange={(v) => setPrefs({ ...prefs, motion: (v[0] as Preferences['motion']) ?? 'system' })}
-        columns={3}
-      />
-      <ChoiceGrid
-        legend="Tamanho do texto"
-        options={{ normal: 'Padrão', large: 'Ampliado' }}
-        value={[prefs.textSize]}
-        onChange={(v) => setPrefs({ ...prefs, textSize: (v[0] as Preferences['textSize']) ?? 'normal' })}
-      />
-      <ChoiceGrid
-        legend="Elementos decorativos"
-        options={{ full: 'Cenários e personagens completos', reduced: 'Modo leitura (menos ornamentos)' }}
-        value={[prefs.decorations]}
-        onChange={(v) => setPrefs({ ...prefs, decorations: (v[0] as Preferences['decorations']) ?? 'full' })}
-      />
-      <ChoiceGrid
-        legend="Sons"
-        options={{ off: 'Desativados', on: 'Ativados' }}
-        value={[prefs.sound ? 'on' : 'off']}
-        onChange={(v) => setPrefs({ ...prefs, sound: v[0] === 'on' })}
-      />
-      <p className="text-sm text-ink-soft">
-        A versão 0.1 ainda não possui efeitos sonoros; sua preferência fica registrada e será respeitada
-        quando eles forem adicionados.
-      </p>
-      <div className="flex justify-end">
-        <PixelButton icon="check" onClick={() => m.mutate()} loading={m.isPending}>
-          Salvar preferências
-        </PixelButton>
-      </div>
-    </div>
-  );
-}
-
 function PrivacyTab() {
   const session = useSession();
   const toast = useToast();
@@ -386,6 +334,7 @@ function PrivacyTab() {
     mutationFn: () => api('/api/account', { method: 'DELETE', body: { password, confirmation } }),
     onSuccess: () => {
       qc.clear();
+      resetAppearanceOnLogout();
       qc.setQueryData(keys.session, { user: null });
       navigate('/', { replace: true });
     },
@@ -506,13 +455,15 @@ export function SettingsPage() {
   const profile = useProfile();
   const session = useSession();
   const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get('aba') ?? 'perfil');
+  // 'interface' (nome antigo da aba) continua levando para Aparência.
+  const initial = params.get('aba') ?? 'perfil';
+  const [tab, setTab] = useState(initial === 'interface' ? 'aparencia' : initial);
   return (
     <>
       <PageHeader
         icon="gear"
         title="Configurações"
-        subtitle="Perfil, rotina, acessibilidade e privacidade."
+        subtitle="Perfil, rotina, aparência, acessibilidade e privacidade."
         breadcrumb={[{ label: 'Central', to: '/app' }, { label: 'Configurações' }]}
       />
       <ParchmentCard>
@@ -534,10 +485,10 @@ export function SettingsPage() {
                 content: <AvailabilityTab p={profile.data} />,
               },
               {
-                id: 'interface',
-                label: 'Interface',
+                id: 'aparencia',
+                label: 'Aparência',
                 icon: 'eye',
-                content: <InterfaceTab p={profile.data} />,
+                content: <AppearanceTab p={profile.data} />,
               },
               { id: 'privacidade', label: 'Privacidade e conta', icon: 'shield', content: <PrivacyTab /> },
               {

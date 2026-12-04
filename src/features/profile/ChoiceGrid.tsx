@@ -44,7 +44,7 @@ export function ChoiceGrid<K extends string>({
                 'flex min-h-[48px] items-center gap-2 border-2 px-3 text-left font-semibold text-ink',
                 on
                   ? 'border-ink bg-gold shadow-[2px_2px_0_var(--color-outline)]'
-                  : 'border-parchment-3 bg-[#fbf3de] hover:border-ink-soft',
+                  : 'border-parchment-3 bg-paper-soft hover:border-ink-soft',
               )}
             >
               <span

@@ -184,6 +184,54 @@ test('fluxo completo do estudante', async ({ page }) => {
     await axe(page, path);
   }
 
+  // 7c) Aparência (D022): prévia sem salvar, aplicar, persistir após recarregar, atalho do HUD.
+  const html = page.locator('html');
+  await page.goto('/app/configuracoes?aba=aparencia');
+  await expect(page.getByRole('radiogroup', { name: 'Tema visual' })).toBeVisible();
+  await page.getByTestId('tema-investigacao').click();
+  await expect(html).toHaveAttribute('data-theme', 'reino-legacy'); // rascunho não altera o app
+  await page.getByRole('button', { name: 'Visualizar no app' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'investigacao');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'reino-legacy');
+  await page.getByTestId('tema-investigacao').click();
+  await page.getByRole('radio', { name: 'Compacta' }).click();
+  await page.getByRole('radio', { name: 'Reduzir movimento' }).click();
+  await page.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByText('Aparência aplicada e salva na sua conta.')).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'investigacao');
+  await expect(html).toHaveAttribute('data-density', 'compact');
+  await expect(html).toHaveAttribute('data-reduced-motion', 'true');
+  await axe(page, 'aparencia-investigacao');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'investigacao');
+  const saved = await apiCall<{ preferences: { appearance: { theme: string; density: string } } }>(
+    page,
+    'GET',
+    '/api/profile',
+  );
+  expect(saved.preferences.appearance).toMatchObject({ theme: 'investigacao', density: 'compact' });
+  for (const [path, title] of [
+    ['/app', 'Central da Jornada'],
+    ['/app/planejador', 'Planejador Inteligente de Estudos'],
+    ['/app/academia', 'Academia Legacy'],
+    ['/app/academia/forja', 'Forja do Conhecimento'],
+    ['/app/biblioteca', 'Biblioteca do Legado'],
+    ['/app/editais', 'Arquivo Real — Editais'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(html).toHaveAttribute('data-theme', 'investigacao');
+    await axe(page, `${path} (investigação)`);
+  }
+  await page.getByTestId('alternar-tema').click();
+  await expect(html).toHaveAttribute('data-theme', 'reino-legacy');
+  await expect(page.getByText(/Tema Reino Legacy salvo/)).toBeVisible();
+  await page.goto('/app/configuracoes?aba=aparencia');
+  await page.getByRole('button', { name: 'Restaurar padrão' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Restaurar' }).click();
+  await expect(html).toHaveAttribute('data-density', 'comfortable');
+
   // 8) Exclusão da conta (com senha e confirmação).
   await page.goto('/app/configuracoes?aba=privacidade');
   await page
@@ -198,6 +246,7 @@ test('fluxo completo do estudante', async ({ page }) => {
     .last()
     .click();
   await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'reino-legacy');
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(email);
   await page.locator('input[autocomplete=current-password]').fill(PASSWORD);

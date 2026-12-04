@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Logo } from '@/components/brand/Logo';
 import { HeroSprite, OracleSprite } from '@/components/pixel/HeroSprite';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
-import loginScene from '@/assets/scenes/login-scene.png';
+import { useScene } from '@/lib/themeAssets';
 
 /** Layout imersivo das telas de acesso: cenário pixel art (scripts/art/scenes.py) + pergaminho com faixa de título. */
 export function AuthLayout({
@@ -17,14 +17,15 @@ export function AuthLayout({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const bg = useScene('login');
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-night px-3 py-6">
       <img
-        src={loginScene}
+        src={bg.url}
         alt=""
         aria-hidden="true"
         draggable={false}
-        className="pixelated absolute inset-0 h-full w-full object-cover object-bottom select-none"
+        className={`${bg.pixel ? 'pixelated ' : ''}absolute inset-0 h-full w-full object-cover object-bottom select-none`}
       />
       {/* vinheta para leitura do formulário sem esconder o cenário */}
       <div

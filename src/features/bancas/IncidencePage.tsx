@@ -218,13 +218,13 @@ export function IncidencePage() {
       <section className="frame frame-parchment mb-3 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
         <div className="min-w-0 sm:col-span-2 xl:col-span-1">
           <p className="font-display text-sm font-bold whitespace-nowrap">Concurso Selecionado</p>
-          <p className="truncate border-2 border-parchment-3 bg-[#fffaf0] px-2 py-2 font-semibold">
+          <p className="truncate border-2 border-parchment-3 bg-paper-soft px-2 py-2 font-semibold">
             {d?.contest ? `${d.contest.agency} – ${d.contest.positionName}` : '—'}
           </p>
         </div>
         <div className="min-w-0">
           <p className="font-display text-sm font-bold">Banca</p>
-          <p className="truncate border-2 border-parchment-3 bg-[#fffaf0] px-2 py-2 font-semibold">
+          <p className="truncate border-2 border-parchment-3 bg-paper-soft px-2 py-2 font-semibold">
             {d?.contest?.boardName ?? '—'}
           </p>
         </div>

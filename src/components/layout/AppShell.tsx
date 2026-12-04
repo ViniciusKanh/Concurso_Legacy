@@ -38,9 +38,9 @@ export function AppShell() {
   const logout = useLogout();
   const navigate = useNavigate();
   const toast = useToast();
-  usePreferencesEffect(profile.data?.preferences);
   const info = usePublicInfo();
   const session = useSession();
+  usePreferencesEffect(session.data?.user?.id, profile.data?.preferences);
 
   const toggle = () =>
     setCollapsed((c) => {

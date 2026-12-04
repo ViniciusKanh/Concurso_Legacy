@@ -38,7 +38,7 @@ import { MissionList } from '@/features/gamification/MissionList';
 import { schedule } from '@/features/today/schedule';
 import { subjectIcon } from '@/features/academia/kit';
 import { editalKeys, fmtBytes } from '@/features/editais/upload';
-import sceneUrl from '@/assets/scenes/login-scene.png';
+import { useScene } from '@/lib/themeAssets';
 
 type D = DashboardDto;
 const pctOf = (a: number, b: number) => (b ? a / b : null);
@@ -47,6 +47,7 @@ function ActiveContest({ d, journey }: { d: D; journey: JourneyDto | undefined }
   const c = d.primaryContest;
   const prog = journey?.progress;
   const p = prog && prog.total ? prog.done / prog.total : 0;
+  const bg = useScene('login');
   return (
     <section
       aria-labelledby="concurso-ativo"
@@ -56,9 +57,9 @@ function ActiveContest({ d, journey }: { d: D; journey: JourneyDto | undefined }
         <div
           className="absolute inset-0 bg-cover"
           style={{
-            backgroundImage: `url(${sceneUrl})`,
-            backgroundPosition: '62% 75%',
-            imageRendering: 'pixelated',
+            backgroundImage: `url(${bg.url})`,
+            backgroundPosition: bg.pixel ? '62% 75%' : '50% 60%',
+            imageRendering: bg.rendering,
           }}
           aria-hidden="true"
         />

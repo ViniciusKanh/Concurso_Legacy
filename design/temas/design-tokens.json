@@ -1,0 +1,217 @@
+{
+  "version": "1.0.0",
+  "status": "proposta de implementação",
+  "defaultTheme": "reino-legacy",
+  "shared": {
+    "spacing": {
+      "4": "4px",
+      "8": "8px",
+      "12": "12px",
+      "16": "16px",
+      "20": "20px",
+      "24": "24px",
+      "32": "32px",
+      "48": "48px"
+    },
+    "layout": {
+      "sidebar": "240px",
+      "sidebarCollapsed": "72px",
+      "hud": "80px",
+      "pagePadding": "24px",
+      "gap": "16px",
+      "columns": 12,
+      "controlMin": "44px",
+      "maxContent": "none",
+      "referenceWidth": "1600px",
+      "referenceHeight": "900px"
+    },
+    "breakpoints": {
+      "mobile": 640,
+      "tablet": 1024,
+      "wide": 1440
+    },
+    "typography": {
+      "body": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "bodySize": "1rem",
+      "tableSize": "0.875rem",
+      "captionSize": "0.875rem",
+      "sectionSize": "1.25rem",
+      "titleSize": "1.875rem",
+      "displaySize": "2rem",
+      "lineHeight": 1.5,
+      "headingLineHeight": 1.25
+    },
+    "motion": {
+      "fast": "120ms",
+      "normal": "180ms",
+      "slow": "280ms",
+      "easing": "ease-out"
+    },
+    "density": {
+      "comfortable": {
+        "gap": "16px",
+        "padding": "16px"
+      },
+      "compact": {
+        "gap": "12px",
+        "padding": "12px"
+      }
+    },
+    "scale": {
+      "small": 0.9,
+      "normal": 1,
+      "large": 1.125,
+      "extraLarge": 1.25
+    }
+  },
+  "themes": {
+    "reino-legacy": {
+      "label": "Reino Legacy",
+      "color": {
+        "bg": "#171A2C",
+        "surface": "#252B42",
+        "surfaceRaised": "#30364F",
+        "sidebar": "#101426",
+        "hud": "#171A2C",
+        "paper": "#F3E7C9",
+        "paperRaised": "#FCF3DE",
+        "ink": "#292238",
+        "inkMuted": "#5C5147",
+        "text": "#F8F4E8",
+        "muted": "#B9C3D9",
+        "accent": "#E9B95E",
+        "accentInk": "#292238",
+        "border": "#89602E",
+        "borderStrong": "#E9B95E",
+        "paperBorder": "#B49B6A",
+        "primary": "#24573F",
+        "secondary": "#294F78",
+        "ai": "#46346F",
+        "danger": "#813F43",
+        "actionText": "#FFFFFF",
+        "success": "#65B987",
+        "warning": "#E9B95E",
+        "error": "#E6807C",
+        "info": "#75A9DF",
+        "successInk": "#20583A",
+        "warningInk": "#78500A",
+        "errorInk": "#8B2933",
+        "infoInk": "#294F78",
+        "focus": "#FFE6A0",
+        "focusOnPaper": "#46346F",
+        "track": "#101426",
+        "progress": "#65B987",
+        "chart1": "#75A9DF",
+        "chart2": "#65B987",
+        "chart3": "#A48CD9",
+        "chart4": "#E9B95E",
+        "chart5": "#D96C68",
+        "input": "#FCF3DE",
+        "inputText": "#292238",
+        "selected": "#E9B95E",
+        "selectedText": "#292238",
+        "stamp": "#813F43",
+        "overlay": "rgba(10,14,26,0.72)"
+      },
+      "typography": {
+        "heading": [
+          "Press Start 2P",
+          "Georgia",
+          "serif"
+        ],
+        "mono": [
+          "IBM Plex Mono",
+          "Consolas",
+          "monospace"
+        ]
+      },
+      "decoration": {
+        "radius": "3px",
+        "corner": "9px",
+        "borderWidth": "2px",
+        "shadow": "0 3px 0 #101426",
+        "texture": "brick",
+        "ornament": "pixel-gold",
+        "iconStyle": "pixel",
+        "textureOpacity": 0.06
+      },
+      "artDirection": "RPG medieval 16 bits; brasão, pixel art, metal dourado e pergaminho."
+    },
+    "investigacao": {
+      "label": "Investigação Clássica",
+      "color": {
+        "bg": "#101820",
+        "surface": "#1C2932",
+        "surfaceRaised": "#2A3943",
+        "sidebar": "#10171E",
+        "hud": "#17212A",
+        "paper": "#EAD9B7",
+        "paperRaised": "#F7EBD2",
+        "ink": "#25221D",
+        "inkMuted": "#5C4C3B",
+        "text": "#F5EBDD",
+        "muted": "#BBC7C9",
+        "accent": "#D4A85E",
+        "accentInk": "#25221D",
+        "border": "#80643C",
+        "borderStrong": "#D4A85E",
+        "paperBorder": "#A88D62",
+        "primary": "#28563E",
+        "secondary": "#294D61",
+        "ai": "#4C3B65",
+        "danger": "#812E32",
+        "actionText": "#FFFFFF",
+        "success": "#83C59B",
+        "warning": "#F0CA82",
+        "error": "#F0A19B",
+        "info": "#8AC1D8",
+        "successInk": "#24543A",
+        "warningInk": "#704709",
+        "errorInk": "#852D32",
+        "infoInk": "#254E64",
+        "focus": "#F8D796",
+        "focusOnPaper": "#294D61",
+        "track": "#101820",
+        "progress": "#83C59B",
+        "chart1": "#8AC1D8",
+        "chart2": "#83C59B",
+        "chart3": "#C1A4D8",
+        "chart4": "#D4A85E",
+        "chart5": "#F0A19B",
+        "input": "#F7EBD2",
+        "inputText": "#25221D",
+        "selected": "#D4A85E",
+        "selectedText": "#25221D",
+        "stamp": "#852D32",
+        "overlay": "rgba(10,15,20,0.76)"
+      },
+      "typography": {
+        "heading": [
+          "Special Elite",
+          "Courier New",
+          "monospace"
+        ],
+        "mono": [
+          "IBM Plex Mono",
+          "Courier New",
+          "monospace"
+        ]
+      },
+      "decoration": {
+        "radius": "4px",
+        "corner": "0px",
+        "borderWidth": "1px",
+        "shadow": "0 3px 10px rgba(0,0,0,.28)",
+        "texture": "paper",
+        "ornament": "archive-stamp",
+        "iconStyle": "line-vintage",
+        "textureOpacity": 0.035
+      },
+      "artDirection": "Arquivo policial fictício retrô; papel, fichários, carimbos, tipografia datilografada, metal envelhecido e luz âmbar. Sem insígnias oficiais."
+    }
+  }
+}

@@ -13,5 +13,12 @@ interface PixelIconProps {
 }
 
 export function PixelIcon({ name, size = 24, className, label }: PixelIconProps) {
-  return <PixelSprite rows={icons[name]} scale={size / 16} className={className} title={label} />;
+  return (
+    <PixelSprite
+      rows={icons[name]}
+      scale={size / 16}
+      className={className ? `pixel-icon ${className}` : 'pixel-icon'}
+      title={label}
+    />
+  );
 }
