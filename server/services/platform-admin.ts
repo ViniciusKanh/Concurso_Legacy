@@ -122,6 +122,76 @@ export async function getPublicInfo(db: Db): Promise<PublicInfoDto> {
   };
 }
 
+export interface SiteverifyResult {
+  success: boolean;
+  errorCodes: string[];
+  hostname: string | null;
+}
+/** Chamada ao siteverify da Cloudflare (lança em falha de rede). */
+export async function siteverify(
+  secret: string,
+  token: string,
+  ip: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SiteverifyResult> {
+  const body = new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) });
+  const r = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    body,
+    signal: AbortSignal.timeout(8000),
+  });
+  const j = (await r.json()) as { success?: boolean; 'error-codes'?: string[]; hostname?: string };
+  return { success: j.success === true, errorCodes: j['error-codes'] ?? [], hostname: j.hostname ?? null };
+}
+
+const CAPTCHA_ERRORS: Record<string, string> = {
+  'missing-input-secret': 'A chave secreta não foi enviada.',
+  'invalid-input-secret': 'Chave secreta inválida: copie de novo a "Secret Key" do widget na Cloudflare.',
+  'missing-input-response': 'O desafio não foi concluído.',
+  'invalid-input-response':
+    'O token do desafio é inválido (a chave do site e a secreta são de widgets diferentes?).',
+  'timeout-or-duplicate': 'O desafio expirou ou já foi usado. Resolva de novo e teste.',
+  'internal-error': 'A Cloudflare teve um erro interno. Tente de novo.',
+};
+
+/** Teste completo do anti-robô: valida, na Cloudflare, o token gerado pelo widget no próprio painel. */
+export async function testCaptcha(
+  db: Db,
+  token: string,
+  ip: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; message: string; detail?: string }> {
+  const s = await getPlatformSettings(db);
+  const secret = await getSecretValue(db, 'TURNSTILE_SECRET_KEY');
+  if (!s['security.turnstileSiteKey'])
+    return { ok: false, message: 'Falta salvar a chave do site (pública).' };
+  if (!secret)
+    return {
+      ok: false,
+      message: 'Falta cadastrar a chave secreta (Secret Key) — use "Cadastrar chave" e "Salvar".',
+    };
+  try {
+    const r = await siteverify(secret, token, ip, fetchImpl);
+    if (r.success)
+      return {
+        ok: true,
+        message:
+          'Anti-robô funcionando: a Cloudflare validou o desafio com a sua chave secreta. O CAPTCHA já aparece no cadastro.',
+        detail: r.hostname ? `Domínio validado: ${r.hostname}` : undefined,
+      };
+    return {
+      ok: false,
+      message: r.errorCodes.map((c) => CAPTCHA_ERRORS[c] ?? c).join(' ') || 'A Cloudflare recusou o desafio.',
+      detail: r.errorCodes.length ? `Códigos: ${r.errorCodes.join(', ')}` : undefined,
+    };
+  } catch {
+    return {
+      ok: false,
+      message: 'Não foi possível falar com a Cloudflare agora. Tente de novo em instantes.',
+    };
+  }
+}
+
 /** Cloudflare Turnstile: valida o token no servidor quando o CAPTCHA está ativado no painel. */
 export async function verifyCaptcha(
   db: Db,
@@ -134,14 +204,7 @@ export async function verifyCaptcha(
   if (!s['security.turnstileSiteKey'] || !secret) return true; // CAPTCHA desativado
   if (!token) return false;
   try {
-    const body = new URLSearchParams({ secret, response: token, remoteip: ip });
-    const r = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body,
-      signal: AbortSignal.timeout(8000),
-    });
-    const j = (await r.json()) as { success?: boolean };
-    return j.success === true;
+    return (await siteverify(secret, token, ip, fetchImpl)).success;
   } catch {
     // Falha do provedor não bloqueia o cadastro (há rate limit por IP).
     return true;

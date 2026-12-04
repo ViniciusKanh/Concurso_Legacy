@@ -97,7 +97,7 @@ function TestButton({ target }: { target: 'database' | 'gemini' | 'youtube' }) {
 }
 
 /** Cadastro de chave somente escrita: o valor nunca volta do servidor. */
-export function SecretEditor({ status }: { status: SecretStatus }) {
+export function SecretEditor({ status, label }: { status: SecretStatus; label?: string }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [value, setValue] = useState('');
@@ -145,7 +145,7 @@ export function SecretEditor({ status }: { status: SecretStatus }) {
         }}
       >
         <FormField
-          label={status.source === 'painel' ? 'Substituir chave' : 'Cadastrar chave'}
+          label={`${status.source === 'painel' ? 'Substituir' : 'Cadastrar'} ${label ?? 'chave'}`}
           className="min-w-[260px] flex-1"
         >
           {({ id }) => (

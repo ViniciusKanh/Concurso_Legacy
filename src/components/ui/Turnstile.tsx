@@ -27,11 +27,22 @@ function loadScript(): Promise<void> {
 }
 
 /** Verificação anti-robô (Cloudflare Turnstile), exibida só quando o administrador ativa no painel. */
-export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: string) => void }) {
+export function Turnstile({
+  siteKey,
+  onToken,
+  onError,
+}: {
+  siteKey: string;
+  onToken: (t: string) => void;
+  /** Código de erro do widget (ex.: 110200 = domínio não autorizado). */
+  onError?: (code: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
+  const errCb = useRef(onError);
   useEffect(() => {
     cb.current = onToken;
+    errCb.current = onError;
   });
   useEffect(() => {
     let id: string | null = null;
@@ -44,10 +55,16 @@ export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: 
           language: 'pt-br',
           callback: (t: string) => cb.current(t),
           'expired-callback': () => cb.current(''),
-          'error-callback': () => cb.current(''),
+          'error-callback': (code: string) => {
+            cb.current('');
+            errCb.current?.(String(code ?? ''));
+          },
         });
       })
-      .catch(() => cb.current(''));
+      .catch(() => {
+        cb.current('');
+        errCb.current?.('script');
+      });
     return () => {
       alive = false;
       if (id && window.turnstile) window.turnstile.remove(id);

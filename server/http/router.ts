@@ -43,14 +43,21 @@ import * as reviews from '../services/reviews.js';
 import * as bancas from '../services/bancas.js';
 import { getToday } from '../services/today.js';
 import { APP_VERSION } from '../version.js';
+import { nowIso } from '../security/crypto.js';
 import * as aiAccess from '../services/ai-access.js';
 import * as reportsSvc from '../services/reports.js';
 import * as plansSvc from '../services/plans.js';
 import * as monitoring from '../services/monitoring.js';
 import { runDailyCleanup } from '../services/maintenance.js';
-import { getAdminPlatform, getPublicInfo, verifyCaptcha } from '../services/platform-admin.js';
-import { getPlatformSettings, platformUpdateSchema, updatePlatformSettings } from '../services/platform.js';
-import { sendEmail } from '../auth/email.js';
+import { getAdminPlatform, getPublicInfo, testCaptcha, verifyCaptcha } from '../services/platform-admin.js';
+import {
+  getPlatformSettings,
+  platformUpdateSchema,
+  saveTestStatus,
+  updatePlatformSettings,
+  type TestStatus,
+} from '../services/platform.js';
+import { getEmailConfig, sendEmail } from '../auth/email.js';
 import { listGenerativeModels } from '../ai/gemini.js';
 import { validateYouTubeKey } from '../research/youtube.js';
 import { birthDateUpdateSchema } from '../../shared/schemas/auth.js';
@@ -463,17 +470,51 @@ route('PUT', '/api/admin/platform', { auth: true }, async ({ ctx, db, session, b
   await updatePlatformSettings(db, admin.id, parse(platformUpdateSchema, body));
   return ok(ctx, await getAdminPlatform(db));
 });
-route('POST', '/api/admin/email/test', { auth: true }, async ({ ctx, db, session }) => {
+const emailTestSchema = zod
+  .object({ to: zod.string().trim().toLowerCase().email().max(200).optional() })
+  .default({});
+route('POST', '/api/admin/email/test', { auth: true }, async ({ ctx, db, session, body }) => {
   const admin = requireAdmin(session);
-  await consumeRateLimit(db, `email-test:${admin.id}`, 5, 600);
-  const r = await sendEmail(db, {
-    to: admin.email,
-    kind: 'test',
-    subject: 'Teste de envio — Concurso Legacy',
-    text: 'Se você recebeu esta mensagem, o envio pelo Gmail está funcionando: verificação de e-mail e redefinição de senha já podem ser usadas.',
-  });
-  if (!r.delivered) throw new HttpError(502, 'email_failed', r.error ?? 'Falha no envio.');
-  return ok(ctx, { delivered: true, to: admin.email });
+  await consumeRateLimit(db, `email-test:${admin.id}`, 10, 600);
+  const to = parse(emailTestSchema, body ?? {}).to ?? admin.email;
+  const cfg = await getEmailConfig(db);
+  const missing = [
+    !cfg.user && 'o endereço Gmail (salve as configurações)',
+    !cfg.pass && 'a senha de app',
+  ].filter(Boolean);
+  const result: TestStatus = missing.length
+    ? { ok: false, at: nowIso(), message: `Falta configurar ${missing.join(' e ')}.` }
+    : await (async () => {
+        const r = await sendEmail(db, {
+          to,
+          kind: 'test',
+          subject: 'Teste de envio — Concurso Legacy',
+          text: 'Se você recebeu esta mensagem, o envio pelo Gmail está funcionando: a confirmação de e-mail e a redefinição de senha já podem ser usadas.',
+        });
+        return r.delivered
+          ? {
+              ok: true,
+              at: nowIso(),
+              message: `E-mail enviado de ${cfg.user} para ${to}. Confira a caixa de entrada (e o spam).`,
+            }
+          : {
+              ok: false,
+              at: nowIso(),
+              message: r.error ?? 'Falha no envio.',
+              detail: `Remetente: ${cfg.user}`,
+            };
+      })();
+  await saveTestStatus(db, 'status.emailTest', result, admin.id);
+  return ok(ctx, result);
+});
+const captchaTestSchema = zod.object({ token: zod.string().min(10).max(4096) });
+route('POST', '/api/admin/captcha/test', { auth: true }, async ({ request, ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  await consumeRateLimit(db, `captcha-test:${admin.id}`, 20, 600);
+  const r = await testCaptcha(db, parse(captchaTestSchema, body).token, clientIp(request));
+  const result: TestStatus = { ...r, at: nowIso() };
+  await saveTestStatus(db, 'status.captchaTest', result, admin.id);
+  return ok(ctx, result);
 });
 route('POST', '/api/admin/cleanup', { auth: true }, async ({ ctx, db, session }) => {
   const admin = requireAdmin(session);

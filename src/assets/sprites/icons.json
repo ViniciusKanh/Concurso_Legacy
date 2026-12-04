@@ -934,5 +934,41 @@
     "................",
     "................",
     "................"
+  ],
+  "crown": [
+    "................",
+    "................",
+    "..O....OO....O..",
+    ".OgO..OyyO..OgO.",
+    ".OgO..OggO..OgO.",
+    ".OggOOggggOOggO.",
+    ".OggggggggggggO.",
+    ".OggrgggcggbggO.",
+    ".OggggggggggggO.",
+    ".OGGGGGGGGGGGGO.",
+    ".OyyyyyyyyyyyyO.",
+    ".OGGGGGGGGGGGGO.",
+    "..OOOOOOOOOOOO..",
+    "................",
+    "................",
+    "................"
+  ],
+  "redbook": [
+    "................",
+    "...OOOOOOOOOOO..",
+    "..OrrrrrrrrrrRO.",
+    "..OrRRRRRRRRrRO.",
+    "..OrRgOrrrrrrRO.",
+    "..OrRgOgrrrrrRO.",
+    "..OrRggggrgggRO.",
+    "..OrRgrgrrrgrRO.",
+    "..OrRgrgrrgrrRO.",
+    "..OrRrrrrgggrRO.",
+    "..OrRRRRRRRRrRO.",
+    "..OrrrrrrrrrrRO.",
+    "..OwwwwwwwwwwRO.",
+    "..OWWWWWWWWWWRO.",
+    "...OOOOOOOOOOOO.",
+    "................"
   ]
 }

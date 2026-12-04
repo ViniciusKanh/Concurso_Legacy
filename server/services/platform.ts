@@ -31,6 +31,9 @@ export const PLATFORM_DEFAULTS = {
   'legal.city': '',
   'retention.editalPdfDays': '90',
   'security.turnstileSiteKey': '',
+  /** Resultados dos testes do painel (gravados pelo servidor, não editáveis pelo formulário). */
+  'status.emailTest': '',
+  'status.captchaTest': '',
 } as const;
 export type PlatformKey = keyof typeof PLATFORM_DEFAULTS;
 export type PlatformSettings = { [K in PlatformKey]: string };
@@ -118,14 +121,25 @@ export async function updatePlatformSettings(db: Db, actorId: string, input: Pla
 
 export const num = (s: PlatformSettings, k: PlatformKey) => Number(s[k]) || 0;
 
-/** Documento exibido na Política de Privacidade conforme a escolha do controlador. */
-export function displayDocument(doc: string, mode: string): string | null {
-  if (!doc || mode === 'none') return null;
-  const isCpf = doc.length === 11;
-  const fmt = isCpf
-    ? `${doc.slice(0, 3)}.${doc.slice(3, 6)}.${doc.slice(6, 9)}-${doc.slice(9)}`
-    : `${doc.slice(0, 2)}.${doc.slice(2, 5)}.${doc.slice(5, 8)}/${doc.slice(8, 12)}-${doc.slice(12)}`;
-  if (mode === 'full') return `${isCpf ? 'CPF' : 'CNPJ'} ${fmt}`;
-  // mascarado: mantém só os 3 primeiros e os 2 últimos dígitos
-  return `${isCpf ? 'CPF' : 'CNPJ'} ${fmt.replace(/\d/g, (d, i: number) => (i < 3 || i >= fmt.length - 2 ? d : '•'))}`;
+export interface TestStatus {
+  ok: boolean;
+  at: string;
+  message: string;
+  detail?: string;
 }
+/** Grava o resultado de um teste do painel (sem auditoria de valores). */
+export async function saveTestStatus(
+  db: Db,
+  key: 'status.emailTest' | 'status.captchaTest',
+  st: TestStatus,
+  actorId: string,
+) {
+  const value = JSON.stringify(st);
+  await db
+    .insert(systemSettings)
+    .values({ key, value, updatedBy: actorId, updatedAt: st.at })
+    .onConflictDoUpdate({ target: systemSettings.key, set: { value, updatedBy: actorId, updatedAt: st.at } });
+  clearPlatformCache();
+}
+
+export { displayDocument } from '../../shared/domain/legal.js';

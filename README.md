@@ -7,7 +7,7 @@
 Plataforma web **gratuita** e gamificada de preparação para concursos públicos brasileiros, com visual de **RPG medieval de 16 bits**.
 Você envia o edital — a IA monta o curso, as aulas, as questões, os simulados e o plano de estudos, e o seu herói evolui com estudo real.
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-0.4.0-E9B95E?style=flat-square)
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.4.1-E9B95E?style=flat-square)
 ![Vite](https://img.shields.io/badge/Vite-8-75A9DF?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-75A9DF?style=flat-square)
 ![Turso](https://img.shields.io/badge/Turso-libSQL-65B987?style=flat-square)

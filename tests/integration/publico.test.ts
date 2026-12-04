@@ -114,7 +114,13 @@ describe('E-mail pelo Gmail, verificação e chave Gemini do usuário', () => {
       (await a.call('PUT', '/api/admin/secrets/GMAIL_APP_PASSWORD', { value: 'abcd efgh ijkl mnop' })).status,
     ).toBe(200);
     expect((await a.call('GET', '/api/public/info')).json.data.emailEnabled).toBe(true);
-    expect((await a.call('POST', '/api/admin/email/test')).json.data.delivered).toBe(true);
+    const t = (await a.call('POST', '/api/admin/email/test', { to: 'destino@exemplo.com' })).json.data;
+    expect(t).toMatchObject({ ok: true });
+    expect(mails.at(-1)!.to).toBe('destino@exemplo.com');
+    // o resultado fica salvo no banco e volta no painel
+    expect(
+      JSON.parse((await a.call('GET', '/api/admin/platform')).json.data.settings['status.emailTest']).ok,
+    ).toBe(true);
 
     mails = [];
     const c = new TestClient('10.2.0.1');
@@ -210,6 +216,29 @@ describe('Painel de uso da IA: tetos, interruptor e manutenção', () => {
     expect(r.status).toBe(200);
     const info = (await new TestClient('10.9.9.9').call('GET', '/api/public/info')).json.data;
     expect(info.controller).toMatchObject({ name: 'Pessoa Controladora', document: 'CPF 123.•••.•••-01' });
+  });
+});
+
+describe('Teste do anti-robô (Turnstile)', () => {
+  it('explica o que falta e valida o token na Cloudflare', async () => {
+    const { a } = await adminClient();
+    const { testCaptcha } = await import('../../server/services/platform-admin.js');
+    expect((await testCaptcha(db, 'x'.repeat(20), null)).message).toMatch(/chave do site/);
+    await a.call('PUT', '/api/admin/platform', { 'security.turnstileSiteKey': '0x4AAAAAAAteste' });
+    expect((await testCaptcha(db, 'x'.repeat(20), null)).message).toMatch(/chave secreta/);
+    await a.call('PUT', '/api/admin/secrets/TURNSTILE_SECRET_KEY', { value: '0x4AAAAAAAsegredo-de-teste' });
+    const cf = (ok: boolean, codes: string[] = []) =>
+      (async () =>
+        new Response(
+          JSON.stringify({ success: ok, 'error-codes': codes, hostname: 'concursolegacy.vercel.app' }),
+        )) as unknown as typeof fetch;
+    expect(await testCaptcha(db, 'x'.repeat(20), null, cf(true))).toMatchObject({
+      ok: true,
+      detail: 'Domínio validado: concursolegacy.vercel.app',
+    });
+    expect(
+      (await testCaptcha(db, 'x'.repeat(20), null, cf(false, ['invalid-input-secret']))).message,
+    ).toMatch(/Secret Key/);
   });
 });
 

@@ -73,6 +73,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <HeroHUD
           hero={dashboard.data?.hero}
+          campaign={dashboard.data?.campaign}
           loading={dashboard.isLoading}
           onOpenMenu={() => setDrawer(true)}
         />
