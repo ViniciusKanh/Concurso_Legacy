@@ -44,7 +44,7 @@ export interface ProfileDto {
   goalNote: string | null;
   availability: { minutesByWeekday: number[] } | null;
   avatar: AvatarConfig | null;
-  preferences: { sound: boolean; motion: string; textSize: string; decorations: string };
+  preferences: { sound: boolean; motion: string; textSize: string; decorations: string; studyStart: string };
   onboardingCompletedAt: string | null;
   fullName: string | null;
   bio: string | null;
@@ -89,6 +89,8 @@ export interface DashboardDto {
     last7Days: Array<{ date: string; minutes: number }> | null;
   };
   achievements: Array<{ code: string; title: string; earnedAt: string }>;
+  /** Atividades recentes reais (aulas, avaliações, editais, conquistas, missões). */
+  activity: Array<{ kind: 'aula' | 'questoes' | 'edital' | 'conquista' | 'missao'; text: string; at: string }>;
   /** Progressão pelas aulas e módulos (campanha). */
   campaign: {
     continue: {
@@ -568,20 +570,39 @@ export interface MissionDto {
   code: string;
   title: string;
   description: string;
-  icon: 'books' | 'swords' | 'cycle' | 'slime' | 'wizard';
+  icon:
+    'books' | 'swords' | 'cycle' | 'slime' | 'wizard' | 'calendar' | 'target' | 'scroll' | 'flame' | 'cap';
   href: string;
   progress: number;
   goal: number;
   done: boolean;
   claimed: boolean;
   available: boolean;
-  reward: { xp: number; coins: number };
+  /** daily: renova todo dia; weekly: renova na segunda-feira; special: uma única vez. */
+  scope: 'daily' | 'weekly' | 'special';
+  reward: { xp: number; coins: number; crystals?: number };
 }
 
 export interface MissionsDto {
   date: string;
   daily: MissionDto[];
   claimedCount: number;
+  weekStart: string;
+  weekly: MissionDto[];
+  special: MissionDto[];
+  /** Baú da semana: resgatar N missões diárias na semana. */
+  chest: {
+    progress: number;
+    goal: number;
+    claimed: boolean;
+    reward: { xp: number; coins: number; crystals: number };
+  };
+  /** Sequência de dias com ao menos uma missão diária resgatada. */
+  streak: {
+    current: number;
+    best: number;
+    week: Array<{ date: string; claimed: boolean; today: boolean; future: boolean }>;
+  };
 }
 
 export interface AchievementDto {
@@ -595,6 +616,24 @@ export interface AchievementDto {
 
 export interface TodayDto {
   date: string;
+  /** Data real de hoje no fuso do usuário (a tela pode navegar para outros dias). */
+  today: string;
+  isToday: boolean;
+  /** Horário de início da agenda (preferência do usuário). */
+  studyStart: string;
+  /** Realizado no dia (dias passados e hoje; null para dias futuros). */
+  done: {
+    lessonSteps: number;
+    lessonsCompleted: number;
+    questions: number;
+    reviews: number;
+    minutes: number;
+  } | null;
+  /** Próximo dia com estudo planejado (para "Próximos compromissos"). */
+  next: {
+    date: string;
+    agenda: Array<{ subjectName: string; minutes: number; kind: 'Teoria' | 'Exercícios' | 'Revisão' }>;
+  } | null;
   weekday: number;
   minutesToday: number;
   agenda: Array<{
@@ -830,4 +869,152 @@ export interface ErrorEventDto {
   lastAt: string;
   alertedAt: string | null;
   resolvedAt: string | null;
+}
+
+// ---------------- Central de Atendimento (D020) ----------------
+export type SupportCategoryDto = 'aulas' | 'plano' | 'edital' | 'conta' | 'bug' | 'outro';
+export type SupportPriorityDto = 'alta' | 'media' | 'baixa';
+export type SupportStatusDto = 'aberto' | 'em_atendimento' | 'aguardando_usuario' | 'resolvido' | 'cancelado';
+
+export interface TicketSummaryDto {
+  id: string;
+  code: string;
+  subject: string;
+  category: SupportCategoryDto;
+  priority: SupportPriorityDto;
+  status: SupportStatusDto;
+  createdAt: string;
+  lastActivityAt: string;
+  firstResponseAt: string | null;
+  resolvedAt: string | null;
+  rating: number | null;
+  /** Consumo do SLA de 1ª resposta (≤ 1 = dentro do prazo). */
+  slaUsage: number;
+  userName: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+}
+
+export interface TicketDetailDto extends TicketSummaryDto {
+  contextPath: string | null;
+  ratingComment: string | null;
+  messages: Array<{
+    id: string;
+    role: 'user' | 'staff' | 'system';
+    body: string;
+    internal: boolean;
+    authorName: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface SupportTeamMember {
+  id: string;
+  name: string;
+  status: 'online' | 'em_atendimento' | 'ausente';
+  lastSeenAt: string | null;
+}
+
+export interface SupportOverviewDto {
+  mine: {
+    open: number;
+    inProgress: number;
+    resolved7d: number;
+    resolvedPrev7d: number;
+    openedLast7d: number;
+    openedPrev7d: number;
+    total: number;
+    tickets: TicketSummaryDto[];
+  };
+  platform: {
+    slaRate: number | null;
+    slaRatePrev: number | null;
+    avgFirstResponseMin: number | null;
+    avgFirstResponsePrevMin: number | null;
+    csat: { avg: number | null; count: number };
+    volume: Array<{ date: string; opened: number; resolved: number; sla: number | null }>;
+    byCategory: Array<{ category: SupportCategoryDto; count: number }>;
+    slaByPriority: Array<{ priority: SupportPriorityDto; rate: number | null }>;
+    today: { new: number; responded: number; resolved: number; inAnalysis: number };
+    total30d: number;
+    resolved30d: number;
+    avgResolutionMin: number | null;
+  };
+  team: SupportTeamMember[];
+}
+
+export interface SupportStaffDto {
+  range: 7 | 30 | 90;
+  kpis: {
+    open: number;
+    inProgress: number;
+    waitingUser: number;
+    resolvedToday: number;
+    resolvedYesterday: number;
+    overdue: number;
+    avgFirstResponseMin: number | null;
+    avgFirstResponsePrevMin: number | null;
+    resolutionRate: number | null;
+    resolutionRatePrev: number | null;
+    total: number;
+    totalPrev: number;
+    csat: { avg: number | null; count: number };
+  };
+  byStatus: Array<{ status: SupportStatusDto | 'atrasado'; count: number }>;
+  byPriority: Array<{ priority: SupportPriorityDto; count: number }>;
+  byCategory: Array<{ category: SupportCategoryDto; count: number }>;
+  sla: {
+    firstResponse: number | null;
+    resolution: number | null;
+    overall: number | null;
+    targets: Record<SupportPriorityDto, { firstResponse: number; resolution: number }>;
+  };
+  evolution: Array<{ date: string; opened: number; resolved: number; firstResponseMin: number | null }>;
+  team: Array<{
+    id: string;
+    name: string;
+    status: SupportTeamMember['status'];
+    assigned: number;
+    resolved: number;
+    slaRate: number | null;
+    avgFirstResponseMin: number | null;
+  }>;
+  queue: TicketSummaryDto[];
+  activities: Array<{
+    id: string;
+    ticketId: string;
+    code: string;
+    subject: string;
+    kind: 'status' | 'nota' | 'resposta' | 'mensagem';
+    text: string;
+    at: string;
+  }>;
+  alerts: Array<{ level: 'alta' | 'media' | 'info'; title: string; detail: string }>;
+  summary: {
+    total: number;
+    resolutionRate: number | null;
+    avgResolutionMin: number | null;
+    activeAgents: number;
+    volumeChange: number | null;
+  };
+}
+
+export interface KbArticleDto {
+  id: string;
+  slug: string;
+  title: string;
+  category: SupportCategoryDto;
+  body: string;
+  published: boolean;
+  views: number;
+  helpfulYes: number;
+  helpfulNo: number;
+  updatedAt: string;
+}
+
+export interface ChangelogEntryDto {
+  version: string;
+  date: string;
+  kind: 'novo' | 'atualizacao' | 'correcao';
+  text: string;
 }

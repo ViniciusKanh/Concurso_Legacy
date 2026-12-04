@@ -150,6 +150,31 @@ test('fluxo completo do estudante', async ({ page }) => {
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Central da Jornada' })).toBeVisible();
   await axe(page, 'central');
+  for (const [path, title] of [
+    ['/app/hoje', 'Meu Dia'],
+    ['/app/missoes', 'Missões'],
+    ['/app/concursos', 'Atlas dos Concursos'],
+    ['/app/editais', 'Arquivo Real — Editais'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await axe(page, path);
+  }
+
+  // 7b) Central de Atendimento: abre um chamado real e acompanha a conversa.
+  await page.goto('/app/suporte');
+  await expect(page.getByRole('heading', { name: 'Central de Atendimento', level: 1 })).toBeVisible();
+  await axe(page, 'suporte');
+  await page.getByRole('button', { name: 'Nova Solicitação' }).first().click();
+  await page.getByLabel('Assunto').fill('Dúvida sobre o plano de estudos');
+  await page.getByLabel('Mensagem').fill('Como redistribuo as horas do sábado?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Abrir solicitação' }).click();
+  await expect(page).toHaveURL(/\/app\/suporte\/chamados\/[\w-]+/);
+  await expect(page.getByText('Como redistribuo as horas do sábado?')).toBeVisible();
+  await axe(page, 'chamado');
+  await page.goto('/app/suporte/base');
+  await expect(page.getByRole('heading', { name: 'Base de Conhecimento', level: 1 })).toBeVisible();
+  await axe(page, 'base-de-conhecimento');
   for (const path of ['/faq', '/status', '/privacidade', '/termos']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

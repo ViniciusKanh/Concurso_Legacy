@@ -71,6 +71,13 @@
       "when": 1796384989348,
       "tag": "0009_publico",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796391662553,
+      "tag": "0010_atendimento",
+      "breakpoints": true
     }
   ]
 }

@@ -130,8 +130,22 @@ export const NAV: NavGroup[] = [
       },
     ],
   },
+  {
+    label: 'Suporte',
+    items: [
+      { label: 'Central de Atendimento', to: '/app/suporte', icon: 'headset' },
+      { label: 'Base de Conhecimento', to: '/app/suporte/base', icon: 'openbook' },
+      { label: 'Minhas Solicitações', to: '/app/suporte/chamados', icon: 'ticket' },
+    ],
+  },
   { label: 'Sistema', items: [{ label: 'Configurações', to: '/app/configuracoes', icon: 'gear' }] },
 ];
+
+/** Grupo exibido só para a equipe (administradores). */
+export const STAFF_GROUP: NavGroup = {
+  label: 'Atendimento',
+  items: [{ label: 'Central de Operações', to: '/admin/operacoes', icon: 'headset' }],
+};
 
 export const FUTURE_ITEMS = NAV.flatMap((g) => g.items).filter((i) => i.release);
 

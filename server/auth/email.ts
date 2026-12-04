@@ -10,7 +10,7 @@ import { getPlatformSettings } from '../services/platform.js';
  * Sem configuração: em desenvolvimento local com AUTH_DEV_EMAIL_LOG=true o link aparece no terminal;
  * em preview/produção nada é enviado (e a interface informa que o envio está indisponível).
  */
-export type EmailKind = 'verify' | 'reset' | 'test' | 'alert';
+export type EmailKind = 'verify' | 'reset' | 'test' | 'alert' | 'support';
 export interface OutgoingEmail {
   to: string;
   subject: string;
@@ -74,6 +74,12 @@ const COPY: Record<EmailKind, { title: string; intro: string; button: string; ou
     intro: '',
     button: '',
     outro: 'Veja os detalhes em Painel Admin › Monitoramento.',
+  },
+  support: {
+    title: 'Central de Atendimento',
+    intro: '',
+    button: 'Abrir o chamado',
+    outro: 'Responda pelo próprio Concurso Legacy (não responda este e-mail).',
   },
 };
 

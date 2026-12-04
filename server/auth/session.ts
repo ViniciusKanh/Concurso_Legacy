@@ -50,6 +50,7 @@ export async function resolveSession(db: Db, token: string | undefined): Promise
       sessionId: sessions.id,
       persistent: sessions.persistent,
       expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
       userId: users.id,
       email: users.email,
       emailVerifiedAt: users.emailVerifiedAt,
@@ -76,6 +77,9 @@ export async function resolveSession(db: Db, token: string | undefined): Promise
       .set({ expiresAt: addSeconds(now, ttl).toISOString(), lastSeenAt: now.toISOString() })
       .where(eq(sessions.id, row.sessionId));
     if (row.persistent) renewedMaxAge = ttl;
+  } else if (now.getTime() - Date.parse(row.lastSeenAt) > 5 * 60_000) {
+    // Atividade recente (status "online" da equipe de suporte): no máximo 1 escrita a cada 5 min por sessão.
+    await db.update(sessions).set({ lastSeenAt: now.toISOString() }).where(eq(sessions.id, row.sessionId));
   }
   return {
     sessionId: row.sessionId,

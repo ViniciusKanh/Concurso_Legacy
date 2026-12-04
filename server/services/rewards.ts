@@ -10,6 +10,7 @@ import {
   attemptAnswers,
   attempts,
   contests,
+  editais,
   flashcards,
   lessonProgress,
   lessons,
@@ -26,7 +27,7 @@ import { ACHIEVEMENT_CATALOG, seedCatalog, type AchievementMetric } from '../db/
 import { HttpError } from '../http/errors.js';
 import { newId, nowIso } from '../security/crypto.js';
 import { getProfile } from './profile.js';
-import { streakFrom, todayInTimezone } from './time.js';
+import { addDaysCivil, streakFrom, todayInTimezone } from './time.js';
 import type { AchievementDto, MissionDto, MissionsDto, RewardDto } from '../../shared/api.js';
 
 export const REWARD_RULE_VERSION = 'rewards-v1';
@@ -266,7 +267,7 @@ export async function listAchievements(db: Db, userId: string): Promise<Achievem
 }
 
 // ---------------- Missões diárias ----------------
-const MISSION_REWARD = { xp: 50, coins: 10 };
+const MISSION_REWARD: MissionDto['reward'] = { xp: 50, coins: 10 };
 
 interface MissionDef {
   code: string;
@@ -322,7 +323,10 @@ async function todayEvents(db: Db, userId: string, tz: string, today: string) {
   return ev.filter((e) => todayInTimezone(tz, new Date(e.at)) === today);
 }
 
-export async function getMissions(db: Db, userId: string): Promise<MissionsDto> {
+async function dailyMissions(
+  db: Db,
+  userId: string,
+): Promise<{ date: string; tz: string; daily: MissionDto[] }> {
   const profile = await getProfile(db, userId);
   const tz = profile.timezone;
   const today = todayInTimezone(tz);
@@ -402,26 +406,254 @@ export async function getMissions(db: Db, userId: string): Promise<MissionsDto> 
       done: s.available && s.progress >= s.goal,
       claimed: claimed.has(m.code),
       available: s.available,
+      scope: 'daily' as const,
       reward: MISSION_REWARD,
     };
   });
-  return { date: today, daily, claimedCount: daily.filter((d) => d.claimed).length };
+  return { date: today, tz, daily };
+}
+
+// ---------------- Missões semanais, especiais e baú da semana ----------------
+const WEEKLY_REWARD = { xp: 150, coins: 30 };
+const SPECIAL_REWARD = { xp: 200, coins: 50, crystals: 5 };
+const CHEST_REWARD = { xp: 300, coins: 100, crystals: 10 };
+const CHEST_GOAL = 5;
+
+const WEEKLY: MissionDef[] = [
+  {
+    code: 'semana_constancia',
+    title: 'Estudar em 5 dias da semana',
+    description:
+      'Aulas, questões ou revisões em 5 dias diferentes (segunda a domingo). Descansar também faz parte.',
+    icon: 'calendar',
+    href: '/app/hoje',
+  },
+  {
+    code: 'semana_questoes',
+    title: 'Resolver 50 questões na semana',
+    description: 'Somando Arena, avaliações das aulas, revisões e simulados.',
+    icon: 'swords',
+    href: '/app/questoes',
+  },
+  {
+    code: 'semana_aulas',
+    title: 'Concluir 3 aulas na semana',
+    description: 'Aulas completas na Academia Legacy.',
+    icon: 'cap',
+    href: '/app/academia',
+  },
+];
+
+const SPECIAL: MissionDef[] = [
+  {
+    code: 'especial_edital',
+    title: 'Aprovar a leitura de um edital',
+    description: 'Envie um edital ao Arquivo Real, confira os dados extraídos e aprove.',
+    icon: 'scroll',
+    href: '/app/editais',
+  },
+  {
+    code: 'especial_simulado',
+    title: 'Concluir o primeiro simulado',
+    description: 'Entregue um simulado completo, nas regras do edital.',
+    icon: 'target',
+    href: '/app/simulados',
+  },
+];
+
+/** Segunda-feira da semana (data civil). */
+export function weekStartOf(date: string): string {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return addDaysCivil(date, -((wd + 6) % 7));
+}
+
+function bestRun(days: Set<string>): number {
+  let best = 0;
+  for (const d of days) {
+    if (days.has(addDaysCivil(d, -1))) continue;
+    let n = 0;
+    let cur = d;
+    while (days.has(cur)) {
+      n++;
+      cur = addDaysCivil(cur, 1);
+    }
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+export async function getMissions(db: Db, userId: string): Promise<MissionsDto> {
+  const { date: today, tz, daily } = await dailyMissions(db, userId);
+  const weekStart = weekStartOf(today);
+  const since = new Date(Date.now() - 9 * 86400_000).toISOString();
+  const recent = (
+    await db
+      .select({ kind: progressEvents.kind, at: progressEvents.occurredAt, key: progressEvents.dedupeKey })
+      .from(progressEvents)
+      .where(and(eq(progressEvents.userId, userId), gte(progressEvents.occurredAt, since)))
+  ).map((e) => ({ ...e, day: todayInTimezone(tz, new Date(e.at)) }));
+  const week = recent.filter((e) => e.day >= weekStart && e.day <= today);
+  const studyDaysWeek = new Set(week.filter((e) => STUDY_KINDS.includes(e.kind)).map((e) => e.day)).size;
+  const lessonsWeek = week.filter((e) => e.kind === 'lesson_completed').length;
+  const answeredWeek = (
+    await db
+      .select({ at: attempts.submittedAt, total: attempts.total, blank: attempts.blank })
+      .from(attempts)
+      .where(and(eq(attempts.userId, userId), gte(attempts.submittedAt, since)))
+  )
+    .filter((a) => a.at && todayInTimezone(tz, new Date(a.at)) >= weekStart)
+    .reduce((s, a) => s + (a.total - (a.blank ?? 0)), 0);
+  const claimedKeys = new Set(
+    (
+      await db
+        .select({ key: progressEvents.dedupeKey })
+        .from(progressEvents)
+        .where(
+          and(
+            eq(progressEvents.userId, userId),
+            inArray(progressEvents.kind, [
+              'mission_week_claimed',
+              'mission_special_claimed',
+              'chest_claimed',
+            ]),
+          ),
+        )
+    ).map((r) => r.key),
+  );
+  const wState: Record<string, { progress: number; goal: number }> = {
+    semana_constancia: { progress: studyDaysWeek, goal: 5 },
+    semana_questoes: { progress: answeredWeek, goal: 50 },
+    semana_aulas: { progress: lessonsWeek, goal: 3 },
+  };
+  const weekly: MissionDto[] = WEEKLY.map((m) => {
+    const s = wState[m.code]!;
+    return {
+      ...m,
+      progress: Math.min(s.progress, s.goal),
+      goal: s.goal,
+      done: s.progress >= s.goal,
+      claimed: claimedKeys.has(`mission-week:${weekStart}:${m.code}`),
+      available: true,
+      scope: 'weekly',
+      reward: WEEKLY_REWARD,
+    };
+  });
+
+  const approved = Number(
+    (
+      await db
+        .select({ n: sql<number>`count(*)` })
+        .from(editais)
+        .where(and(eq(editais.ownerId, userId), eq(editais.status, 'approved')))
+    )[0]?.n ?? 0,
+  );
+  const simulados = Number(
+    (
+      await db
+        .select({ n: sql<number>`count(*)` })
+        .from(attempts)
+        .where(
+          and(eq(attempts.userId, userId), eq(attempts.kind, 'simulado'), isNotNull(attempts.submittedAt)),
+        )
+    )[0]?.n ?? 0,
+  );
+  const sState: Record<string, number> = { especial_edital: approved, especial_simulado: simulados };
+  const special: MissionDto[] = SPECIAL.map((m) => ({
+    ...m,
+    progress: Math.min(sState[m.code]!, 1),
+    goal: 1,
+    done: sState[m.code]! >= 1,
+    claimed: claimedKeys.has(`mission-special:${m.code}`),
+    available: true,
+    scope: 'special',
+    reward: SPECIAL_REWARD,
+  }));
+
+  // Sequência de missões: dias com ao menos uma diária resgatada (até 120 dias).
+  const claimDays = new Set(
+    (
+      await db
+        .select({ key: progressEvents.dedupeKey })
+        .from(progressEvents)
+        .where(
+          and(
+            eq(progressEvents.userId, userId),
+            eq(progressEvents.kind, 'mission_claimed'),
+            gte(progressEvents.occurredAt, new Date(Date.now() - 120 * 86400_000).toISOString()),
+          ),
+        )
+    ).map((r) => r.key.split(':')[1]!),
+  );
+  const dailyClaimsWeek = recent.filter(
+    (e) => e.kind === 'mission_claimed' && (e.key.split(':')[1] ?? '') >= weekStart,
+  ).length;
+
+  return {
+    date: today,
+    daily,
+    claimedCount: daily.filter((d) => d.claimed).length,
+    weekStart,
+    weekly,
+    special,
+    chest: {
+      progress: Math.min(dailyClaimsWeek, CHEST_GOAL),
+      goal: CHEST_GOAL,
+      claimed: claimedKeys.has(`chest:${weekStart}`),
+      reward: CHEST_REWARD,
+    },
+    streak: {
+      current: streakFrom(claimDays, today),
+      best: bestRun(claimDays),
+      week: Array.from({ length: 7 }, (_, i) => {
+        const d = addDaysCivil(weekStart, i);
+        return { date: d, claimed: claimDays.has(d), today: d === today, future: d > today };
+      }),
+    },
+  };
 }
 
 export async function claimMission(db: Db, userId: string, code: string): Promise<RewardDto> {
   const m = await getMissions(db, userId);
-  const mission = m.daily.find((d) => d.code === code);
-  if (!mission) throw new HttpError(404, 'not_found', 'Missão não encontrada.');
-  if (!mission.done)
-    throw new HttpError(409, 'mission_incomplete', 'Conclua a missão antes de resgatar a recompensa.');
-  const r = await grant(db, userId, {
-    kind: 'mission_claimed',
-    resourceType: 'mission',
-    resourceId: code,
-    dedupeKey: `mission:${m.date}:${code}`,
-    ...MISSION_REWARD,
-  });
-  if (!r.granted) throw new HttpError(409, 'already_claimed', 'Recompensa desta missão já resgatada hoje.');
+  let r: RewardDto & { granted: boolean };
+  if (code === 'bau_semanal') {
+    if (m.chest.progress < m.chest.goal)
+      throw new HttpError(
+        409,
+        'mission_incomplete',
+        `Resgate ${m.chest.goal} missões diárias nesta semana para abrir o baú.`,
+      );
+    r = await grant(db, userId, {
+      kind: 'chest_claimed',
+      resourceType: 'mission',
+      resourceId: code,
+      dedupeKey: `chest:${m.weekStart}`,
+      ...CHEST_REWARD,
+    });
+  } else {
+    const mission = [...m.daily, ...m.weekly, ...m.special].find((d) => d.code === code);
+    if (!mission) throw new HttpError(404, 'not_found', 'Missão não encontrada.');
+    if (!mission.done)
+      throw new HttpError(409, 'mission_incomplete', 'Conclua a missão antes de resgatar a recompensa.');
+    const key =
+      mission.scope === 'daily'
+        ? `mission:${m.date}:${code}`
+        : mission.scope === 'weekly'
+          ? `mission-week:${m.weekStart}:${code}`
+          : `mission-special:${code}`;
+    r = await grant(db, userId, {
+      kind:
+        mission.scope === 'daily'
+          ? 'mission_claimed'
+          : mission.scope === 'weekly'
+            ? 'mission_week_claimed'
+            : 'mission_special_claimed',
+      resourceType: 'mission',
+      resourceId: code,
+      dedupeKey: key,
+      ...mission.reward,
+    });
+  }
+  if (!r.granted) throw new HttpError(409, 'already_claimed', 'Recompensa já resgatada.');
   return { ...r, achievements: await evaluateAchievements(db, userId) };
 }
 

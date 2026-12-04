@@ -240,6 +240,141 @@ await reportsSvc.createReport(db, userId, {
   category: 'desatualizado',
   message: 'O exemplo cita a Lei 8.666; a regra atual é a Lei 14.133/2021.',
 });
+
+// Central de Atendimento: um estudante e uma segunda atendente abrem/atendem chamados reais pelo serviço.
+const support = await import('../server/services/support.js');
+const { supportTickets: stTable } = await import('../server/db/schema.js');
+const aluno = await signup(
+  db,
+  {
+    name: 'Bruno Estudante',
+    email: 'estudante@exemplo.com.br',
+    password: DEMO.password,
+    birthDate: '1995-05-20',
+  },
+  'http://localhost',
+);
+const atendente = await signup(
+  db,
+  {
+    name: 'Carla Atendimento',
+    email: 'equipe@exemplo.com.br',
+    password: DEMO.password,
+    birthDate: '1990-01-10',
+  },
+  'http://localhost',
+);
+await setUserRole(db, 'equipe@exemplo.com.br', 'admin');
+const origin = 'http://localhost:5199';
+const mk = async (
+  uid: string,
+  subject: string,
+  category: 'aulas' | 'plano' | 'edital' | 'conta' | 'bug' | 'outro',
+  priority: 'alta' | 'media' | 'baixa',
+  message: string,
+  hoursAgo: number,
+) => {
+  const t = await support.createTicket(db, uid, { subject, category, priority, message }, origin);
+  const at = new Date(Date.now() - hoursAgo * 3600_000).toISOString();
+  await db.update(stTable).set({ createdAt: at, lastActivityAt: at }).where(eqOp(stTable.id, t.id));
+  return t.id;
+};
+const t1 = await mk(
+  userId,
+  'Erro ao gerar aula do módulo 3',
+  'aulas',
+  'alta',
+  'A geração parou na etapa de exemplos.',
+  2,
+);
+const t2 = await mk(
+  userId,
+  'Dúvida sobre o plano de estudos',
+  'plano',
+  'media',
+  'Como redistribuo as horas do sábado?',
+  26,
+);
+await mk(
+  userId,
+  'Importação de edital com retificação',
+  'edital',
+  'alta',
+  'Como envio a retificação como nova versão?',
+  3,
+);
+const t4 = await mk(
+  userId,
+  'Alterar disponibilidade semanal',
+  'plano',
+  'baixa',
+  'Quero estudar menos às sextas.',
+  50,
+);
+const b1 = await mk(
+  aluno.userId,
+  'Não recebi o e-mail de confirmação',
+  'conta',
+  'media',
+  'Já olhei o spam.',
+  70,
+);
+const b2 = await mk(
+  aluno.userId,
+  'Questão com gabarito estranho',
+  'aulas',
+  'media',
+  'A alternativa C parece correta.',
+  30,
+);
+await mk(
+  aluno.userId,
+  'Sugestão: modo escuro no PDF',
+  'outro',
+  'baixa',
+  'Seria ótimo ler o edital no escuro.',
+  5,
+);
+await mk(
+  aluno.userId,
+  'Tela travou na Arena',
+  'bug',
+  'alta',
+  'Ao entregar a avaliação a tela ficou parada.',
+  9,
+);
+await support.staffReply(
+  db,
+  atendente.userId,
+  t2,
+  {
+    body: 'Ajuste a disponibilidade em Meu Herói e gere nova versão do plano.',
+    internal: false,
+    status: 'aguardando_usuario',
+  },
+  origin,
+);
+await support.staffReply(
+  db,
+  atendente.userId,
+  t4,
+  { body: 'Feito pelo Planejador: nova versão aprovada.', internal: false, status: 'resolvido' },
+  origin,
+);
+await support.rateTicket(db, userId, t4, { rating: 5, comment: 'Rápido e claro.' });
+await support.staffReply(
+  db,
+  userId,
+  b1,
+  { body: 'Reenviei o link; confira em alguns minutos.', internal: false, status: 'resolvido' },
+  origin,
+);
+await support.rateTicket(db, aluno.userId, b1, { rating: 4 });
+await support.staffUpdate(db, atendente.userId, b2, {
+  assigneeId: atendente.userId,
+  status: 'em_atendimento',
+});
+await support.staffUpdate(db, userId, t1, { assigneeId: userId });
 const platform = await import('../server/services/platform.js');
 await platform.updatePlatformSettings(db, userId, {
   'legal.controllerName': 'Responsável de Demonstração',

@@ -123,6 +123,7 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
     performance: await performance(db, userId, profile.timezone, today, syllabus, now),
     campaign: await campaign(db, userId, profile.timezone, now),
     achievements: earned,
+    activity: await recentActivity(db, userId),
     setupMissions: [
       {
         id: 'onboarding',
@@ -245,6 +246,59 @@ async function performance(
     syllabusCoverage: allTopics.size && ls.length ? covered.size / allTopics.size : null,
     last7Days: any ? days.map((d) => ({ date: d, minutes: Math.round(minutes.get(d)!) })) : null,
   };
+}
+
+/** Atividades recentes reais: aulas concluídas, avaliações entregues, editais aprovados e conquistas. */
+async function recentActivity(db: Db, userId: string): Promise<DashboardDto['activity']> {
+  const ev = await db
+    .select({ kind: progressEvents.kind, at: progressEvents.occurredAt, rid: progressEvents.resourceId })
+    .from(progressEvents)
+    .where(
+      and(
+        eq(progressEvents.userId, userId),
+        inArray(progressEvents.kind, ['lesson_completed', 'attempt_submitted', 'chest_claimed', 'mission_special_claimed']),
+      ),
+    )
+    .orderBy(desc(progressEvents.occurredAt))
+    .limit(8);
+  const out: DashboardDto['activity'] = [];
+  for (const e of ev) {
+    if (e.kind === 'lesson_completed' && e.rid) {
+      const l = (await db.select({ t: lessons.title }).from(lessons).where(eq(lessons.id, e.rid)).limit(1))[0];
+      out.push({ kind: 'aula', text: `Aula concluída: ${l?.t ?? 'aula'}`, at: e.at });
+    } else if (e.kind === 'attempt_submitted' && e.rid) {
+      const a = (
+        await db
+          .select({ total: attempts.total, correct: attempts.correct, blank: attempts.blank })
+          .from(attempts)
+          .where(eq(attempts.id, e.rid))
+          .limit(1)
+      )[0];
+      if (a)
+        out.push({
+          kind: 'questoes',
+          text: `${a.total - (a.blank ?? 0)} questões resolvidas (${a.correct ?? 0} acertos)`,
+          at: e.at,
+        });
+    } else if (e.kind === 'chest_claimed') out.push({ kind: 'missao', text: 'Baú da semana aberto', at: e.at });
+    else out.push({ kind: 'missao', text: 'Missão especial concluída', at: e.at });
+  }
+  const ed = await db
+    .select({ name: editais.fileName, at: editais.approvedAt })
+    .from(editais)
+    .where(and(eq(editais.ownerId, userId), isNotNull(editais.approvedAt)))
+    .orderBy(desc(editais.approvedAt))
+    .limit(3);
+  for (const x of ed) out.push({ kind: 'edital', text: `Edital aprovado: ${x.name}`, at: x.at! });
+  const ach = await db
+    .select({ title: achievements.title, at: userAchievements.earnedAt })
+    .from(userAchievements)
+    .innerJoin(achievements, eq(achievements.id, userAchievements.achievementId))
+    .where(eq(userAchievements.userId, userId))
+    .orderBy(desc(userAchievements.earnedAt))
+    .limit(3);
+  for (const x of ach) out.push({ kind: 'conquista', text: `Conquista: ${x.title}`, at: x.at });
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
 }
 
 /** Campanha: onde o candidato parou, módulos por disciplina, XP por dia e pendências. */

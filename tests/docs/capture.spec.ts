@@ -68,7 +68,7 @@ const TOUR: Array<[string, Route, ((p: Page) => Promise<void>)?]> = [
     '12-conferencia-do-edital',
     '/app/editais',
     async (p) => {
-      await p.getByRole('link', { name: 'Conferir dados' }).first().click();
+      await p.locator('main a[href^="/app/editais/"]').first().click();
     },
   ],
   ['13-academia', '/app/academia'],
@@ -95,6 +95,10 @@ const TOUR: Array<[string, Route, ((p: Page) => Promise<void>)?]> = [
   ['34-status', '/status'],
   ['35-faq', '/faq'],
   ['36-privacidade', '/privacidade'],
+  ['37-central-de-atendimento', '/app/suporte'],
+  ['38-minhas-solicitacoes', '/app/suporte/chamados'],
+  ['39-base-de-conhecimento', '/app/suporte/base'],
+  ['40-central-de-operacoes', '/admin/operacoes'],
 ];
 
 test('captura de telas, GIF e vídeo para a documentação', async ({ browser }) => {

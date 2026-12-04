@@ -7,7 +7,7 @@
 Plataforma web **gratuita** e gamificada de preparação para concursos públicos brasileiros, com visual de **RPG medieval de 16 bits**.
 Você envia o edital — a IA monta o curso, as aulas, as questões, os simulados e o plano de estudos, e o seu herói evolui com estudo real.
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-0.4.1-E9B95E?style=flat-square)
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.5.0-E9B95E?style=flat-square)
 ![Vite](https://img.shields.io/badge/Vite-8-75A9DF?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-75A9DF?style=flat-square)
 ![Turso](https://img.shields.io/badge/Turso-libSQL-65B987?style=flat-square)
@@ -58,15 +58,19 @@ Edital (PDF ou link) → leitura com IA → conferência humana → curso por di
 
 ## Galeria
 
-| Central da Jornada                                                | Mapa de Incidência                                                  | Aula (por nível)                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ![Central](docs/media/screens/desktop-01-central.png)             | ![Incidência](docs/media/screens/desktop-29-mapa-de-incidencia.png) | ![Aula](docs/media/screens/desktop-17-aula.png)                  |
-| **Avaliação (Arena)**                                             | **Resultado comentado**                                             | **Planejador (plano versionado)**                                |
-| ![Avaliação](docs/media/screens/desktop-19-avaliacao.png)         | ![Resultado](docs/media/screens/desktop-20-resultado.png)           | ![Planejador](docs/media/screens/desktop-10-planejador.png)      |
-| **Academia Legacy**                                               | **Provas Anteriores**                                               | **Minhas chaves de IA**                                          |
-| ![Academia](docs/media/screens/desktop-13-academia.png)           | ![Provas](docs/media/screens/desktop-30-provas-anteriores.png)      | ![Chaves](docs/media/screens/desktop-31-minhas-chaves-de-ia.png) |
-| **Painel Admin — Plataforma**                                     | **Painel Admin — Relatos**                                          | **Arquivo Real**                                                 |
-| ![Plataforma](docs/media/screens/desktop-32-admin-plataforma.png) | ![Relatos](docs/media/screens/desktop-33-admin-relatos.png)         | ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png)  |
+| Central da Jornada                                                       | Mapa de Incidência                                                   | Aula (por nível)                                                 |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![Central](docs/media/screens/desktop-01-central.png)                    | ![Incidência](docs/media/screens/desktop-29-mapa-de-incidencia.png)  | ![Aula](docs/media/screens/desktop-17-aula.png)                  |
+| **Avaliação (Arena)**                                                    | **Resultado comentado**                                              | **Planejador (plano versionado)**                                |
+| ![Avaliação](docs/media/screens/desktop-19-avaliacao.png)                | ![Resultado](docs/media/screens/desktop-20-resultado.png)            | ![Planejador](docs/media/screens/desktop-10-planejador.png)      |
+| **Academia Legacy**                                                      | **Provas Anteriores**                                                | **Minhas chaves de IA**                                          |
+| ![Academia](docs/media/screens/desktop-13-academia.png)                  | ![Provas](docs/media/screens/desktop-30-provas-anteriores.png)       | ![Chaves](docs/media/screens/desktop-31-minhas-chaves-de-ia.png) |
+| **Painel Admin — Plataforma**                                            | **Painel Admin — Relatos**                                           | **Arquivo Real**                                                 |
+| ![Plataforma](docs/media/screens/desktop-32-admin-plataforma.png)        | ![Relatos](docs/media/screens/desktop-33-admin-relatos.png)          | ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png)  |
+| **Central de Atendimento**                                               | **Central de Operações (equipe)**                                    | **Meu Dia**                                                      |
+| ![Atendimento](docs/media/screens/desktop-37-central-de-atendimento.png) | ![Operações](docs/media/screens/desktop-40-central-de-operacoes.png) | ![Meu Dia](docs/media/screens/desktop-24-meu-dia.png)            |
+| **Missões**                                                              | **Atlas dos Concursos**                                              | **Base de Conhecimento**                                         |
+| ![Missões](docs/media/screens/desktop-25-missoes.png)                    | ![Atlas](docs/media/screens/desktop-04-meus-concursos.png)           | ![Base](docs/media/screens/desktop-39-base-de-conhecimento.png)  |
 
 Mais telas (celular inclusive) em [`docs/media/screens/`](docs/media/screens/). Protótipo da Central: [`docs/prototipos/central-da-jornada.png`](docs/prototipos/central-da-jornada.png).
 Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios**.
@@ -76,9 +80,10 @@ Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios*
 <details open>
 <summary><b>🏰 Jornada</b> — Central, Meu Dia, Mapa da Jornada, Missões</summary>
 
-- **Central da Jornada:** “Continue sua Campanha” (próxima aula real com as 8 etapas), **Mapa das Disciplinas** (trilha de castelos por módulo), **Ritmo do Herói** (sequência, XP dos últimos 7 dias, revisões e monstros pendentes), concurso principal, desempenho, missões e conquistas.
-- **Meu Dia:** agenda de hoje pelo **plano aprovado** e pela sua disponibilidade, com revisões e avaliações pendentes.
-- **Mapa da Jornada, Árvore de Habilidades, Missões e Conquistas:** progresso por tópico e recompensas idempotentes.
+- **Central da Jornada:** base de comando com **Concurso Ativo**, progresso do curso, cobertura, acerto e horas, **Sequência de Estudos**, Meu Dia, Missões de Hoje, **Próximo Marco**, busca no Atlas, Arquivo Real, **Calendário do Concurso** (D-xx), desempenho por disciplina, evolução semanal, **atividades recentes** e atalhos.
+- **Meu Dia:** navegue entre os dias; **agenda com horários** (a partir do seu horário de início), bloco "agora" em destaque, resumo do dia (meta, realizado, restante, sessões), foco, próximos compromissos e missões.
+- **Missões:** **diárias, semanais e especiais**, **baú da semana** e sequência de missões — tudo por estudo real e com resgate idempotente.
+- **Mapa da Jornada, Árvore de Habilidades e Conquistas:** progresso por tópico e recompensas idempotentes.
 
 </details>
 
@@ -90,6 +95,23 @@ Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios*
 - O **Escriba** extrai banca, órgão, cargos, datas, etapas, pesos e conteúdo programático — cada campo com **página e trecho de origem**.
 - **Conferência humana** obrigatória antes de aprovar; leitura retomável, cancelável e reprocessável.
 - O PDF é apagado após o prazo de retenção (padrão 90 dias); os dados aprovados continuam.
+- Painel com indicadores, **etapas Upload → Curso**, versões e retificações por cargo, extrações, fontes e citações e resumo do conteúdo programático.
+
+</details>
+
+<details>
+<summary><b>🏛️ Atlas dos Concursos</b> — radar, comparador e calendário</summary>
+
+- Concurso ativo com resumo extraído do edital (inscrições, prova, vagas, remuneração), **comparativo peso no edital × seu acerto** (radar), incidência, seus outros concursos, comparador lado a lado e calendário.
+
+</details>
+
+<details>
+<summary><b>🎧 Central de Atendimento</b> — suporte, SLA e Base de Conhecimento</summary>
+
+- Abra chamados (categoria e prioridade), converse com a equipe, avalie o atendimento (CSAT) e consulte a **Base de Conhecimento**.
+- Indicadores de volume, categorias, **SLA por prioridade** (1ª resposta: alta 4 h, média 12 h, baixa 24 h), tempo médio e satisfação.
+- **Central de Operações** (administradores): fila com "atender próximo", desempenho por atendente, alertas de SLA, relatórios de 7/30/90 dias, notas internas e edição da Base.
 
 </details>
 
@@ -370,12 +392,13 @@ Nunca versione `.env` nem `.env.vercel`. Não cadastre `AUTH_DEV_EMAIL_LOG` nem 
 
 ## Histórico de versões e documentação
 
-| Versão  | Entrega                                                                                                                                                                                                                                                               |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1     | Fundação do Reino — autenticação, perfil, layout, Turso, Oráculo, Arquivo Real                                                                                                                                                                                        |
-| 0.2     | Academia do Reino — cursos, aulas, Arena, simulados, revisões, gamificação                                                                                                                                                                                            |
-| 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                               |
-| **0.4** | **Pronto para o público** — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe |
+| Versão  | Entrega                                                                                                                                                                                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1     | Fundação do Reino — autenticação, perfil, layout, Turso, Oráculo, Arquivo Real                                                                                                                                                                                    |
+| 0.2     | Academia do Reino — cursos, aulas, Arena, simulados, revisões, gamificação                                                                                                                                                                                        |
+| 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                           |
+| 0.4     | Pronto para o público — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe |
+| **0.5** | **Central de Atendimento e Central de Operações** (chamados, SLA, CSAT, Base de Conhecimento), missões semanais/especiais e baú, novos Meu Dia, Atlas, Arquivo Real e Central da Jornada                                                                          |
 
 - Relatórios de entrega: [`docs/entregas/`](docs/entregas/)
 - Registro de decisões: [`docs/00_DECISOES.md`](docs/00_DECISOES.md)

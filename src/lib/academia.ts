@@ -57,7 +57,12 @@ export const useMissions = () =>
   useQuery({ queryKey: akeys.missions, queryFn: () => api<MissionsDto>('/api/missions') });
 export const useAchievements = () =>
   useQuery({ queryKey: akeys.achievements, queryFn: () => api<AchievementDto[]>('/api/achievements') });
-export const useToday = () => useQuery({ queryKey: akeys.today, queryFn: () => api<TodayDto>('/api/today') });
+export const useToday = (date?: string) =>
+  useQuery({
+    queryKey: [...akeys.today, date ?? 'hoje'],
+    queryFn: () => api<TodayDto>(date ? `/api/today?date=${date}` : '/api/today'),
+    placeholderData: (prev) => prev,
+  });
 export const useLibrary = () =>
   useQuery({ queryKey: akeys.library, queryFn: () => api<LibraryDto>('/api/library') });
 export const useBoard = () =>

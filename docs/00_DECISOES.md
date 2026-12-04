@@ -105,3 +105,14 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Operação:** monitoramento próprio (`error_events` + alerta por e-mail), limpeza diária por Vercel Cron (`CRON_SECRET`), backup SQL e teste de restauração por script, páginas `/status` e `/faq`, Open Graph/robots/sitemap.
 - **Pendências:** revisão jurídica dos textos; domínio próprio; plano pago da Vercel se houver uso comercial.
 
+## D020 — Central de Atendimento, Central de Operações e telas no novo protótipo (v0.5)
+
+- **Data:** 04/12/2026 · **Autor:** Vinicius ("melhore a central de atendimento, central da jornada, meu dia e missões, central de operações… Atlas dos Concursos e Arquivo Real com base nos protótipos").
+- **Atendimento real:** chamados (`support_tickets`), conversa (`support_messages`, com notas internas da equipe) e Base de Conhecimento (`kb_articles`, editável pelo administrador; semente igual à FAQ). Migração `0010_atendimento`. O usuário só vê os próprios chamados (IDOR → 404); a equipe são os administradores.
+- **SLA:** metas fixas por prioridade (1ª resposta / resolução): alta 4 h / 24 h, média 12 h / 72 h, baixa 24 h / 120 h. SLA "no prazo" = respondidos dentro da meta ÷ (respondidos + vencidos sem resposta). CSAT 1–5 só depois de resolvido. Resposta do usuário reabre um chamado resolvido.
+- **Indicadores para o usuário:** os próprios chamados + agregados da plataforma (volume, categorias, SLA, CSAT) sem dados de outras pessoas. "Online" da equipe = sessão ativa nos últimos 15 min (`sessions.last_seen_at`, atualizada no máximo a cada 5 min).
+- **E-mails:** novo chamado avisa o contato do controlador (ou o primeiro administrador); resposta pública da equipe avisa o solicitante. Sem conteúdo sensível no assunto.
+- **Missões:** além das 5 diárias, 3 semanais (5 dias de estudo, 50 questões, 3 aulas; renovam na segunda), 2 especiais únicas (aprovar um edital, concluir o primeiro simulado) e o baú da semana (5 diárias resgatadas → +300 XP, +100 moedas, +10 cristais). Tudo idempotente por chave (`mission-week:`, `mission-special:`, `chest:`).
+- **Meu Dia:** navegação entre dias (±60), horário de início salvo em `preferences.studyStart`, blocos com horário e 10 min de pausa; o "realizado" vem de eventos reais (etapas, questões, revisões) e o tempo continua estimado.
+- **Atlas e Arquivo Real:** só dados do usuário (sem "oportunidades" externas inventadas); versões por cargo na ordem de importação; etapas Upload → Curso a partir do estado persistido (pesquisa = relatório da banca pronto ou prova analisada; curso = alguma disciplina estruturada).
+- **Limitações:** metas de SLA não são configuráveis pelo painel; anexos em chamados ainda não existem; o "tempo de estudo" segue estimado.

@@ -856,3 +856,69 @@ export const errorEvents = sqliteTable(
   },
   (t) => [index('error_events_last_idx').on(t.lastAt)],
 );
+
+/** Central de Atendimento: chamados de suporte abertos pelos usuários (D020). */
+export const supportTickets = sqliteTable(
+  'support_tickets',
+  {
+    id: text('id').primaryKey(),
+    /** Número sequencial exibido (#CL-01872). */
+    number: integer('number').notNull().unique(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    subject: text('subject').notNull(),
+    category: text('category', {
+      enum: ['aulas', 'plano', 'edital', 'conta', 'bug', 'outro'],
+    }).notNull(),
+    priority: text('priority', { enum: ['alta', 'media', 'baixa'] }).notNull(),
+    status: text('status', {
+      enum: ['aberto', 'em_atendimento', 'aguardando_usuario', 'resolvido', 'cancelado'],
+    }).notNull(),
+    assigneeId: text('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Página em que o usuário estava (ajuda o atendimento; sem dados pessoais). */
+    contextPath: text('context_path'),
+    firstResponseAt: text('first_response_at'),
+    resolvedAt: text('resolved_at'),
+    rating: integer('rating'),
+    ratingComment: text('rating_comment'),
+    lastActivityAt: text('last_activity_at').notNull(),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('support_tickets_user_idx').on(t.userId, t.createdAt),
+    index('support_tickets_status_idx').on(t.status, t.priority, t.createdAt),
+  ],
+);
+
+export const supportMessages = sqliteTable(
+  'support_messages',
+  {
+    id: text('id').primaryKey(),
+    ticketId: text('ticket_id')
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    role: text('role', { enum: ['user', 'staff', 'system'] }).notNull(),
+    body: text('body').notNull(),
+    /** Nota interna da equipe (não aparece para o usuário). */
+    internal: integer('internal', { mode: 'boolean' }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index('support_messages_ticket_idx').on(t.ticketId, t.createdAt)],
+);
+
+/** Base de Conhecimento (artigos de ajuda editáveis pelos administradores). */
+export const kbArticles = sqliteTable('kb_articles', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  title: text('title').notNull(),
+  category: text('category', { enum: ['aulas', 'plano', 'edital', 'conta', 'bug', 'outro'] }).notNull(),
+  body: text('body').notNull(),
+  published: integer('published', { mode: 'boolean' }).notNull().default(true),
+  views: integer('views').notNull().default(0),
+  helpfulYes: integer('helpful_yes').notNull().default(0),
+  helpfulNo: integer('helpful_no').notNull().default(0),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: text('updated_at').notNull(),
+});

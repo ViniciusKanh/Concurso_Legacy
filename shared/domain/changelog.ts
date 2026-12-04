@@ -1,0 +1,43 @@
+/** Notas de versão exibidas em "Últimas Atualizações do Sistema" (registro real das entregas). */
+import type { ChangelogEntryDto } from '../api.js';
+
+export const CHANGELOG: ChangelogEntryDto[] = [
+  {
+    version: '0.5.0',
+    date: '2026-12-04',
+    kind: 'novo',
+    text: 'Central de Atendimento: chamados, SLA, satisfação e Base de Conhecimento',
+  },
+  { version: '0.5.0', date: '2026-12-04', kind: 'novo', text: 'Missões semanais, especiais e baú da semana' },
+  {
+    version: '0.5.0',
+    date: '2026-12-04',
+    kind: 'atualizacao',
+    text: 'Novos Meu Dia, Atlas dos Concursos e Arquivo Real',
+  },
+  {
+    version: '0.4.1',
+    date: '2026-12-03',
+    kind: 'atualizacao',
+    text: 'Testes de e-mail e CAPTCHA no Painel Admin',
+  },
+  {
+    version: '0.4.1',
+    date: '2026-12-03',
+    kind: 'atualizacao',
+    text: 'Nova Central da Jornada e HUD do herói',
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-01',
+    kind: 'novo',
+    text: 'Chave Gemini própria, verificação de idade e políticas',
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-01',
+    kind: 'novo',
+    text: 'Importação de questões oficiais com gabarito',
+  },
+  { version: '0.3.0', date: '2026-11-27', kind: 'novo', text: 'Mapa de Incidência e Campanha da Central' },
+];

@@ -93,6 +93,11 @@ export const preferencesSchema = z.object({
   motion: z.enum(['system', 'reduced', 'full']),
   textSize: z.enum(['normal', 'large']),
   decorations: z.enum(['full', 'reduced']),
+  /** Horário de início dos estudos (agenda do Meu Dia). */
+  studyStart: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM.')
+    .default('08:00'),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -100,6 +105,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   motion: 'system',
   textSize: 'normal',
   decorations: 'full',
+  studyStart: '08:00',
 };
 
 export const profileUpdateSchema = z

@@ -950,6 +950,181 @@ def forge_scene():
     return cv.img
 
 
+def support_desk():
+    """Central de Atendimento (200×96): sala do suporte com estante, lanterna, estandarte com fone,
+    janela ao entardecer e um atendente de fone de ouvido à mesa com notebook."""
+    cv = Canvas(200, 96, hx('#1e1938'))
+    # parede de pedra
+    for y in range(96):
+        for x in range(200):
+            row = y // 7
+            off = 7 if row % 2 else 0
+            mortar = y % 7 == 0 or (x + off) % 14 == 0
+            cv.put(x, y, '#241e42' if mortar else ('#2e2754' if (x // 14 + row) % 3 else '#342c5e'))
+    # estante à esquerda
+    rnd = random.Random(11)
+    book_cols = ['#9c3b3b', '#d96c68', '#3f6fa8', '#75a9df', '#2f7d55', '#65b987', '#6b4fb0', '#a48cd9', '#e9b95e', '#e7d6ae']
+    cv.rect(2, 6, 52, 78, '#4a2f22')
+    cv.rect(2, 6, 52, 8, '#7a4f33')
+    cv.vline(2, 6, 78, '#6b4530'); cv.vline(52, 6, 78, '#36231a')
+    y = 10
+    while y + 12 <= 78:
+        x = 5
+        while x < 50:
+            bw = rnd.choice([2, 3, 3, 4]); bh = rnd.randint(8, 11)
+            c = rnd.choice(book_cols)
+            if rnd.random() < 0.07:
+                x += bw; continue
+            cv.rect(x, y + 11 - bh, min(49, x + bw - 1), y + 10, c)
+            cv.vline(min(49, x + bw - 1), y + 11 - bh, y + 10, '#1b1530')
+            x += bw
+        cv.rect(3, y + 11, 51, y + 12, '#6b4530'); cv.hline(3, 51, y + 11, '#8a5a3a')
+        y += 13
+    # pergaminho enrolado na prateleira de baixo
+    cv.rect(8, 70, 20, 73, '#f3e7c9'); cv.vline(8, 69, 74, '#cdb88a'); cv.vline(20, 69, 74, '#cdb88a')
+    # janela em arco à direita (entardecer + castelo)
+    x0, x1, top, bot = 150, 190, 10, 58
+    cx = (x0 + x1) / 2
+    sky = ['#2a2d6e', '#3d3a85', '#6a4796', '#a3558f', '#d8727b', '#f2a66f', '#f7c97f']
+    for yy in range(top, bot):
+        for xx in range(x0, x1 + 1):
+            dx = (xx - cx) / ((x1 - x0) / 2)
+            if yy < top + 14 and (dx * dx + ((yy - (top + 14)) / 14) ** 2) > 1:
+                continue
+            band = int((yy - top) / (bot - top) * len(sky))
+            cv.put(xx, yy, sky[min(band, len(sky) - 1)])
+    cv.disc(178, 28, 4, '#fff1c2')
+    # castelo distante
+    for bx, bt in ((160, 40), (166, 36), (172, 42), (176, 38)):
+        cv.rect(bx, bt, bx + 4, bot - 1, '#4a3f7a')
+        cv.put(bx, bt - 1, '#4a3f7a'); cv.put(bx + 2, bt - 1, '#4a3f7a'); cv.put(bx + 4, bt - 1, '#4a3f7a')
+    cv.put(168, 30, '#d96c68'); cv.vline(167, 30, 35, '#2a2350')
+    cv.rect(150, 50, 190, 57, '#2c4a5c')
+    # moldura da janela
+    for yy in range(top - 2, bot + 2):
+        for xx in range(x0 - 2, x1 + 3):
+            inside = x0 <= xx <= x1 and top <= yy < bot
+            dx = (xx - cx) / ((x1 - x0) / 2 + 2)
+            arc_out = yy < top + 14 and (dx * dx + ((yy - (top + 14)) / 16) ** 2) > 1
+            if not arc_out and not (inside and not (yy < top + 14 and (((xx - cx) / ((x1 - x0) / 2)) ** 2 + ((yy - (top + 14)) / 14) ** 2) > 1)):
+                cv.put(xx, yy, '#6b4530')
+    cv.vline(int(cx), top + 2, bot - 1, '#6b4530'); cv.hline(x0, x1, 34, '#6b4530')
+    cv.rect(x0 - 4, bot, x1 + 4, bot + 3, '#8a5a3a'); cv.hline(x0 - 4, x1 + 4, bot, '#a8754a')
+    # estandarte com emblema de fone
+    bx0, bx1 = 104, 130
+    cv.rect(bx0 - 3, 4, bx1 + 3, 6, '#8a5a3a')
+    cv.rect(bx0, 7, bx1, 36, '#3f3690')
+    cv.vline(bx0, 7, 36, '#e9b95e'); cv.vline(bx1, 7, 36, '#e9b95e')
+    for i in range(0, 8):
+        cv.hline(bx0 + i, bx1 - i, 36 + i, '#3f3690')
+        cv.put(bx0 + i, 36 + i, '#e9b95e'); cv.put(bx1 - i, 36 + i, '#e9b95e')
+    hc = (bx0 + bx1) // 2
+    for a in range(0, 181, 6):
+        import math
+        r = 7
+        cv.put(int(hc + r * math.cos(math.radians(180 + a))), int(24 + r * math.sin(math.radians(180 + a))), '#e9b95e')
+    cv.rect(hc - 9, 23, hc - 6, 30, '#e9b95e'); cv.rect(hc + 6, 23, hc + 9, 30, '#e9b95e')
+    cv.rect(hc - 8, 24, hc - 7, 29, '#ffe29a'); cv.rect(hc + 7, 24, hc + 8, 29, '#ffe29a')
+    cv.disc(hc, 15, 2, '#e9b95e')
+    # lanterna pendurada
+    cv.vline(142, 0, 12, '#5f6580')
+    cv.rect(138, 13, 146, 24, '#3b2a1e'); cv.rect(139, 14, 145, 23, '#ffc65a'); cv.rect(140, 16, 144, 21, '#fff1c2')
+    cv.hline(137, 147, 12, '#5c3a1a'); cv.hline(137, 147, 25, '#5c3a1a')
+    for r, col in ((14, '#4a3a5a'), (10, '#5a4660')):
+        for yy in range(19 - r, 19 + r):
+            for xx in range(142 - r, 142 + r):
+                if (xx - 142) ** 2 + (yy - 19) ** 2 <= r * r and cv.get(xx, yy) in (hx('#2e2754'), hx('#342c5e')):
+                    cv.put(xx, yy, col)
+    # piso
+    cv.rect(0, 79, 199, 95, '#3b2a1e')
+    for yy in range(79, 96, 4):
+        cv.hline(0, 199, yy, '#2b1e16')
+    # mesa
+    cv.rect(46, 66, 170, 70, '#8a5a3a'); cv.hline(46, 170, 66, '#b07a4c'); cv.rect(46, 71, 170, 73, '#5c3a1a')
+    cv.rect(50, 74, 54, 95, '#5c3a1a'); cv.rect(162, 74, 166, 95, '#5c3a1a')
+    # notebook com escudo
+    cv.rect(108, 50, 136, 65, '#3a3f5c'); cv.rect(110, 52, 134, 63, '#5f6580')
+    cv.rect(119, 54, 125, 61, '#e9b95e'); cv.rect(120, 55, 124, 59, '#b07f2c'); cv.put(122, 60, '#e9b95e')
+    cv.rect(104, 64, 140, 65, '#9aa0b8')
+    # pilha de livros e papéis
+    cv.rect(140, 60, 156, 62, '#9c3b3b'); cv.rect(142, 57, 155, 59, '#3f6fa8'); cv.rect(141, 54, 153, 56, '#2f7d55')
+    cv.rect(60, 62, 76, 65, '#f3e7c9'); cv.hline(62, 74, 63, '#cdb88a')
+    # caneca
+    cv.rect(94, 59, 99, 65, '#d96c68'); cv.vline(100, 60, 63, '#d96c68'); cv.hline(95, 98, 59, '#f3e7c9')
+    # vaso com planta
+    cv.rect(164, 58, 170, 65, '#8a5a3a')
+    for (px, py) in ((164, 52), (167, 49), (170, 52), (166, 55), (169, 55), (162, 55), (172, 55)):
+        cv.disc(px, py, 2, '#2f7d55'); cv.put(px, py - 1, '#65b987')
+    # atendente (cabelos castanhos, fone de ouvido, túnica azul)
+    ax = 80
+    cv.rect(ax - 10, 52, ax + 10, 66, '#3f6fa8')  # tronco
+    cv.rect(ax - 10, 52, ax + 10, 53, '#75a9df')
+    cv.rect(ax - 2, 52, ax + 2, 58, '#f3e7c9')  # gola
+    cv.rect(ax - 13, 56, ax - 9, 64, '#3f6fa8'); cv.rect(ax + 9, 56, ax + 13, 64, '#3f6fa8')
+    cv.rect(ax - 13, 63, ax - 9, 66, '#f0c29a'); cv.rect(ax + 9, 63, ax + 13, 66, '#f0c29a')
+    cv.disc(ax, 40, 10, '#f0c29a', 11)  # rosto
+    cv.disc(ax, 33, 11, '#6b3f22', 7)  # cabelo
+    cv.rect(ax - 11, 31, ax - 8, 44, '#6b3f22'); cv.rect(ax + 8, 31, ax + 11, 40, '#6b3f22')
+    for hx_ in range(ax - 8, ax + 8, 3):
+        cv.put(hx_, 37, '#6b3f22'); cv.put(hx_ + 1, 38, '#6b3f22')
+    cv.rect(ax - 5, 41, ax - 3, 43, '#1b1530'); cv.rect(ax + 3, 41, ax + 5, 43, '#1b1530')
+    cv.put(ax - 4, 41, '#ffffff'); cv.put(ax + 4, 41, '#ffffff')
+    cv.hline(ax - 2, ax + 2, 47, '#c98f68')
+    cv.put(ax - 7, 45, '#e8958a'); cv.put(ax + 7, 45, '#e8958a')
+    # fone
+    import math
+    for a in range(0, 181, 5):
+        cv.put(int(ax + 12 * math.cos(math.radians(180 + a))), int(36 + 12 * math.sin(math.radians(180 + a)) * 0.9), '#3a3f5c')
+        cv.put(int(ax + 13 * math.cos(math.radians(180 + a))), int(36 + 13 * math.sin(math.radians(180 + a)) * 0.9), '#5f6580')
+    cv.rect(ax - 14, 35, ax - 10, 44, '#3a3f5c'); cv.rect(ax - 13, 36, ax - 11, 43, '#75a9df')
+    cv.rect(ax + 10, 35, ax + 14, 44, '#3a3f5c'); cv.rect(ax + 11, 36, ax + 13, 43, '#75a9df')
+    cv.hline(ax - 11, ax - 4, 47, '#3a3f5c'); cv.rect(ax - 5, 46, ax - 3, 48, '#1b1530')
+    return cv.img
+
+
+def atlas_hall():
+    """Atlas dos Concursos (200×96): salão de colunas (o 'concurso ativo') ao entardecer, com estandartes."""
+    import math
+    cv = Canvas(200, 96)
+    dither_sky(cv, ['#1a1f52', '#2a2d6e', '#4a3f8c', '#8f5196', '#d8727b', '#f2a66f', '#f7c97f'], 0, 70)
+    rnd = random.Random(5)
+    for _ in range(40):
+        cv.put(rnd.randrange(200), rnd.randrange(0, 30), '#fff3d6')
+    cv.disc(160, 20, 7, '#fff1c2')
+    # colinas e árvores
+    for x in range(200):
+        h = int(64 + 4 * math.sin(x / 13) + 3 * math.sin(x / 5.0))
+        cv.vline(x, h, 95, '#2f5a4a')
+        cv.put(x, h, '#4a8a5a')
+    for tx in (6, 18, 182, 194, 30):
+        pine(cv, tx, 80, 22, '#1e3d33', '#2f7d55', '#65b987')
+    # escadaria
+    for i in range(5):
+        cv.rect(48 - i * 3, 80 + i * 3, 152 + i * 3, 82 + i * 3, '#b9b2cf' if i % 2 else '#d4cee6')
+    # salão: base, colunas, frontão
+    cv.rect(52, 74, 148, 80, '#cfc8e2'); cv.hline(52, 148, 74, '#eeeaf8')
+    cv.rect(56, 44, 144, 74, '#3a3168')
+    for cxx in range(60, 145, 14):
+        cv.rect(cxx, 44, cxx + 6, 74, '#e8e2f4'); cv.vline(cxx, 44, 74, '#ffffff'); cv.vline(cxx + 6, 44, 74, '#b9b2cf')
+        cv.rect(cxx - 1, 42, cxx + 7, 44, '#cfc8e2'); cv.rect(cxx - 1, 72, cxx + 7, 74, '#cfc8e2')
+    cv.rect(50, 36, 150, 41, '#e8e2f4'); cv.hline(50, 150, 36, '#ffffff'); cv.hline(50, 150, 41, '#9e97bb')
+    for i in range(0, 18):
+        cv.hline(50 + i * 3, 150 - i * 3, 35 - i, '#e8e2f4')
+        cv.put(50 + i * 3, 35 - i, '#ffffff'); cv.put(150 - i * 3, 35 - i, '#9e97bb')
+    # medalhão dourado no frontão (livro aberto)
+    cv.disc(100, 27, 6, '#e9b95e'); cv.disc(100, 27, 4, '#b07f2c')
+    cv.rect(96, 26, 99, 29, '#f3e7c9'); cv.rect(101, 26, 104, 29, '#f3e7c9'); cv.vline(100, 25, 30, '#b07f2c')
+    # portal iluminado
+    cv.rect(94, 56, 106, 74, '#ffc65a'); cv.rect(96, 58, 104, 74, '#fff1c2')
+    # estandartes
+    for bx in (40, 156):
+        cv.vline(bx + 2, 50, 82, '#5c3a1a')
+        cv.rect(bx - 2, 52, bx + 6, 66, '#9c3b3b'); cv.rect(bx - 1, 53, bx + 5, 64, '#d96c68')
+        cv.disc(bx + 2, 58, 2, '#e9b95e')
+        cv.put(bx - 2, 67, '#9c3b3b'); cv.put(bx + 6, 67, '#9c3b3b')
+    return cv.img
+
+
 if __name__ == '__main__':
     login_scene().save(OUT / 'login-scene.png', optimize=True)
     forge_scene().save(OUT / 'forge.png', optimize=True)
@@ -961,6 +1136,8 @@ if __name__ == '__main__':
     wall_tile().save(OUT / 'wall-tile.png', optimize=True)
     banners().save(OUT / 'banners.png', optimize=True)
     scroll().save(OUT / 'scroll.png', optimize=True)
+    support_desk().save(OUT / 'support-desk.png', optimize=True)
+    atlas_hall().save(OUT / 'atlas-hall.png', optimize=True)
     # Ponto de apoio do herói (em pixels da cena) para a interface sobrepor o avatar do jogador.
     (OUT / 'anchors.json').write_text(json.dumps({
         'landscape': {'heroCenterX': 326, 'heroBase': 28},

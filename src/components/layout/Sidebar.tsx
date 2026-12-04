@@ -4,7 +4,7 @@ import { PixelIcon } from '@/components/pixel/PixelIcon';
 import { Logo } from '@/components/brand/Logo';
 import { useSession } from '@/lib/session';
 import bannersUrl from '@/assets/scenes/banners.png';
-import { ADMIN_ITEM, NAV } from './navigation';
+import { ADMIN_ITEM, NAV, STAFF_GROUP } from './navigation';
 
 /** Menu temático (protótipos): grupos com filete dourado, itens separados, ativo em barra dourada. */
 export function SidebarNav({
@@ -17,8 +17,8 @@ export function SidebarNav({
   const session = useSession();
   const isAdmin = session.data?.user?.role === 'admin';
   // Item administrativo só aparece para admins; a proteção real está no servidor.
-  const groups = NAV.map((g) =>
-    g.label === 'Sistema' && isAdmin ? { ...g, items: [...g.items, ADMIN_ITEM] } : g,
+  const groups = NAV.flatMap((g) =>
+    g.label === 'Sistema' && isAdmin ? [STAFF_GROUP, { ...g, items: [...g.items, ADMIN_ITEM] }] : [g],
   );
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-2.5">
@@ -30,7 +30,7 @@ export function SidebarNav({
               <li key={item.to}>
                 <NavLink
                   to={item.to}
-                  end={item.to === '/app' || item.to === '/app/heroi'}
+                  end={['/app', '/app/heroi', '/app/suporte', '/admin'].includes(item.to)}
                   onClick={onNavigate}
                   title={
                     collapsed

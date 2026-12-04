@@ -99,6 +99,21 @@ const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const AdminPage = lazy(() => import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const SupportPage = lazy(() =>
+  import('@/features/support/SupportPage').then((m) => ({ default: m.SupportPage })),
+);
+const TicketsPage = lazy(() =>
+  import('@/features/support/TicketsPage').then((m) => ({ default: m.TicketsPage })),
+);
+const TicketPage = lazy(() =>
+  import('@/features/support/TicketPage').then((m) => ({ default: m.TicketPage })),
+);
+const KnowledgePage = lazy(() =>
+  import('@/features/support/KnowledgePage').then((m) => ({ default: m.KnowledgePage })),
+);
+const OperationsPage = lazy(() =>
+  import('@/features/support/OperationsPage').then((m) => ({ default: m.OperationsPage })),
+);
 const LegalPage = lazy(() => import('@/features/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 
 function Root() {
@@ -201,6 +216,10 @@ export const router = createBrowserRouter([
           { path: 'erros', element: <BestiaryPage /> },
           { path: 'revisoes', element: <ReviewsPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
+          { path: 'suporte', element: <SupportPage /> },
+          { path: 'suporte/chamados', element: <TicketsPage /> },
+          { path: 'suporte/chamados/:id', element: <TicketPage /> },
+          { path: 'suporte/base', element: <KnowledgePage /> },
           { path: 'perfil', element: <Navigate to="/app/configuracoes" replace /> },
           ...FUTURE_ITEMS.map((i) => ({ path: i.to.replace('/app/', ''), element: <FuturePage /> })),
           { path: '*', element: <NotFoundPage inApp /> },
@@ -215,7 +234,11 @@ export const router = createBrowserRouter([
             </RequireAdmin>
           </RequireAuth>
         ),
-        children: [{ index: true, element: <AdminPage /> }],
+        children: [
+          { index: true, element: <AdminPage /> },
+          { path: 'operacoes', element: <OperationsPage /> },
+          { path: 'operacoes/chamado/:id', element: <TicketPage staff /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],
