@@ -13,6 +13,13 @@ import { setUserRole } from '../server/services/admin.js';
 import { setSetting } from '../server/services/settings.js';
 import { setSecret } from '../server/services/secrets-store.js';
 import { sendMessage } from '../server/services/oracle.js';
+import {
+  approveEdital,
+  createUpload,
+  extractEdital,
+  finalizeUpload,
+  putChunk,
+} from '../server/services/editais.js';
 import { contestCreateSchema } from '../shared/schemas/contest.js';
 import { DEMO } from '../tests/docs/demo.js';
 
@@ -58,7 +65,7 @@ await setAvatar(db, userId, {
   item: 'cajado',
 });
 await completeOnboarding(db, userId);
-await createContest(
+const contest = await createContest(
   db,
   userId,
   contestCreateSchema.parse({
@@ -95,5 +102,203 @@ await sendMessage(
   { content: 'Qual a diferença entre anulação e revogação do ato administrativo?' },
   fake,
 );
+// Edital fictício de demonstração passando pelo fluxo real (upload → leitura simulada → conferência → aprovação).
+const topics = (xs: string[], page: number) => xs.map((label) => ({ label, page }));
+const extraction = {
+  schemaVersion: '1',
+  agency: {
+    value: 'Tribunal Regional do Trabalho da 15ª Região',
+    page: 1,
+    excerpt: 'TRIBUNAL REGIONAL DO TRABALHO DA 15ª REGIÃO',
+  },
+  board: { value: 'FCC', page: 1, excerpt: 'Fundação Carlos Chagas' },
+  editalNumber: { value: '01/2027', page: 1, excerpt: 'EDITAL Nº 01/2027' },
+  year: { value: 2027, page: 1, excerpt: null },
+  publicationDate: { value: '2027-02-10', page: 1, excerpt: null },
+  registrationStart: { value: '2027-03-01', page: 4, excerpt: 'de 01/03/2027' },
+  registrationEnd: { value: '2027-03-31', page: 4, excerpt: 'a 31/03/2027' },
+  examDate: { value: '2027-06-20', page: 6, excerpt: 'provas objetivas em 20/06/2027' },
+  positions: [
+    {
+      name: 'Analista Judiciário — Área Administrativa',
+      level: 'superior',
+      vacancies: '8 + cadastro reserva',
+      salary: 'R$ 13.994,78',
+      requirements: 'Diploma de nível superior em qualquer área',
+      page: 2,
+      examDate: { value: null, page: null, excerpt: null },
+      subjects: [
+        {
+          name: 'Língua Portuguesa',
+          page: 31,
+          weight: 1,
+          questions: 15,
+          topics: topics(
+            [
+              'Compreensão e interpretação de textos',
+              'Tipologia textual',
+              'Ortografia oficial',
+              'Acentuação gráfica',
+              'Emprego das classes de palavras',
+              'Crase',
+              'Sintaxe da oração e do período',
+              'Pontuação',
+              'Concordância nominal e verbal',
+              'Regência nominal e verbal',
+              'Colocação pronominal',
+              'Redação oficial',
+            ],
+            31,
+          ),
+        },
+        {
+          name: 'Direito Administrativo',
+          page: 32,
+          weight: 2,
+          questions: 15,
+          topics: topics(
+            [
+              'Princípios da Administração Pública',
+              'Organização administrativa',
+              'Atos administrativos',
+              'Poderes administrativos',
+              'Agentes públicos',
+              'Licitações e contratos (Lei 14.133/2021)',
+              'Controle da Administração',
+              'Responsabilidade civil do Estado',
+              'Processo administrativo (Lei 9.784/1999)',
+              'Improbidade administrativa',
+            ],
+            32,
+          ),
+        },
+        {
+          name: 'Direito Constitucional',
+          page: 32,
+          weight: 1,
+          questions: 10,
+          topics: topics(
+            [
+              'Princípios fundamentais',
+              'Direitos e garantias fundamentais',
+              'Organização do Estado',
+              'Poder Judiciário',
+              'Administração Pública na Constituição',
+              'Funções essenciais à Justiça',
+            ],
+            32,
+          ),
+        },
+        {
+          name: 'Noções de Direito do Trabalho',
+          page: 33,
+          weight: 1,
+          questions: 10,
+          topics: topics(
+            [
+              'Princípios do Direito do Trabalho',
+              'Contrato individual de trabalho',
+              'Jornada de trabalho',
+              'Férias',
+              'Remuneração e salário',
+            ],
+            33,
+          ),
+        },
+        {
+          name: 'Raciocínio Lógico-Matemático',
+          page: 33,
+          weight: 1,
+          questions: 5,
+          topics: topics(
+            [
+              'Estruturas lógicas',
+              'Lógica de argumentação',
+              'Problemas aritméticos',
+              'Porcentagem e proporção',
+            ],
+            33,
+          ),
+        },
+        {
+          name: 'Noções de Informática',
+          page: 34,
+          weight: 1,
+          questions: 5,
+          topics: topics(
+            [
+              'Sistemas operacionais',
+              'Editores de texto e planilhas',
+              'Internet e correio eletrônico',
+              'Segurança da informação',
+            ],
+            34,
+          ),
+        },
+      ],
+    },
+    {
+      name: 'Técnico Judiciário — Área Administrativa',
+      level: 'medio',
+      vacancies: '20 + CR',
+      salary: 'R$ 8.529,67',
+      requirements: 'Ensino médio completo',
+      page: 2,
+      examDate: { value: null, page: null, excerpt: null },
+      subjects: [],
+    },
+  ],
+  rules: [
+    { label: 'Prova objetiva', value: '60 questões de múltipla escolha, 5 alternativas', page: 6 },
+    { label: 'Nota mínima', value: '60% no total e ao menos 1 acerto por disciplina', page: 7 },
+    { label: 'Duração', value: '4 horas e 30 minutos, incluindo a discursiva', page: 6 },
+  ],
+  warnings: ['Data da prova é provável e pode ser alterada por retificação (item 7.2).'],
+};
+const fakeEscriba = (async (input: unknown) => {
+  const url = String(input);
+  if (url.endsWith('/upload/v1beta/files'))
+    return new Response('{}', { headers: { 'x-goog-upload-url': 'https://upload.example/demo' } });
+  if (url.startsWith('https://upload.example/'))
+    return new Response(
+      JSON.stringify({
+        file: {
+          name: 'files/demo1',
+          uri: 'https://g/files/demo1',
+          mimeType: 'application/pdf',
+          state: 'ACTIVE',
+        },
+      }),
+    );
+  if (url.includes(':generateContent'))
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(extraction) }] }, finishReason: 'STOP' }],
+        modelVersion: 'gemini-2.5-flash',
+      }),
+    );
+  return new Response('{}');
+}) as unknown as typeof fetch;
+const pdf = new Uint8Array(
+  Buffer.from('%PDF-1.7\n% edital fictício de demonstração\n' + 'x'.repeat(4000) + '\n%%EOF'),
+);
+const { createHash } = await import('node:crypto');
+const sha = createHash('sha256').update(pdf).digest('hex');
+for (const [name, approve] of [
+  ['edital-trt15-2027.pdf', true],
+  ['edital-trt15-retificacao.pdf', false],
+] as const) {
+  const up = await createUpload(db, userId, {
+    positionId: contest.positionId,
+    fileName: name,
+    sizeBytes: pdf.byteLength,
+    sha256: sha,
+    isCurrent: true,
+  });
+  await putChunk(db, userId, up.id, 0, pdf);
+  await finalizeUpload(db, userId, up.id);
+  await extractEdital(db, userId, up.id, fakeEscriba);
+  if (approve) await approveEdital(db, userId, up.id, { positionIndex: 0, applyToContest: true });
+}
 console.info('[docs-seed] dados de demonstração prontos em .data/docs.db');
 process.exit(0);

@@ -212,13 +212,34 @@ function ContestCard({ contest }: { contest: DashboardDto['primaryContest'] }) {
             </span>
           </div>
           <div>
-            <p className="font-display font-bold">Progresso Geral do Edital</p>
+            <p className="flex items-center justify-between gap-2 font-display font-bold">
+              Progresso Geral do Edital
+              {contest.edital.subjects > 0 ? (
+                <StatusBadge tone={contest.edital.isCurrent ? 'success' : 'future'}>
+                  {contest.edital.isCurrent ? 'Vigente' : 'Edital anterior'}
+                </StatusBadge>
+              ) : null}
+            </p>
             <div className="pixel-bar my-1" aria-hidden="true">
               <span className="bg-emerald" style={{ width: '0%' }} />
             </div>
-            <p className="text-xs text-ink-soft">
-              Liberado quando o edital for importado e conferido no Arquivo Real (v0.2).
-            </p>
+            {contest.edital.subjects > 0 ? (
+              <p className="text-xs text-ink-soft">
+                0 de {contest.edital.topics} tópicos estudados · {contest.edital.subjects} disciplinas. O
+                avanço vem das aulas concluídas (Academia, v0.5).
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-ink-soft">
+                  {contest.edital.status === 'review'
+                    ? 'Edital lido: falta conferir e aprovar.'
+                    : 'Importe o edital (vigente ou anterior) para montar o programa.'}
+                </p>
+                <PixelLinkButton to="/app/editais" size="sm" variant="ai" icon="scroll">
+                  {contest.edital.status === 'review' ? 'Conferir' : 'Importar edital'}
+                </PixelLinkButton>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -272,7 +293,7 @@ function PerformanceCard({ perf }: { perf: DashboardDto['performance'] }) {
 const MISSION_META: Record<string, { icon: IconName; release?: string }> = {
   onboarding: { icon: 'wizard' },
   contest: { icon: 'flag' },
-  edital: { icon: 'scroll', release: 'v0.2' },
+  edital: { icon: 'scroll' },
   plan: { icon: 'calendar', release: 'v0.4' },
 };
 

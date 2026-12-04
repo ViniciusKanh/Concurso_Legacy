@@ -53,7 +53,19 @@ const TOUR: Array<[string, string, ((p: Page) => Promise<void>)?]> = [
       await p.getByText('Modelo ativo:').first().scrollIntoViewIfNeeded();
     },
   ],
-  ['07-modulo-futuro', '/app/academia'],
+  ['07-arquivo-real', '/app/editais'],
+  ['08-mapa-da-jornada', '/app/jornada'],
+  ['09-arvore-de-habilidades', '/app/heroi/habilidades'],
+  ['10-planejador', '/app/planejador'],
+  ['11-observatorio', '/app/desempenho'],
+  [
+    '12-conferencia-do-edital',
+    '/app/editais',
+    async (p) => {
+      await p.getByRole('link', { name: 'Conferir dados' }).first().click();
+    },
+  ],
+  ['13-modulo-futuro', '/app/academia'],
 ];
 
 test('captura de telas, GIF e vídeo para a documentação', async ({ browser }) => {
@@ -114,7 +126,7 @@ test('captura de telas, GIF e vídeo para a documentação', async ({ browser })
   const gp = await gctx.newPage();
   await login(gp);
   const frames: Buffer[] = [];
-  for (const [, route, act] of TOUR.slice(0, 6)) {
+  for (const [, route, act] of TOUR.filter(([n]) => /0[1-3]|08|09|10/.test(n))) {
     await gp.goto(route);
     await settle(gp);
     if (act) {
@@ -138,6 +150,8 @@ test('captura de telas, GIF e vídeo para a documentação', async ({ browser })
     ['01-central', '/app'],
     ['03-oraculo', '/app/oraculo'],
     ['02-meu-heroi', '/app/heroi'],
+    ['08-mapa-da-jornada', '/app/jornada'],
+    ['10-planejador', '/app/planejador'],
   ] as const) {
     await mp.goto(route);
     await settle(mp);

@@ -71,7 +71,12 @@ export interface DashboardDto {
     /** Estatísticas reais exibidas como "atributos" do herói. */
     stats: { daysOnJourney: number; contests: number; weeklyMinutes: number | null; achievements: number };
   };
-  primaryContest: (ContestSummary & { daysUntilExam: number | null }) | null;
+  primaryContest:
+    | (ContestSummary & {
+        daysUntilExam: number | null;
+        edital: { status: EditalStatus | null; isCurrent: boolean | null; subjects: number; topics: number };
+      })
+    | null;
   availability: { minutesByWeekday: number[]; weeklyMinutes: number } | null;
   /** Indicadores reais; null = sem evidências ainda (não é desempenho zero). */
   performance: {
@@ -123,4 +128,90 @@ export interface OracleSendResultDto {
   conversationId: string;
   userMessage: OracleMessageDto;
   reply: OracleMessageDto;
+}
+
+// ---------- Arquivo Real ----------
+export type EditalStatus =
+  'uploading' | 'ready' | 'extracting' | 'review' | 'approved' | 'failed' | 'canceled';
+export interface EditalSummaryDto {
+  id: string;
+  positionId: string;
+  contestLabel: string;
+  source: 'upload' | 'link';
+  sourceUrl: string | null;
+  fileName: string;
+  sizeBytes: number;
+  status: EditalStatus;
+  isCurrent: boolean;
+  positionHint: string | null;
+  uploadedChunks: number;
+  totalChunks: number;
+  attempts: number;
+  error: string | null;
+  model: string | null;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt: string | null;
+}
+export interface EditalDetailDto extends EditalSummaryDto {
+  extraction: import('./schemas/edital.js').EditalExtraction | null;
+  approvedPositionIndex: number | null;
+}
+export interface SyllabusDto {
+  positionId: string;
+  editalId: string | null;
+  isCurrent: boolean | null;
+  subjects: Array<{
+    id: string;
+    name: string;
+    weight: number | null;
+    questions: number | null;
+    page: number | null;
+    topics: Array<{ id: string; label: string; page: number | null }>;
+  }>;
+}
+
+// ---------- Mapa da Jornada e Observatório ----------
+export interface JourneyStop {
+  key:
+    | 'edital'
+    | 'plano'
+    | 'fundamentos'
+    | 'disciplinas'
+    | 'questoes'
+    | 'revisoes'
+    | 'simulados'
+    | 'reta_final'
+    | 'aprovacao';
+  title: string;
+  description: string;
+  status: 'done' | 'current' | 'locked';
+  release: string | null;
+  missions: Array<{ title: string; done: boolean; available: boolean; href: string | null }>;
+}
+export interface JourneyDto {
+  contest: {
+    agency: string;
+    positionName: string;
+    boardName: string | null;
+    examDate: string | null;
+    daysUntilExam: number | null;
+    isCurrent: boolean | null;
+  } | null;
+  stops: JourneyStop[];
+  progress: { done: number; total: number };
+}
+export interface ObservatoryDto {
+  periodDays: number;
+  oracleQuestions: number;
+  oracleDays: number;
+  oracleStreak: number;
+  oracleByDay: Array<{ date: string; count: number }>;
+  /** null = recurso ainda não registra dados (não é desempenho zero). */
+  questionsAnswered: number | null;
+  accuracy: number | null;
+  studyMinutes: number | null;
+  topicsStudied: number;
+  topicsTotal: number;
+  subjects: Array<{ name: string; topics: number; weight: number | null; questions: number | null }>;
 }

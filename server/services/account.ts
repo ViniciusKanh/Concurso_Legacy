@@ -10,6 +10,10 @@ import {
   profilePhotos,
   oracleConversations,
   oracleMessages,
+  editais,
+  editalChunks,
+  syllabusSubjects,
+  syllabusTopics,
   profiles,
   progressEvents,
   sessions,
@@ -43,6 +47,12 @@ export async function exportAccount(db: Db, userId: string) {
     })(),
     contests: await listContests(db, userId),
     oracle: await exportOracle(db, userId),
+    editais: (await db.select().from(editais).where(eq(editais.ownerId, userId))).map(
+      ({ extractionJson, ...rest }) => ({
+        ...rest,
+        extraction: extractionJson ? JSON.parse(extractionJson) : null,
+      }),
+    ),
     progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
     xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
     achievements: await db.select().from(userAchievements).where(eq(userAchievements.userId, userId)),
@@ -71,6 +81,31 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
     await tx.delete(xpEvents).where(eq(xpEvents.userId, userId));
     await tx.delete(progressEvents).where(eq(progressEvents.userId, userId));
     await tx.delete(userAchievements).where(eq(userAchievements.userId, userId));
+    const ownEditais = await tx.select({ id: editais.id }).from(editais).where(eq(editais.ownerId, userId));
+    if (ownEditais.length) {
+      await tx.delete(editalChunks).where(
+        inArray(
+          editalChunks.editalId,
+          ownEditais.map((x) => x.id),
+        ),
+      );
+    }
+    if (contestIds.length) {
+      const posIds = (
+        await tx.select({ id: positions.id }).from(positions).where(inArray(positions.contestId, contestIds))
+      ).map((x) => x.id);
+      if (posIds.length) {
+        const subj = (
+          await tx
+            .select({ id: syllabusSubjects.id })
+            .from(syllabusSubjects)
+            .where(inArray(syllabusSubjects.positionId, posIds))
+        ).map((x) => x.id);
+        if (subj.length) await tx.delete(syllabusTopics).where(inArray(syllabusTopics.subjectId, subj));
+        await tx.delete(syllabusSubjects).where(inArray(syllabusSubjects.positionId, posIds));
+      }
+    }
+    await tx.delete(editais).where(eq(editais.ownerId, userId));
     if (contestIds.length) {
       await tx.delete(positions).where(inArray(positions.contestId, contestIds));
       await tx.delete(contests).where(inArray(contests.id, contestIds));

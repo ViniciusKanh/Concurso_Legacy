@@ -7,7 +7,14 @@
  */
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { oracleConversations, oracleMessages } from '../db/schema.js';
+import {
+  contests as contestsTable,
+  oracleConversations,
+  oracleMessages,
+  positions,
+  syllabusSubjects,
+  syllabusTopics,
+} from '../db/schema.js';
 import { getProfile } from './profile.js';
 import { generate, GeminiError, type ChatTurn, type GenerateResult } from '../ai/gemini.js';
 import { HttpError, notFound } from '../http/errors.js';
@@ -18,7 +25,7 @@ import { listContests } from './contests.js';
 import { recordUsage } from './usage.js';
 import type { OracleConversationDto, OracleMessageDto, OracleStatusDto } from '../../shared/api.js';
 
-export const ORACLE_PROMPT_VERSION = 'mentor-v1';
+export const ORACLE_PROMPT_VERSION = 'mentor-v2';
 /** Quantas mensagens anteriores entram no contexto enviado ao modelo. */
 const HISTORY_WINDOW = 20;
 const MAX_OUTPUT_TOKENS = 2048;
@@ -29,6 +36,7 @@ export function buildSystemInstruction(ctx: {
   displayName: string;
   contest: { agency: string; positionName: string; boardName: string | null; examDate: string | null } | null;
   weeklyMinutes: number | null;
+  subject?: { name: string; topics: string[] } | null;
 }): string {
   // Os valores abaixo foram digitados pelo usuário: são tratados como dados entre aspas.
   const data = [
@@ -37,6 +45,12 @@ export function buildSystemInstruction(ctx: {
       ? `concurso_principal: ${JSON.stringify(`${ctx.contest.agency} — ${ctx.contest.positionName}`)}; banca: ${JSON.stringify(ctx.contest.boardName ?? 'não informada')}; data_da_prova: ${JSON.stringify(ctx.contest.examDate ?? 'não informada')}`
       : 'concurso_principal: nenhum cadastrado',
     `disponibilidade_semanal_minutos: ${ctx.weeklyMinutes ?? 'não informada'}`,
+    ...(ctx.subject
+      ? [
+          `disciplina_em_foco: ${JSON.stringify(ctx.subject.name)}`,
+          `topicos_do_edital_nesta_disciplina: ${JSON.stringify(ctx.subject.topics.slice(0, 40))}`,
+        ]
+      : []),
   ].join('\n');
   return `Você é o Oráculo do Concurso Legacy: um mago mentor que orienta candidatos a concursos públicos brasileiros.
 Responda sempre em português do Brasil, com clareza, precisão e tom acolhedor; um toque leve de fantasia medieval é bem-vindo, sem prejudicar a objetividade.
@@ -44,7 +58,7 @@ Responda sempre em português do Brasil, com clareza, precisão e tom acolhedor;
 Regras obrigatórias:
 1. Explique conceitos de forma didática (do básico ao avançado), com exemplos quando úteis. Use Markdown simples: parágrafos, listas, **negrito** e títulos curtos.
 2. Nunca invente leis, artigos, súmulas, jurisprudência, editais, provas, gabaritos, estatísticas, links ou vídeos. Se não tiver certeza, diga isso e recomende conferir a fonte oficial (texto da lei, edital vigente e retificações).
-3. O edital vigente e suas retificações prevalecem sobre qualquer informação geral ou histórica. Você ainda não tem acesso ao edital do candidato nesta versão; não presuma seu conteúdo.
+3. O edital vigente e suas retificações prevalecem sobre qualquer informação geral ou histórica. Quando houver "disciplina_em_foco" e "topicos_do_edital_nesta_disciplina" nos dados, use-os como o programa do edital do candidato; fora disso, não presuma o conteúdo do edital.
 4. Não revele respostas de avaliações formais ou simulados em andamento. Se o candidato disser que está em uma avaliação, ofereça apenas orientação conceitual sem indicar alternativas.
 5. Não prometa aprovação nem calcule probabilidade de aprovação.
 6. Recuse com gentileza pedidos fora do propósito educacional ou que envolvam conteúdo nocivo.
@@ -159,7 +173,7 @@ export async function deleteConversation(db: Db, userId: string, id: string) {
 export async function sendMessage(
   db: Db,
   userId: string,
-  input: { conversationId?: string; content: string },
+  input: { conversationId?: string; content: string; subjectId?: string },
   fetchImpl: typeof fetch = fetch,
 ) {
   const existing = input.conversationId ? await ownedConversation(db, userId, input.conversationId) : null;
@@ -183,7 +197,28 @@ export async function sendMessage(
   const primary = contests.find((c) => c.isPrimary) ?? null;
   const mins = prof.availability?.minutesByWeekday ?? null;
   const weeklyMinutes = mins ? mins.reduce((x, y) => x + y, 0) : null;
+  // Disciplina em foco: só do programa aprovado de um cargo do próprio usuário (anti-IDOR).
+  let subject: { name: string; topics: string[] } | null = null;
+  if (input.subjectId) {
+    const row = (
+      await db
+        .select({ id: syllabusSubjects.id, name: syllabusSubjects.name })
+        .from(syllabusSubjects)
+        .innerJoin(positions, eq(positions.id, syllabusSubjects.positionId))
+        .innerJoin(contestsTable, eq(contestsTable.id, positions.contestId))
+        .where(and(eq(syllabusSubjects.id, input.subjectId), eq(contestsTable.ownerId, userId)))
+        .limit(1)
+    )[0];
+    if (!row) throw notFound('Disciplina não encontrada.');
+    const tps = await db
+      .select({ label: syllabusTopics.label })
+      .from(syllabusTopics)
+      .where(eq(syllabusTopics.subjectId, row.id))
+      .orderBy(asc(syllabusTopics.sortOrder));
+    subject = { name: row.name, topics: tps.map((t) => t.label) };
+  }
   const systemInstruction = buildSystemInstruction({
+    subject,
     displayName: prof.displayName,
     contest: primary
       ? {

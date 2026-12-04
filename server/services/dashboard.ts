@@ -1,6 +1,7 @@
-import { desc, eq, sum } from 'drizzle-orm';
+import { and, desc, eq, sum } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { achievements, userAchievements, users, xpEvents } from '../db/schema.js';
+import { achievements, editais, userAchievements, users, xpEvents } from '../db/schema.js';
+import { getSyllabus } from './editais.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
 import type { DashboardDto } from '../../shared/api.js';
@@ -55,6 +56,21 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
     .from(userAchievements)
     .where(eq(userAchievements.userId, userId));
 
+  // Edital do concurso principal (Arquivo Real) e programa aprovado.
+  const lastEdital = primary
+    ? ((
+        await db
+          .select({ status: editais.status, isCurrent: editais.isCurrent })
+          .from(editais)
+          .where(and(eq(editais.ownerId, userId), eq(editais.positionId, primary.positionId)))
+          .orderBy(desc(editais.createdAt))
+          .limit(1)
+      )[0] ?? null)
+    : null;
+  const syllabus = primary ? await getSyllabus(db, userId, primary.positionId) : null;
+  const subjectsCount = syllabus?.subjects.length ?? 0;
+  const topicsCount = syllabus?.subjects.reduce((a, s) => a + s.topics.length, 0) ?? 0;
+
   return {
     hero: {
       displayName: profile.displayName,
@@ -77,7 +93,16 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
       },
     },
     primaryContest: primary
-      ? { ...primary, daysUntilExam: primary.examDate ? daysBetweenCivil(today, primary.examDate) : null }
+      ? {
+          ...primary,
+          daysUntilExam: primary.examDate ? daysBetweenCivil(today, primary.examDate) : null,
+          edital: {
+            status: lastEdital?.status ?? null,
+            isCurrent: syllabus?.isCurrent ?? lastEdital?.isCurrent ?? null,
+            subjects: subjectsCount,
+            topics: topicsCount,
+          },
+        }
       : null,
     availability: minutes
       ? { minutesByWeekday: minutes, weeklyMinutes: minutes.reduce((a, b) => a + b, 0) }
@@ -100,7 +125,13 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
         available: true,
         href: '/app/concursos/novo',
       },
-      { id: 'edital', title: 'Importar o edital no Arquivo Real', done: false, available: false, href: null },
+      {
+        id: 'edital',
+        title: 'Importar o edital no Arquivo Real',
+        done: subjectsCount > 0,
+        available: contestsList.length > 0,
+        href: '/app/editais',
+      },
       { id: 'plan', title: 'Gerar seu plano de estudos', done: false, available: false, href: null },
     ],
   };

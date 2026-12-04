@@ -43,6 +43,13 @@
       "when": 1796322997043,
       "tag": "0005_oraculo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796344797377,
+      "tag": "0006_arquivo_real",
+      "breakpoints": true
     }
   ]
 }

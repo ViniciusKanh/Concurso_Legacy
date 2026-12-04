@@ -28,6 +28,24 @@ const HeroPage = lazy(() => import('@/features/hero/HeroPage').then((m) => ({ de
 const OraclePage = lazy(() =>
   import('@/features/oracle/OraclePage').then((m) => ({ default: m.OraclePage })),
 );
+const EditaisPage = lazy(() =>
+  import('@/features/editais/EditaisPage').then((m) => ({ default: m.EditaisPage })),
+);
+const EditalReviewPage = lazy(() =>
+  import('@/features/editais/EditalReviewPage').then((m) => ({ default: m.EditalReviewPage })),
+);
+const JourneyPage = lazy(() =>
+  import('@/features/journey/JourneyPage').then((m) => ({ default: m.JourneyPage })),
+);
+const SkillTreePage = lazy(() =>
+  import('@/features/skills/SkillTreePage').then((m) => ({ default: m.SkillTreePage })),
+);
+const PlannerPage = lazy(() =>
+  import('@/features/planner/PlannerPage').then((m) => ({ default: m.PlannerPage })),
+);
+const ObservatoryPage = lazy(() =>
+  import('@/features/observatory/ObservatoryPage').then((m) => ({ default: m.ObservatoryPage })),
+);
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -98,6 +116,12 @@ export const router = createBrowserRouter([
           { path: 'concursos/novo', element: <NewContestPage /> },
           { path: 'heroi', element: <HeroPage /> },
           { path: 'oraculo', element: <OraclePage /> },
+          { path: 'editais', element: <EditaisPage /> },
+          { path: 'editais/:id', element: <EditalReviewPage /> },
+          { path: 'jornada', element: <JourneyPage /> },
+          { path: 'heroi/habilidades', element: <SkillTreePage /> },
+          { path: 'planejador', element: <PlannerPage /> },
+          { path: 'desempenho', element: <ObservatoryPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
           { path: 'perfil', element: <Navigate to="/app/configuracoes" replace /> },
           ...FUTURE_ITEMS.map((i) => ({ path: i.to.replace('/app/', ''), element: <FuturePage /> })),

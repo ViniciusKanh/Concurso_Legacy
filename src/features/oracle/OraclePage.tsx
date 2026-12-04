@@ -11,17 +11,17 @@ import { ORACLE_MESSAGE_MAX } from '@shared/schemas/oracle';
 import { api, errorMessage } from '@/lib/api';
 import { useDashboard, useSession } from '@/lib/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { PageHeader } from '@/components/ui/Navigation';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, Skeleton, useToast } from '@/components/ui/Feedback';
 import { ConfirmDialog } from '@/components/ui/Overlay';
-import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { HeroPortrait } from '@/components/pixel/HeroPortrait';
 import { cn } from '@/lib/cn';
 import { SafeMarkdown } from './SafeMarkdown';
+import { useSyllabus } from '@/lib/syllabus';
+import libraryUrl from '@/assets/scenes/hud-library.png';
 
 const oracleKeys = {
   status: ['oracle', 'status'] as const,
@@ -34,35 +34,59 @@ interface ConversationDetail {
   messages: OracleMessageDto[];
 }
 
-function suggestions(
-  contest: { agency: string; boardName: string | null } | null,
-): Array<{ icon: IconName; label: string; prompt: string }> {
-  return [
-    {
-      icon: 'books',
-      label: 'Explicar um conceito',
-      prompt: 'Explique, do básico ao avançado e com exemplos, o conceito de ',
-    },
-    {
-      icon: 'calendar',
-      label: 'Organizar minha semana',
-      prompt: 'Com base na minha disponibilidade semanal, como posso organizar meus estudos nesta semana?',
-    },
-    {
-      icon: 'scroll',
-      label: contest?.boardName ? `Estilo da banca ${contest.boardName}` : 'Como estudar pelo edital',
-      prompt: contest?.boardName
-        ? `Quais características gerais costumam aparecer nas questões da banca ${contest.boardName}? Diga o que é conhecimento geral e o que eu preciso conferir em provas oficiais.`
-        : 'Como devo ler e estudar um edital de concurso público para montar minha preparação?',
-    },
-    {
-      icon: 'cycle',
-      label: 'Técnicas de revisão',
-      prompt:
-        'Quais técnicas de revisão e memorização funcionam melhor para concursos públicos, e como aplicá-las?',
-    },
-  ];
-}
+const QUICK_ACTIONS: Array<{ icon: IconName; label: string; prompt: (topic: string) => string }> = [
+  {
+    icon: 'books',
+    label: 'Explicar um conceito',
+    prompt: (t) => `Explique, do básico ao avançado e com exemplos de prova, ${t}.`,
+  },
+  {
+    icon: 'scroll',
+    label: 'Resumir um conteúdo',
+    prompt: (t) => `Faça um resumo estruturado (tópicos, conceitos-chave e pegadinhas) de ${t}.`,
+  },
+  {
+    icon: 'target',
+    label: 'Gerar questões de treino',
+    prompt: (t) =>
+      `Crie 5 questões inéditas de treino (não oficiais), no estilo da minha banca, sobre ${t}, com gabarito comentado ao final.`,
+  },
+  {
+    icon: 'calendar',
+    label: 'Criar plano de estudo',
+    prompt: (t) =>
+      `Monte um roteiro de estudo em etapas para dominar ${t}, considerando minha disponibilidade semanal.`,
+  },
+  {
+    icon: 'map',
+    label: 'Elaborar mapa mental',
+    prompt: (t) => `Elabore um mapa mental em tópicos hierárquicos (texto) de ${t}.`,
+  },
+];
+
+const FOLLOW_UPS: Array<{ icon: IconName; label: string; prompt: string }> = [
+  {
+    icon: 'map',
+    label: 'Gerar mapa mental',
+    prompt: 'Transforme a resposta anterior em um mapa mental em tópicos hierárquicos.',
+  },
+  {
+    icon: 'scroll',
+    label: 'Resumo da aula',
+    prompt: 'Faça um resumo curto da resposta anterior, com os pontos que mais caem em prova.',
+  },
+  {
+    icon: 'target',
+    label: 'Questões da banca',
+    prompt:
+      'Crie 3 questões de treino (inéditas) sobre o tema anterior, no estilo da minha banca, com gabarito comentado.',
+  },
+  {
+    icon: 'star',
+    label: 'Aprofundar tema',
+    prompt: 'Aprofunde o tema anterior: exceções, jurisprudência ou detalhes avançados e erros comuns.',
+  },
+];
 
 function timeLabel(iso: string) {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -136,14 +160,17 @@ function Unavailable({ status, isAdmin }: { status: OracleStatusDto; isAdmin: bo
 }
 
 export function OraclePage() {
-  useDocumentTitle('Oráculo IA');
+  useDocumentTitle('Oráculo — Professor IA');
   const toast = useToast();
   const qc = useQueryClient();
   const session = useSession();
   const dashboard = useDashboard();
+  const syllabus = useSyllabus();
   const [params, setParams] = useSearchParams();
   const activeId = params.get('c');
-  const [draft, setDraft] = useState('');
+  // Pergunta e disciplina podem chegar prontas de outras telas (?q= e ?d=).
+  const [draft, setDraft] = useState(() => params.get('q') ?? '');
+  const [subjectId, setSubjectId] = useState(() => params.get('d') ?? '');
   const [pending, setPending] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<OracleConversationDto | null>(null);
   const listEnd = useRef<HTMLDivElement>(null);
@@ -164,11 +191,19 @@ export function OraclePage() {
     enabled: !!activeId && status.data?.available === true,
   });
 
+  const subjects = syllabus.data?.subjects ?? [];
+  const subject = subjects.find((s) => s.id === subjectId) ?? null;
+  const focus = subject ? `"${subject.name}"` : 'o conteúdo que eu escolher';
+
   const send = useMutation({
     mutationFn: (content: string) =>
       api<OracleSendResultDto>('/api/oracle/messages', {
         method: 'POST',
-        body: { content, ...(activeId ? { conversationId: activeId } : {}) },
+        body: {
+          content,
+          ...(activeId ? { conversationId: activeId } : {}),
+          ...(subject ? { subjectId: subject.id } : {}),
+        },
       }),
     onMutate: (content) => {
       setPending(content);
@@ -183,7 +218,7 @@ export function OraclePage() {
       if (r.conversationId !== activeId) setParams({ c: r.conversationId });
     },
     onError: (e, content) => {
-      setDraft(content); // devolve o texto para não perder a pergunta
+      setDraft(content);
       toast.push('error', errorMessage(e));
     },
     onSettled: () => {
@@ -210,14 +245,21 @@ export function OraclePage() {
     listEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages.length, pending]);
 
+  const ask = (content: string) => {
+    const c = content.trim();
+    if (c.length < 2 || send.isPending) return;
+    send.mutate(c);
+  };
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    const content = draft.trim();
-    if (content.length < 2 || send.isPending) return;
-    send.mutate(content);
+    ask(draft);
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+  };
+  const prefill = (text: string) => {
+    setDraft(text);
+    inputRef.current?.focus();
   };
 
   const hero = dashboard.data?.hero;
@@ -234,14 +276,23 @@ export function OraclePage() {
   );
   const contest = dashboard.data?.primaryContest ?? null;
   const isAdmin = session.data?.user?.role === 'admin';
+  // Sugestões: tópicos reais do edital (disciplina em foco ou as primeiras do programa).
+  const suggestionTopics = (subject ? [subject] : subjects)
+    .flatMap((s) => s.topics.slice(0, 2).map((t) => ({ s, t })))
+    .slice(0, 4);
 
   const header = (
-    <PageHeader
-      icon="wizard"
-      title="Oráculo IA"
-      subtitle="Seu mentor arcano: tira dúvidas, explica conceitos e orienta a jornada."
-      breadcrumb={[{ label: 'Central', to: '/app' }, { label: 'Oráculo IA' }]}
-    />
+    <header className="frame frame-gold-night mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex items-center gap-3">
+        <span className="flex h-14 w-14 items-center justify-center border-2 border-outline bg-violet-dark shadow-[inset_0_0_0_2px_var(--color-gold)]">
+          <PixelIcon name="wizard" size={36} />
+        </span>
+        <h1 className="text-2xl font-bold text-gold text-shadow-pixel sm:text-3xl">Oráculo — Professor IA</h1>
+      </div>
+      <p className="flex items-center gap-2 font-display text-parchment sm:text-lg">
+        <PixelIcon name="star" size={20} /> Seu mentor inteligente para concursos públicos
+      </p>
+    </header>
   );
 
   if (status.isLoading)
@@ -269,64 +320,261 @@ export function OraclePage() {
     );
 
   const empty = !activeId && !pending;
+  const lastIsReply = messages.length > 0 && messages[messages.length - 1]!.role === 'model' && !pending;
+
   return (
     <>
       {header}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px]">
+        {/* coluna esquerda: o Oráculo e o contexto */}
         <aside
-          className="order-2 flex min-w-0 flex-col gap-4 lg:order-none"
-          aria-label="Conversas com o Oráculo"
+          className="order-2 flex min-w-0 flex-col gap-4 xl:order-none"
+          aria-label="O Oráculo e o contexto ativo"
         >
-          <PixelPanel
-            variant="violet"
-            className="hidden lg:block"
-            bodyClassName="flex flex-col items-center gap-2 text-center"
-          >
-            <OracleSprite scale={4} title="O Oráculo, mago mentor" />
-            <p className="font-display text-lg font-bold text-gold">O Oráculo</p>
-            <StatusBadge tone="success">Desperto</StatusBadge>
-            <p className="text-xs text-muted">Modelo: {status.data.model}</p>
-          </PixelPanel>
-          <PixelPanel
-            title="Pergaminhos"
-            icon="scroll"
-            action={
-              <PixelButton
-                size="sm"
-                variant="ai"
-                icon="quill"
-                onClick={() => setParams({})}
-                disabled={!activeId}
-              >
+          <div className="frame frame-gold overflow-hidden p-0">
+            <div className="relative h-[190px] overflow-hidden" aria-hidden="true">
+              <img
+                src={libraryUrl}
+                alt=""
+                className="pixelated absolute top-0 h-full max-w-none"
+                style={{ left: '-128%' }}
+              />
+              <div className="absolute inset-x-0 bottom-0 flex justify-center">
+                <OracleSprite scale={6} className="drop-shadow-[4px_4px_0_rgb(0_0_0_/_0.5)]" />
+              </div>
+            </div>
+            <div className="frame-parchment frame frame-sm text-center">
+              <p className="font-display text-xl font-bold">O Oráculo</p>
+              <p className="text-sm">
+                Professor IA especializado em concursos públicos. Tire dúvidas, peça explicações, exemplos,
+                resumos, questões de treino e estratégias de estudo.
+              </p>
+              <p className="mt-2 inline-flex items-center gap-1.5 border-2 border-outline bg-emerald-dark px-2 py-0.5 text-xs font-bold text-parchment">
+                <span
+                  className="h-2.5 w-2.5 animate-pulse bg-[#7dff9e] motion-reduce:animate-none"
+                  aria-hidden="true"
+                />{' '}
+                Online · Modelo: {status.data.model}
+              </p>
+            </div>
+          </div>
+          <ParchmentCard title="Contexto Ativo" icon="temple" ribbon="violet">
+            <ul className="flex flex-col gap-1.5 text-sm">
+              <li className="flex items-center gap-2">
+                <PixelIcon name="temple" size={18} />
+                <span className="min-w-0 flex-1 truncate">
+                  <strong>Concurso:</strong>{' '}
+                  {contest ? `${contest.agency} — ${contest.positionName}` : 'nenhum'}
+                </span>
+              </li>
+              <li className="flex flex-col gap-1">
+                <label htmlFor="oracle-subject" className="flex items-center gap-2 font-semibold">
+                  <PixelIcon name="books" size={18} /> Disciplina em foco
+                </label>
+                <select
+                  id="oracle-subject"
+                  className="pixel-input min-h-[38px]"
+                  value={subjectId}
+                  onChange={(e) => setSubjectId(e.target.value)}
+                  disabled={!subjects.length}
+                >
+                  <option value="">
+                    {subjects.length ? 'Geral (todas)' : 'Aprove o edital para escolher'}
+                  </option>
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </li>
+              <li className="flex items-center gap-2 text-ink-soft">
+                <PixelIcon name="lock" size={16} /> Módulo e aula em foco: com a Academia (v0.5)
+              </li>
+            </ul>
+            {!subjects.length ? (
+              <PixelLinkButton to="/app/editais" size="sm" variant="secondary" icon="scroll" className="mt-2">
+                Importar edital
+              </PixelLinkButton>
+            ) : null}
+          </ParchmentCard>
+        </aside>
+
+        {/* centro: conversa */}
+        <ParchmentCard
+          title={activeId ? (conv.data?.conversation.title ?? 'Conversa') : 'Nova consulta'}
+          icon="wizard"
+          ribbon="violet"
+          className="flex min-h-[560px] min-w-0 flex-col"
+          action={
+            activeId ? (
+              <PixelButton size="sm" variant="ai" icon="quill" onClick={() => setParams({})}>
                 Nova
               </PixelButton>
-            }
+            ) : null
+          }
+        >
+          <div
+            className="max-h-[62vh] min-h-[320px] flex-1 overflow-y-auto pr-1"
+            aria-live="polite"
+            aria-busy={send.isPending}
           >
+            {activeId && conv.isLoading ? (
+              <LoadingState label="Abrindo o pergaminho…" />
+            ) : activeId && conv.isError ? (
+              <ErrorState message={errorMessage(conv.error)} onRetry={() => conv.refetch()} />
+            ) : empty ? (
+              <div className="flex flex-col items-center gap-3 py-6 text-center">
+                <OracleSprite scale={3} />
+                <p className="max-w-xl">
+                  <strong className="font-display text-lg">Olá, {hero?.displayName ?? 'candidato'}!</strong>
+                  <br />
+                  Estou aqui para ajudar na sua jornada
+                  {contest ? (
+                    <>
+                      {' '}
+                      rumo a <strong>{contest.agency}</strong>
+                    </>
+                  ) : null}
+                  . Sobre qual assunto você gostaria de tirar dúvidas?
+                </p>
+                {subjects.length ? (
+                  <ul className="flex max-w-2xl flex-wrap justify-center gap-1.5">
+                    {subjects.slice(0, 6).map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubjectId(s.id);
+                            prefill(`Quais são os pontos mais importantes de ${s.name} para a minha prova?`);
+                          }}
+                          className="border-2 border-violet-dark bg-[#efe8ff] px-2 py-1 text-sm font-semibold hover:bg-[#e0d4ff]"
+                        >
+                          {s.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : (
+              <ol className="flex flex-col gap-3">
+                {messages.map((m) => (
+                  <Message key={m.id} m={m} hero={heroIcon} />
+                ))}
+                {pending ? (
+                  <>
+                    <Message
+                      m={{
+                        id: 'pending',
+                        role: 'user',
+                        content: pending,
+                        createdAt: new Date().toISOString(),
+                        truncated: false,
+                      }}
+                      hero={heroIcon}
+                    />
+                    <li className="flex items-center gap-2 text-violet-dark">
+                      <OracleSprite scale={1.5} />
+                      <span className="animate-pulse font-display motion-reduce:animate-none">
+                        O Oráculo consulta os astros…
+                      </span>
+                    </li>
+                  </>
+                ) : null}
+              </ol>
+            )}
+            <div ref={listEnd} />
+          </div>
+          {lastIsReply ? (
+            <ul
+              className="mt-2 flex flex-wrap gap-1.5 border-t-2 border-parchment-3 pt-2"
+              aria-label="Continuar a partir da resposta"
+            >
+              {FOLLOW_UPS.map((f) => (
+                <li key={f.label}>
+                  <button
+                    type="button"
+                    onClick={() => ask(f.prompt)}
+                    disabled={send.isPending}
+                    className="flex items-center gap-1.5 border-2 border-outline bg-violet-dark px-2 py-1 font-display text-sm font-bold text-parchment shadow-[2px_2px_0_var(--color-outline)] hover:brightness-110 disabled:opacity-60"
+                  >
+                    <PixelIcon name={f.icon} size={16} /> {f.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </ParchmentCard>
+
+        {/* direita: ações, sugestões e histórico */}
+        <aside className="order-3 flex min-w-0 flex-col gap-4 xl:order-none" aria-label="Ações e histórico">
+          <PixelPanel variant="violet" title="Ações Rápidas" icon="star">
+            <ul className="flex flex-col gap-1">
+              {QUICK_ACTIONS.map((a) => (
+                <li key={a.label}>
+                  <button
+                    type="button"
+                    onClick={() => prefill(a.prompt(focus))}
+                    className="flex w-full items-center gap-2 border-2 border-surface-3 bg-surface px-2 py-1.5 text-left text-sm font-semibold hover:border-gold hover:bg-surface-2"
+                  >
+                    <PixelIcon name={a.icon} size={20} /> {a.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </PixelPanel>
+          <PixelPanel variant="violet" title="Sugestões de Perguntas" icon="scroll">
+            {suggestionTopics.length ? (
+              <ul className="flex flex-col gap-1.5">
+                {suggestionTopics.map(({ s, t }) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubjectId(s.id);
+                        prefill(
+                          `Explique "${t.label}" (${s.name}) e como isso costuma ser cobrado na minha banca.`,
+                        );
+                      }}
+                      className="w-full border-2 border-parchment-3 bg-[#fbf3de] px-2 py-1 text-left text-sm text-ink italic hover:border-gold-dark"
+                    >
+                      “Explique {t.label}.”
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">As sugestões vêm dos tópicos do seu edital aprovado.</p>
+            )}
+          </PixelPanel>
+          <PixelPanel variant="violet" title="Histórico da Conversa" icon="books">
             {list.isLoading ? (
               <div className="flex flex-col gap-2">
-                <Skeleton className="h-10" />
-                <Skeleton className="h-10" />
+                <Skeleton className="h-9" />
+                <Skeleton className="h-9" />
               </div>
             ) : list.isError ? (
               <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
             ) : !list.data?.length ? (
-              <p className="text-sm text-muted">Nenhuma conversa ainda. Faça sua primeira pergunta.</p>
+              <p className="text-sm text-muted">Nenhuma conversa ainda.</p>
             ) : (
-              <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto">
+              <ul className="flex max-h-[260px] flex-col gap-1 overflow-y-auto">
                 {list.data.map((c) => (
-                  <li key={c.id} className="group flex items-stretch">
+                  <li key={c.id} className="flex items-stretch">
                     <Link
                       to={`?c=${encodeURIComponent(c.id)}`}
                       aria-current={c.id === activeId ? 'page' : undefined}
                       className={cn(
-                        'min-w-0 flex-1 border-2 px-2 py-1.5 text-sm',
+                        'flex min-w-0 flex-1 items-center gap-2 border-2 px-2 py-1 text-sm',
                         c.id === activeId
                           ? 'border-gold bg-surface-2 text-gold'
                           : 'border-transparent hover:border-surface-3 hover:bg-surface-2',
                       )}
                     >
-                      <span className="block truncate font-semibold">{c.title}</span>
-                      <span className="text-[0.7rem] text-muted">{timeLabel(c.updatedAt)}</span>
+                      <PixelIcon name="scroll" size={16} />
+                      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                      <span className="text-[0.7rem] text-muted">{timeLabel(c.updatedAt).split(' ')[1]}</span>
                     </Link>
                     <button
                       type="button"
@@ -334,7 +582,7 @@ export function OraclePage() {
                       aria-label={`Apagar a conversa “${c.title}”`}
                       onClick={() => setToDelete(c)}
                     >
-                      <PixelIcon name="close" size={16} />
+                      <PixelIcon name="close" size={14} />
                     </button>
                   </li>
                 ))}
@@ -342,121 +590,51 @@ export function OraclePage() {
             )}
           </PixelPanel>
         </aside>
-
-        <ParchmentCard
-          title={activeId ? (conv.data?.conversation.title ?? 'Conversa') : 'Nova consulta'}
-          icon="wizard"
-          ribbon="violet"
-          className="flex min-h-[560px] min-w-0 flex-col"
-        >
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div
-              className="max-h-[58vh] min-h-[280px] flex-1 overflow-y-auto pr-1"
-              aria-live="polite"
-              aria-busy={send.isPending}
-            >
-              {activeId && conv.isLoading ? (
-                <LoadingState label="Abrindo o pergaminho…" />
-              ) : activeId && conv.isError ? (
-                <ErrorState message={errorMessage(conv.error)} onRetry={() => conv.refetch()} />
-              ) : empty ? (
-                <div className="flex flex-col items-center gap-4 py-4 text-center">
-                  <OracleSprite scale={3} />
-                  <p className="max-w-xl">
-                    <strong className="font-display text-lg">
-                      Saudações, {hero?.displayName ?? 'aventureiro'}!
-                    </strong>
-                    <br />
-                    Pergunte sobre conteúdos, estratégias de estudo ou como interpretar o edital
-                    {contest ? (
-                      <>
-                        {' '}
-                        de <strong>{contest.agency}</strong>
-                      </>
-                    ) : null}
-                    .
-                  </p>
-                  <ul className="grid w-full max-w-2xl gap-2 sm:grid-cols-2">
-                    {suggestions(contest).map((s) => (
-                      <li key={s.label}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 border-2 border-parchment-3 bg-[#fbf3de] px-3 py-2 text-left font-semibold hover:border-violet-dark hover:bg-[#f3ecff]"
-                          onClick={() => {
-                            setDraft(s.prompt);
-                            inputRef.current?.focus();
-                          }}
-                        >
-                          <PixelIcon name={s.icon} size={24} /> {s.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <ol className="flex flex-col gap-3">
-                  {messages.map((m) => (
-                    <Message key={m.id} m={m} hero={heroIcon} />
-                  ))}
-                  {pending ? (
-                    <>
-                      <Message
-                        m={{
-                          id: 'pending',
-                          role: 'user',
-                          content: pending,
-                          createdAt: new Date().toISOString(),
-                          truncated: false,
-                        }}
-                        hero={heroIcon}
-                      />
-                      <li className="flex items-center gap-2 text-violet-dark">
-                        <OracleSprite scale={1.5} />
-                        <span className="font-display animate-pulse motion-reduce:animate-none">
-                          O Oráculo consulta os astros…
-                        </span>
-                      </li>
-                    </>
-                  ) : null}
-                </ol>
-              )}
-              <div ref={listEnd} />
-            </div>
-
-            <form onSubmit={submit} className="mt-3 border-t-2 border-parchment-3 pt-3">
-              <label htmlFor="oracle-input" className="sr-only">
-                Sua pergunta ao Oráculo
-              </label>
-              <textarea
-                id="oracle-input"
-                ref={inputRef}
-                className="pixel-input min-h-[84px] w-full resize-y"
-                value={draft}
-                maxLength={ORACLE_MESSAGE_MAX}
-                placeholder="Escreva sua dúvida… (Enter envia, Shift+Enter quebra linha)"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={onKey}
-                disabled={send.isPending}
-              />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-ink-soft">
-                  {draft.length}/{ORACLE_MESSAGE_MAX} · Respostas geradas por IA podem conter erros: confira
-                  leis e o edital oficial. O Oráculo não revela respostas de avaliações.
-                </p>
-                <PixelButton
-                  type="submit"
-                  variant="ai"
-                  icon="star"
-                  loading={send.isPending}
-                  disabled={draft.trim().length < 2}
-                >
-                  Consultar
-                </PixelButton>
-              </div>
-            </form>
-          </div>
-        </ParchmentCard>
       </div>
+
+      {/* barra de mensagem (pena + campo + enviar), como no protótipo */}
+      <form
+        onSubmit={submit}
+        className="frame frame-sm frame-gold-night mt-4 flex items-end gap-2"
+        aria-label="Enviar pergunta ao Oráculo"
+      >
+        <span
+          className="hidden h-12 w-12 shrink-0 items-center justify-center border-2 border-outline bg-violet-dark sm:flex"
+          aria-hidden="true"
+        >
+          <PixelIcon name="quill" size={28} />
+        </span>
+        <label htmlFor="oracle-input" className="sr-only">
+          Sua pergunta ao Oráculo
+        </label>
+        <textarea
+          id="oracle-input"
+          ref={inputRef}
+          rows={2}
+          className="pixel-input min-h-[52px] flex-1 resize-y"
+          value={draft}
+          maxLength={ORACLE_MESSAGE_MAX}
+          placeholder="Digite sua pergunta, dúvida ou solicitação de estudo… (Enter envia)"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKey}
+          disabled={send.isPending}
+        />
+        <PixelButton
+          type="submit"
+          variant="primary"
+          size="lg"
+          icon="arrowright"
+          loading={send.isPending}
+          disabled={draft.trim().length < 2}
+          aria-label="Enviar"
+        >
+          Enviar
+        </PixelButton>
+      </form>
+      <p className="mt-1 text-xs text-muted">
+        {draft.length}/{ORACLE_MESSAGE_MAX} · Respostas geradas por IA podem conter erros: confira leis e o
+        edital oficial. O Oráculo não revela respostas de avaliações.
+      </p>
 
       <ConfirmDialog
         open={!!toDelete}

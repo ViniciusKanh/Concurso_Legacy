@@ -8,11 +8,13 @@ Plataforma web gamificada de preparação para concursos públicos brasileiros, 
 
 ![Tour pelo Concurso Legacy](docs/media/tour.gif)
 
-| Central da Jornada                                                     | Oráculo IA                                                     | Meu Herói                                                 |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
-| ![Central](docs/media/screens/desktop-01-central.png)                  | ![Oráculo](docs/media/screens/desktop-03-oraculo.png)          | ![Meu Herói](docs/media/screens/desktop-02-meu-heroi.png) |
-| **Configurações (Gemini)**                                             | **Meus Concursos**                                             | **Celular**                                               |
-| ![Configurações](docs/media/screens/desktop-06-admin-configuracao.png) | ![Concursos](docs/media/screens/desktop-04-meus-concursos.png) | ![Celular](docs/media/screens/mobile-01-central.png)      |
+| Central da Jornada                                                    | Arquivo Real (editais)                                             | Conferência do edital                                                   |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| ![Central](docs/media/screens/desktop-01-central.png)                 | ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png)    | ![Conferência](docs/media/screens/desktop-12-conferencia-do-edital.png) |
+| **Mapa da Jornada**                                                   | **Árvore de Habilidades**                                          | **Planejador**                                                          |
+| ![Mapa da Jornada](docs/media/screens/desktop-08-mapa-da-jornada.png) | ![Árvore](docs/media/screens/desktop-09-arvore-de-habilidades.png) | ![Planejador](docs/media/screens/desktop-10-planejador.png)             |
+| **Oráculo — Professor IA**                                            | **Observatório**                                                   | **Celular**                                                             |
+| ![Oráculo](docs/media/screens/desktop-03-oraculo.png)                 | ![Observatório](docs/media/screens/desktop-11-observatorio.png)    | ![Celular](docs/media/screens/mobile-08-mapa-da-jornada.png)            |
 
 > Imagens geradas automaticamente por `npm run docs:capture` com dados fictícios de demonstração.
 
@@ -74,6 +76,16 @@ Em **Painel Administrativo › Configuração do servidor › Inteligência arti
 3. Selecione um modelo e use **Testar este modelo** (faz uma geração mínima real, poucos tokens) e **Usar este modelo** para ativá-lo. O Oráculo passa a usar o modelo ativo imediatamente.
 
 Sem modelo escolhido, **Testar conexão** valida a chave listando os modelos. A escolha vale para o ambiente atual (local, preview ou produção).
+
+## Arquivo Real — importar e ler editais
+
+Em **Arquivo Real** (`/app/editais`) você envia o PDF do edital (até 30 MB) ou cola o link oficial. O PDF sobe em partes de 2 MB (limite de corpo da Vercel), é montado no servidor e enviado à File API do Gemini; o **Escriba** (prompt `escriba-v1`) devolve um JSON validado com banca, órgão, cargos, datas, etapas, pesos e o conteúdo programático, cada campo com página e trecho de origem.
+
+- Pergunta se o edital é **vigente** ou **anterior** (ex.: INSS, BB sem edital aberto). Para edital anterior a data da prova é opcional e não é gravada no concurso; o restante (programa, planejamento, aulas) funciona igual.
+- Etapas reais e retomáveis: envio → leitura → **conferência humana** (você corrige matérias, tópicos e metadados) → aprovação. Cancelar, reprocessar e excluir estão disponíveis.
+- Links passam por proteção contra SSRF (somente HTTPS público, sem IP privado, redirecionamentos verificados, assinatura `%PDF`).
+- Ao aprovar, o programa alimenta **Árvore de Habilidades**, **Planejador**, **Mapa da Jornada**, **Observatório** e o contexto do **Oráculo**.
+- Requer a migração `0006_arquivo_real` (`npm run db:migrate`) e uma chave Gemini válida.
 
 ## Oráculo IA
 
@@ -196,7 +208,7 @@ O deploy não passa pelo Actions: a integração Git da Vercel publica a cada pu
    O comando também cria a `SECRETS_ENCRYPTION_KEY` no seu `.env` (se faltar) e recifra com ela as chaves salvas no painel, para que funcionem igual no PC e na Vercel. Sem `--origin`, ele pergunta; pode deixar em branco e preencher depois.
 3. **Vercel:** _Add New › Project › Import_ o repositório do GitHub. O framework (Vite), o build (`npm run build`), a saída (`dist`) e a API (`api/index.ts`) já vêm do `vercel.json`. Em _Environment Variables_, use **Import .env** com o `.env.vercel` (marque Production e Preview). Node.js 22.x ou superior.
 4. **Deploy** e confira `https://SEU-PROJETO.vercel.app/api/health` → `{"status":"ok","database":"ok"}`.
-   Se aparecer **"configuração do servidor pendente"**, o `/api/health` lista as variáveis ausentes ou inválidas (só os nomes). Variáveis criadas ou alteradas **depois** de um deploy só valem após **Deployments › ⋯ › Redeploy**; confira também se foram marcadas para *Production*.
+   Se aparecer **"configuração do servidor pendente"**, o `/api/health` lista as variáveis ausentes ou inválidas (só os nomes). Variáveis criadas ou alteradas **depois** de um deploy só valem após **Deployments › ⋯ › Redeploy**; confira também se foram marcadas para _Production_.
 5. Entre com a sua conta de administrador (é o mesmo banco). Se mudar o domínio, atualize `APP_ORIGIN` e faça _Redeploy_.
 
 Não cadastre `AUTH_DEV_EMAIL_LOG` na Vercel. Nunca versione `.env` nem `.env.vercel` (já estão no `.gitignore`).

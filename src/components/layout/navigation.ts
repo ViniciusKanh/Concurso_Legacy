@@ -33,9 +33,6 @@ export const NAV: NavGroup[] = [
         label: 'Mapa da Jornada',
         to: '/app/jornada',
         icon: 'map',
-        release: 'v0.9',
-        description:
-          'Mapa com os marcos reais da sua preparação: edital, plano, estudo, revisões, simulados e prova.',
       },
       {
         label: 'Missões',
@@ -54,9 +51,6 @@ export const NAV: NavGroup[] = [
         label: 'Arquivo Real — Editais',
         to: '/app/editais',
         icon: 'scroll',
-        release: 'v0.2',
-        description:
-          'Upload do edital em PDF ou link oficial, leitura com Gemini e conferência humana com referência de páginas.',
       },
       {
         label: 'Inteligência de Bancas',
@@ -75,8 +69,6 @@ export const NAV: NavGroup[] = [
         label: 'Planejador de Estudos',
         to: '/app/planejador',
         icon: 'calendar',
-        release: 'v0.4',
-        description: 'Plano personalizado dentro da sua disponibilidade, com prévia e aprovação.',
       },
       {
         label: 'Academia Legacy',
@@ -141,8 +133,6 @@ export const NAV: NavGroup[] = [
         label: 'Observatório',
         to: '/app/desempenho',
         icon: 'chart',
-        release: 'v0.8',
-        description: 'Indicadores calculados a partir de eventos reais, com período e denominadores.',
       },
       { label: 'Meu Herói', to: '/app/heroi', icon: 'helmet' },
       {
@@ -150,9 +140,6 @@ export const NAV: NavGroup[] = [
         to: '/app/heroi/habilidades',
         sub: true,
         icon: 'tree',
-        release: 'v0.9',
-        description:
-          'Competências desbloqueadas por evidências de avaliação, sem bloquear conteúdo obrigatório.',
       },
       {
         label: 'Conquistas',

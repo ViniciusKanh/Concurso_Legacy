@@ -229,6 +229,8 @@ export async function getModel(
 export interface ChatTurn {
   role: 'user' | 'model';
   text: string;
+  /** Arquivos já enviados à File API (ex.: PDF do edital), anexados antes do texto. */
+  files?: Array<{ uri: string; mimeType: string }>;
 }
 
 export interface GenerateResult {
@@ -263,6 +265,7 @@ export async function generate(
     temperature?: number;
     timeoutMs?: number;
     retries?: number;
+    json?: boolean;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<GenerateResult> {
@@ -287,6 +290,7 @@ async function generateOnce(
     maxOutputTokens: number;
     temperature?: number;
     timeoutMs?: number;
+    json?: boolean;
   },
   fetchImpl: typeof fetch,
 ): Promise<GenerateResult> {
@@ -300,10 +304,17 @@ async function generateOnce(
         ...(input.systemInstruction
           ? { systemInstruction: { parts: [{ text: input.systemInstruction }] } }
           : {}),
-        contents: input.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+        contents: input.turns.map((t) => ({
+          role: t.role,
+          parts: [
+            ...(t.files ?? []).map((f) => ({ fileData: { mimeType: f.mimeType, fileUri: f.uri } })),
+            { text: t.text },
+          ],
+        })),
         generationConfig: {
           maxOutputTokens: input.maxOutputTokens,
           ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
+          ...(input.json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
     },
@@ -352,4 +363,105 @@ export function generateText(
   fetchImpl: typeof fetch = fetch,
 ): Promise<GenerateResult> {
   return generate(key, model, { turns: [{ role: 'user', text: prompt }], maxOutputTokens }, fetchImpl);
+}
+
+// ---------- File API (documentos grandes, guardados pelo Google por 48 h) ----------
+const UPLOAD_BASE = 'https://generativelanguage.googleapis.com/upload/v1beta/files';
+
+export interface UploadedFile {
+  name: string;
+  uri: string;
+  mimeType: string;
+}
+
+/**
+ * Envia um arquivo pelo protocolo retomável da File API em uma única etapa (start + upload/finalize)
+ * e aguarda o processamento terminar (estado ACTIVE). A chave vai só no cabeçalho.
+ */
+export async function uploadFile(
+  key: string | null,
+  bytes: Uint8Array,
+  mimeType: string,
+  displayName: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<UploadedFile> {
+  if (!key)
+    throw new GeminiError(
+      'not_configured',
+      'Chave da Gemini não configurada (cadastre no Painel Administrativo).',
+    );
+  let start: Response;
+  try {
+    start = await fetchImpl(UPLOAD_BASE, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': key,
+        'X-Goog-Upload-Protocol': 'resumable',
+        'X-Goog-Upload-Command': 'start',
+        'X-Goog-Upload-Header-Content-Length': String(bytes.byteLength),
+        'X-Goog-Upload-Header-Content-Type': mimeType,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ file: { display_name: displayName.slice(0, 120) } }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    throw new GeminiError('network', 'Não foi possível contatar a File API da Gemini.');
+  }
+  if (!start.ok)
+    throw mapGoogleError(start.status, (await start.json().catch(() => null)) as GoogleErrorBody | null, key);
+  const uploadUrl = start.headers.get('x-goog-upload-url');
+  if (!uploadUrl) throw new GeminiError('upstream', 'A File API não retornou o endereço de envio.');
+  let done: Response;
+  try {
+    done = await fetchImpl(uploadUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Length': String(bytes.byteLength),
+        'X-Goog-Upload-Offset': '0',
+        'X-Goog-Upload-Command': 'upload, finalize',
+      },
+      body: bytes as unknown as BodyInit,
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new GeminiError('network', 'Falha ao enviar o arquivo para a Gemini (rede ou tempo esgotado).');
+  }
+  if (!done.ok)
+    throw mapGoogleError(done.status, (await done.json().catch(() => null)) as GoogleErrorBody | null, key);
+  const info = (
+    (await done.json()) as { file?: { name?: string; uri?: string; mimeType?: string; state?: string } }
+  ).file;
+  if (!info?.name || !info.uri) throw new GeminiError('upstream', 'Resposta inesperada da File API.');
+  let state = info.state ?? 'ACTIVE';
+  for (let i = 0; state === 'PROCESSING' && i < 30; i++) {
+    await new Promise((r) => setTimeout(r, uploadPoll.ms));
+    const st = (await call(key, info.name, { method: 'GET' }, fetchImpl)) as { state?: string };
+    state = st.state ?? 'ACTIVE';
+  }
+  if (state === 'FAILED')
+    throw new GeminiError(
+      'bad_request',
+      'A Gemini não conseguiu processar este PDF (arquivo corrompido ou protegido?).',
+    );
+  if (state === 'PROCESSING')
+    throw new GeminiError(
+      'upstream',
+      'O PDF ainda está sendo processado pela Gemini. Tente novamente em instantes.',
+    );
+  return { name: info.name, uri: info.uri, mimeType: info.mimeType ?? mimeType };
+}
+/** Intervalo de verificação do processamento (substituível nos testes). */
+export const uploadPoll = { ms: 2000 };
+
+/** Remove o arquivo da File API (melhor esforço; ele expira sozinho em 48 h). */
+export async function deleteFile(
+  key: string | null,
+  name: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  if (!key || !/^files\/[a-z0-9-]+$/i.test(name)) return;
+  await fetchImpl(`${BASE}/${name}`, { method: 'DELETE', headers: { 'x-goog-api-key': key } }).catch(
+    () => undefined,
+  );
 }

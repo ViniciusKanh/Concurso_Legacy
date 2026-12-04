@@ -33,6 +33,15 @@ import {
 } from '../services/lab.js';
 import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
 import * as oracle from '../services/oracle.js';
+import * as editaisSvc from '../services/editais.js';
+import { getJourney, getObservatory } from '../services/journey.js';
+import {
+  EDITAL_CHUNK_BYTES,
+  editalApproveSchema,
+  editalCreateSchema,
+  editalLinkSchema,
+} from '../../shared/schemas/edital.js';
+import { z as zod } from 'zod';
 import { oracleSendSchema } from '../../shared/schemas/oracle.js';
 import {
   geminiConfigTestSchema,
@@ -79,6 +88,8 @@ interface Route {
   auth: boolean;
   /** Corpo binário (ex.: imagem) com limite próprio, em vez de JSON. */
   rawMaxBytes?: number;
+  /** Limite próprio para corpo JSON maior que o padrão (ex.: conferência do edital). */
+  jsonMaxBytes?: number;
   handler: Handler;
 }
 
@@ -86,7 +97,7 @@ const routes: Route[] = [];
 function route(
   method: string,
   path: string,
-  opts: { auth: boolean; rawMaxBytes?: number },
+  opts: { auth: boolean; rawMaxBytes?: number; jsonMaxBytes?: number },
   handler: Handler,
 ) {
   const keys: string[] = [];
@@ -98,7 +109,15 @@ function route(
       }) +
       '/?$',
   );
-  routes.push({ method, pattern, keys, auth: opts.auth, rawMaxBytes: opts.rawMaxBytes, handler });
+  routes.push({
+    method,
+    pattern,
+    keys,
+    auth: opts.auth,
+    rawMaxBytes: opts.rawMaxBytes,
+    jsonMaxBytes: opts.jsonMaxBytes,
+    handler,
+  });
 }
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
@@ -345,6 +364,85 @@ route('DELETE', '/api/admin/secrets/:name', { auth: true }, async ({ ctx, db, se
 });
 
 // ---------- Laboratório de APIs (admin) ----------
+// ---------- Arquivo Real (editais) ----------
+route('GET', '/api/editais', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await editaisSvc.listEditais(db, requireUser(session).id)),
+);
+route('POST', '/api/editais', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `edital-create:${user.id}`, 20, 3600);
+  return ok(ctx, await editaisSvc.createUpload(db, user.id, parse(editalCreateSchema, body)), 201);
+});
+route('POST', '/api/editais/link', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `edital-link:${user.id}`, 10, 3600);
+  return ok(ctx, await editaisSvc.createFromLink(db, user.id, parse(editalLinkSchema, body)), 201);
+});
+route('GET', '/api/editais/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await editaisSvc.getEdital(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route(
+  'PUT',
+  '/api/editais/:id/chunks/:idx',
+  { auth: true, rawMaxBytes: EDITAL_CHUNK_BYTES },
+  async ({ ctx, db, session, params, body }) => {
+    const user = requireUser(session);
+    await consumeRateLimit(db, `edital-chunk:${user.id}`, 300, 3600);
+    const idx = Number(params.idx);
+    return ok(ctx, await editaisSvc.putChunk(db, user.id, paramId(params, 'id'), idx, body as Uint8Array));
+  },
+);
+route('POST', '/api/editais/:id/finalize', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await editaisSvc.finalizeUpload(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('POST', '/api/editais/:id/extract', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `edital-extract:${user.id}`, 10, 3600);
+  return ok(ctx, await editaisSvc.extractEdital(db, user.id, paramId(params, 'id')));
+});
+route(
+  'PUT',
+  '/api/editais/:id/review',
+  { auth: true, jsonMaxBytes: 1024 * 1024 },
+  async ({ ctx, db, session, params, body }) =>
+    ok(ctx, await editaisSvc.saveReview(db, requireUser(session).id, paramId(params, 'id'), body)),
+);
+route('PUT', '/api/editais/:id/kind', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const { isCurrent } = parse(zod.object({ isCurrent: zod.boolean() }), body);
+  return ok(
+    ctx,
+    await editaisSvc.setEditalKind(db, requireUser(session).id, paramId(params, 'id'), isCurrent),
+  );
+});
+route('POST', '/api/editais/:id/approve', { auth: true }, async ({ ctx, db, session, params, body }) =>
+  ok(
+    ctx,
+    await editaisSvc.approveEdital(
+      db,
+      requireUser(session).id,
+      paramId(params, 'id'),
+      parse(editalApproveSchema, body),
+    ),
+  ),
+);
+route('POST', '/api/editais/:id/cancel', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await editaisSvc.cancelEdital(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('DELETE', '/api/editais/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await editaisSvc.deleteEdital(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('GET', '/api/journey', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getJourney(db, requireUser(session).id)),
+);
+route('GET', '/api/observatory', { auth: true }, async ({ ctx, db, session, request }) => {
+  const raw = Number(new URL(request.url).searchParams.get('days') ?? '30');
+  const days = [7, 30, 90].includes(raw) ? raw : 30;
+  return ok(ctx, await getObservatory(db, requireUser(session).id, days));
+});
+route('GET', '/api/syllabus', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await editaisSvc.getSyllabus(db, requireUser(session).id)),
+);
+
 // ---------- Oráculo (Mentor) ----------
 route('GET', '/api/oracle/status', { auth: true }, async ({ ctx, db, session }) => {
   requireUser(session);
@@ -405,14 +503,15 @@ async function readRawBody(request: Request, max: number): Promise<Uint8Array> {
   return buf;
 }
 
-async function readJsonBody(request: Request): Promise<unknown> {
+async function readJsonBody(request: Request, max: number): Promise<unknown> {
   const m = request.method.toUpperCase();
   if (m === 'GET' || m === 'HEAD') return undefined;
   const len = Number(request.headers.get('content-length') ?? '0');
-  if (len > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
+  if (len > max) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
   const text = await request.text();
+  if (text.length > max) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
   if (!text) return {};
-  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
+  if (text.length > max) throw new HttpError(413, 'payload_too_large', 'Requisição muito grande.');
   const ct = request.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) throw new HttpError(415, 'unsupported_media_type', 'Envie JSON.');
   try {
@@ -459,7 +558,7 @@ export async function handleApiRequest(request: Request): Promise<Response> {
     matched.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1]!)));
     const body = matched.rawMaxBytes
       ? await readRawBody(request, matched.rawMaxBytes)
-      : await readJsonBody(request);
+      : await readJsonBody(request, matched.jsonMaxBytes ?? MAX_BODY_BYTES);
     return await matched.handler({
       request,
       ctx,

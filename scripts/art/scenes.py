@@ -640,9 +640,218 @@ def login_scene():
             cv.put(x, y, rnd.choice(['#f7c97f', '#e9b95e', '#ffffff', '#d96c68', '#a48cd9']))
     return cv.img
 
+JOURNEY_STOPS = [
+    # (chave, x, y) — pontos do caminho, do início (sul) à aprovação (norte), em pixels da cena 480×270
+    ('edital', 330, 236),
+    ('plano', 236, 222),
+    ('fundamentos', 120, 208),
+    ('disciplinas', 168, 160),
+    ('questoes', 300, 168),
+    ('revisoes', 236, 128),
+    ('simulados', 118, 98),
+    ('reta_final', 360, 86),
+    ('aprovacao', 240, 46),
+]
+
+
+def journey_map():
+    """Mapa da Jornada (480×270): ilha com caminho pontilhado e marcos de cada etapa da preparação."""
+    import math
+    W2, H2 = 480, 270
+    cv = Canvas(W2, H2)
+    # mar com ondas
+    for y in range(H2):
+        for x in range(W2):
+            c = '#2c5fb3' if (x // 3 + y // 2) % 9 else '#4f8ae0'
+            if (x * 3 + y * 7) % 53 == 0:
+                c = '#a8d2ff'
+            cv.put(x, y, c)
+    # ilha (forma orgânica)
+    poly = Image.new('L', (W2, H2), 0)
+    pts = []
+    for a in range(0, 360, 6):
+        r = math.radians(a)
+        rad = 1 + 0.08 * math.sin(r * 3 + 1) + 0.05 * math.sin(r * 7 + 2)
+        pts.append((240 + math.cos(r) * 228 * rad, 148 + math.sin(r) * 122 * rad))
+    ImageDraw.Draw(poly).polygon(pts, fill=255)
+    pm = poly.load()
+    rnd = random.Random(101)
+    for y in range(H2):
+        for x in range(W2):
+            if pm[x, y]:
+                edge = not (pm[min(W2 - 1, x + 3), y] and pm[max(0, x - 3), y] and pm[x, min(H2 - 1, y + 3)] and pm[x, max(0, y - 3)])
+                if edge:
+                    cv.put(x, y, '#e8d29a')
+                else:
+                    cv.put(x, y, '#5fa863' if (x * 5 + y * 3) % 17 else '#4e9a62')
+    # falésias ao sul
+    for x in range(W2):
+        for y in range(H2 - 1, 0, -1):
+            if pm[x, y]:
+                for k in range(1, 5):
+                    if y + k < H2 and not pm[x, y + k]:
+                        cv.put(x, y + k, '#7a6a8a' if k < 3 else '#564e74')
+                break
+    # montanhas ao norte/leste
+    for (mx, my, w, h, c1, c2) in [(400, 70, 46, 40, '#6d6487', '#8a82a6'), (440, 100, 34, 30, '#564e74', '#8a82a6'), (330, 60, 30, 28, '#6d6487', '#9e97bb'), (60, 74, 34, 30, '#6d6487', '#9e97bb')]:
+        for i in range(h):
+            half = int(w * (i / h) / 2)
+            cv.hline(mx - half, mx, my - h + i, c2)
+            cv.hline(mx + 1, mx + half, my - h + i, c1)
+        for i in range(6):
+            half = int(w * (i / h) / 2)
+            cv.hline(mx - half, mx + half, my - h + i, '#f3f0ff')
+    # rio do norte ao sul
+    for t in range(0, 400):
+        u = t / 400
+        x = int(420 - 160 * u + 22 * math.sin(u * 7))
+        y = int(40 + 200 * u)
+        for k in range(-2, 3):
+            if pm[min(W2 - 1, max(0, x + k)), y]:
+                cv.put(x + k, y, '#6ea5e3' if (x + y + k) % 4 else '#a8d2ff')
+    # florestas
+    rnd = random.Random(7)
+    for _ in range(170):
+        x, y = rnd.randrange(30, 450), rnd.randrange(40, 250)
+        if pm[x, y] and all(abs(x - sx) > 26 or abs(y - sy) > 20 for _, sx, sy in JOURNEY_STOPS):
+            pine(cv, x, y, rnd.randint(7, 11), '#183a2b', '#22513a', '#3d7d55')
+    # caminho pontilhado entre as paradas
+    stops = JOURNEY_STOPS
+    for (a, b) in zip(stops, stops[1:]):
+        (_, x0, y0), (_, x1, y1) = a, b
+        steps = int(max(abs(x1 - x0), abs(y1 - y0)))
+        for i in range(0, steps, 5):
+            t = i / steps
+            x = x0 + (x1 - x0) * t + 6 * math.sin(t * math.pi)
+            y = y0 + (y1 - y0) * t
+            cv.disc(x, y, 1.6, '#f3e7c9')
+            cv.put(int(x) + 1, int(y) + 1, '#b08a52')
+    # marcos (pequenas construções) em cada parada, desenhados um pouco acima do ponto
+    def house(x, y, roof='#d96c68'):
+        cv.rect(x - 4, y - 4, x + 4, y + 2, '#e7d6ae'); cv.rect(x + 3, y - 4, x + 4, y + 2, '#b8a070')
+        for i in range(5):
+            cv.hline(x - 5 + i, x + 5 - i, y - 5 - i, roof)
+        cv.rect(x - 1, y - 1, x, y + 2, '#4a2f22')
+    def mill(x, y):
+        house(x, y, '#9c3b3b')
+        for k in range(-7, 8):
+            cv.put(x + k, y - 9 + k // 2, '#e7d6ae'); cv.put(x + k, y - 9 - k // 2, '#e7d6ae')
+    lm = {s[0]: (s[1], s[2]) for s in stops}
+    x, y = lm['edital']; house(x - 12, y - 8); mill(x + 12, y - 10); house(x + 2, y - 14, '#75a9df')
+    x, y = lm['plano']
+    cv.rect(x - 9, y - 22, x + 9, y - 6, '#8a82a6'); cv.rect(x - 5, y - 18, x + 5, y - 6, '#00e5ff'); cv.rect(x - 3, y - 16, x + 3, y - 6, '#9cf3ff')
+    for i in range(9): cv.hline(x - 9 + i // 2, x + 9 - i // 2, y - 23 - i // 3, '#6d6487')
+    x, y = lm['fundamentos']; tower(cv, x - 14, y - 26, x - 6, y - 8); tower(cv, x - 4, y - 32, x + 6, y - 8, roof='#3f6fa8'); tower(cv, x + 8, y - 24, x + 15, y - 8)
+    x, y = lm['disciplinas']; tower(cv, x - 8, y - 26, x + 2, y - 8, roof='#6b4fb0'); tower(cv, x + 4, y - 20, x + 11, y - 8, roof='#6b4fb0')
+    x, y = lm['questoes']
+    cv.rect(x - 10, y - 18, x + 10, y - 8, '#9e97bb'); cv.rect(x - 2, y - 26, x + 2, y - 18, '#9e97bb')
+    for i in range(4): cv.hline(x - 3 + i, x + 3 - i, y - 27 - i, '#3f6fa8')
+    x, y = lm['revisoes']
+    cv.rect(x - 14, y - 16, x + 14, y - 6, '#e7d6ae'); cv.disc(x, y - 18, 9, '#3f6fa8', 7); cv.disc(x - 2, y - 20, 4, '#75a9df', 3)
+    for cx in range(x - 12, x + 13, 6): cv.vline(cx, y - 15, y - 7, '#b8a070')
+    x, y = lm['simulados']
+    for k in range(0, 26):
+        cv.vline(x - 13 + k, y - 18 + abs(13 - k) // 4, y - 6, '#c9a46a' if k % 3 else '#8a6a3a')
+    cv.disc(x, y - 12, 7, '#6b4530', 4)
+    x, y = lm['reta_final']
+    for i in range(22):
+        half = int(16 * (i / 22))
+        cv.hline(x - half, x + half, y - 30 + i, '#3a3060')
+    tower(cv, x - 4, y - 34, x + 4, y - 12, wall='#5a4f7a', shade='#3a3060', roof='#9c3b3b', roof_d='#7a2a2a', win='#ff6b3d')
+    x, y = lm['aprovacao']
+    tower(cv, x - 22, y - 26, x - 12, y - 4); tower(cv, x + 12, y - 26, x + 22, y - 4)
+    tower(cv, x - 7, y - 36, x + 7, y - 4, flagc='#e9b95e')
+    cv.rect(x - 12, y - 16, x + 12, y - 4, '#c9c3dc'); cv.rect(x - 2, y - 10, x + 2, y - 4, '#5b3b2a')
+    # barco e nuvens
+    cv.rect(430, 236, 452, 240, '#6b4530'); cv.vline(440, 222, 236, '#4a2f22'); cv.rect(441, 223, 449, 233, '#f3f0ff')
+    for cx, cy in [(40, 30), (150, 18), (440, 160), (20, 200)]:
+        cv.disc(cx, cy, 10, '#f3f0ff', 4); cv.disc(cx + 9, cy - 2, 7, '#ffffff', 4)
+    return cv.img
+
+
+def skill_tree_bg():
+    """Fundo da Árvore de Habilidades (320×240): árvore ancestral de copa lilás em floresta noturna."""
+    import math
+    W2, H2 = 320, 240
+    cv = Canvas(W2, H2)
+    dither_sky(cv, ['#10142c', '#161c3c', '#1d244c', '#252d5a', '#2d3566'], 0, H2 - 1)
+    rnd = random.Random(31)
+    for _ in range(60):
+        cv.put(rnd.randrange(W2), rnd.randrange(0, 60), '#c9c3ff')
+    for x in range(0, W2, 9):
+        pine(cv, x + rnd.randint(0, 4), 238, rnd.randint(36, 70), '#0f1628', '#152036', None)
+    for x in range(4, W2, 13):
+        pine(cv, x + rnd.randint(0, 5), 238, rnd.randint(20, 34), '#14203a', '#1b2a48', None)
+    # galhos (antes da copa, para ficarem por baixo)
+    def limb(x0, y0, ang, ln, w):
+        for i in range(ln):
+            t = i / ln
+            x = x0 + math.cos(ang) * i
+            y = y0 - math.sin(ang) * i - 10 * t * t
+            ww = max(1, int(w * (1 - t * 0.7)))
+            cv.rect(int(x) - ww, int(y) - ww, int(x) + ww, int(y) + ww, '#4a2f22')
+            cv.put(int(x) - ww, int(y), '#6b4530')
+    for ang, ln in [(2.5, 70), (0.64, 70), (2.0, 55), (1.14, 55), (1.57, 40)]:
+        limb(160, 118, ang, ln, 5)
+    # copa em camadas: sombra, corpo, brilho e contorno
+    blobs = []
+    for _ in range(70):
+        ang = rnd.uniform(0, math.pi)
+        rad = rnd.uniform(0, 1) ** 0.6
+        cx = 160 + math.cos(ang) * 118 * rad
+        cy = 92 - math.sin(ang) * 66 * rad + rnd.uniform(-10, 10)
+        blobs.append((cx, cy, rnd.uniform(9, 17)))
+    canopy = Canvas(W2, H2)
+    for cx, cy, r in blobs:
+        canopy.disc(cx, cy + 3, r, '#3e2a78')
+    for cx, cy, r in blobs:
+        canopy.disc(cx, cy, r - 1, '#5d42a6')
+    for cx, cy, r in blobs:
+        canopy.disc(cx - r * 0.25, cy - r * 0.3, r * 0.55, '#7d5fc8')
+    for cx, cy, r in blobs[::3]:
+        canopy.disc(cx - r * 0.35, cy - r * 0.45, r * 0.25, '#a48cd9')
+    cp = canopy.img.load()
+    for y in range(H2):
+        for x in range(W2):
+            c = cp[x, y]
+            if c[3]:
+                cv.put(x, y, c)
+            elif any(0 <= x + dx < W2 and 0 <= y + dy < H2 and cp[x + dx, y + dy][3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                cv.put(x, y, '#1b1530')
+    for _ in range(200):
+        x, y = rnd.randrange(W2), rnd.randrange(H2)
+        if cp[x, y][3]:
+            cv.put(x, y, rnd.choice(['#e9b0e0', '#f6d3ef', '#cbb8f2']))
+    # tronco afunilado e levemente curvo, com raízes
+    for y in range(104, 232):
+        t = (y - 104) / 128
+        w = 9 + int(t * 12) + (int((t - 0.82) * 90) if t > 0.82 else 0)
+        cx = 160 + int(4 * math.sin(t * 3.0))
+        for x in range(cx - w, cx + w + 1):
+            rel = (x - (cx - w)) / (2 * w + 1)
+            c = '#7a4f33' if rel < 0.28 else ('#3a2418' if rel > 0.74 else '#5a3a28')
+            if (x * 7 + y * 3) % 19 == 0:
+                c = '#3a2418'
+            cv.put(x, y, c)
+        cv.put(cx - w - 1, y, '#1b1530'); cv.put(cx + w + 1, y, '#1b1530')
+    for (dx, ln) in [(-1, 46), (1, 46), (-0.55, 30), (0.55, 30)]:
+        for i in range(ln):
+            x = int(160 + dx * (22 + i)); y = int(224 + i * 0.16)
+            cv.rect(x - 2, y, x + 2, y + 3, '#4a2f22'); cv.put(x, y, '#6b4530')
+    # chão, pedra e vagalumes
+    for y in range(232, H2):
+        for x in range(W2):
+            cv.put(x, y, '#1f3a2a' if (x + y) % 5 else '#2a4a35')
+    cv.disc(205, 232, 8, '#6d6487', 5); cv.disc(203, 230, 4, '#8a82a6', 2)
+    for _ in range(50):
+        x, y = rnd.randrange(W2), rnd.randrange(30, 228)
+        cv.put(x, y, '#ffe29a'); cv.put(x + 1, y, '#ffd46b')
+    return cv.img
 
 if __name__ == '__main__':
     login_scene().save(OUT / 'login-scene.png', optimize=True)
+    journey_map().save(OUT / 'journey-map.png', optimize=True)
+    skill_tree_bg().save(OUT / 'skill-tree.png', optimize=True)
     landscape().save(OUT / 'hud-landscape.png', optimize=True)
     library().save(OUT / 'hud-library.png', optimize=True)
     stone_tile().save(OUT / 'stone-tile.png', optimize=True)
@@ -653,5 +862,6 @@ if __name__ == '__main__':
     (OUT / 'anchors.json').write_text(json.dumps({
         'landscape': {'heroCenterX': 326, 'heroBase': 28},
         'library': {'heroCenterX': 205, 'heroBase': 50},
+        'journey': {'width': 480, 'height': 270, 'stops': {k: [x, y] for k, x, y in JOURNEY_STOPS}},
     }, indent=2) + '\n')
     print('cenas geradas em', OUT)

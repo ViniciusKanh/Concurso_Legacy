@@ -57,3 +57,16 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Decisão:** o Oráculo sai da v0.7 para uma primeira versão funcional: chat com Gemini no servidor, histórico persistido (`oracle_conversations`, `oracle_messages`, migração `0005`), modelo ativo escolhido no Laboratório, contexto mínimo do candidato (nome, concurso principal, disponibilidade) tratado como dados na instrução de sistema, prompt versionado (`mentor-v1`), limites de 6 mensagens/min e 100/dia por usuário, registro em `ai_usage`, conversas incluídas em exportação e exclusão de conta.
 - **Ainda não inclui:** contexto de aulas/edital (dependem de v0.2–v0.5), citação de fontes verificadas, streaming e bloqueio automático durante avaliações (não há avaliações formais ainda; a regra está na instrução de sistema e será reforçada no servidor quando a Arena existir).
 - **Renderização:** respostas exibidas por um renderizador Markdown próprio que gera somente elementos React (sem `dangerouslySetInnerHTML`, sem HTML, imagens ou links clicáveis).
+
+## D015 — Arquivo Real: upload em partes, File API do Gemini e edital vigente/anterior
+
+- **Data:** 03/12/2026 · **Autor:** Vinicius.
+- **Decisão:** PDF de até 30 MB enviado em partes de 2 MB gravadas no Turso (`edital_chunks`), montado no servidor e enviado à File API do Gemini; extração estruturada (`escriba-v1`) validada por Zod com página e trecho por campo. Execução por etapas idempotentes disparadas pelo cliente (claim atômico, expiração de 6 min), sem temporizadores falsos. Importação por link com proteção SSRF.
+- **Vigente x anterior:** o usuário informa se o edital está aberto. Edital anterior é aceito para preparar a jornada; a data da prova fica opcional e só é gravada no concurso quando o edital é vigente. Planejamento, aulas e demais telas usam o programa da mesma forma.
+- **Conferência humana obrigatória:** nada vira programa (`syllabus_subjects`, `syllabus_topics`) sem aprovação. Partes do PDF são apagadas após aprovação. Migração `0006`.
+
+## D016 — Telas dos protótipos com dados reais
+
+- **Data:** 03/12/2026 · **Autor:** Vinicius.
+- **Decisão:** Mapa da Jornada, Árvore de Habilidades, Planejador, Observatório e Oráculo — Professor IA seguem a composição dos protótipos com arte pixel original gerada por `scripts/art/scenes.py`, mas exibem somente dados persistidos (programa aprovado, disponibilidade, uso do Oráculo, sequência de estudo). Sem edital aprovado, mostram estados vazios honestos. Domínio por tópico, aulas e avaliações aparecem como "ainda não disponível" até as versões correspondentes.
+- **Planejador:** distribuição determinística dos tópicos pela disponibilidade semanal, sem ultrapassá-la; ainda não persiste plano aprovado (previsto para v0.4).

@@ -50,10 +50,23 @@ test('cadastro → onboarding → Central → concurso → logout → login', as
 
   // Oráculo: abre pela navegação; mostra o chat (IA configurada) ou o estado honesto de indisponível.
   await page.goto('/app/oraculo');
-  await expect(page.getByRole('heading', { name: 'Oráculo IA', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Oráculo/, level: 1 })).toBeVisible();
   await expect(
-    page.getByText('O Oráculo está adormecido').or(page.getByRole('button', { name: 'Consultar' })),
+    page.getByText('O Oráculo está adormecido').or(page.getByRole('button', { name: 'Enviar' })),
   ).toBeVisible();
+
+  // Telas novas abrem com estados vazios honestos para uma conta sem edital.
+  await page.goto('/app/editais');
+  await expect(page.getByRole('heading', { name: 'Arquivo Real — Editais', level: 1 })).toBeVisible();
+  await expect(page.getByText('Nenhum edital importado')).toBeVisible();
+  await page.goto('/app/heroi/habilidades');
+  await expect(page.getByText('A árvore ainda não brotou')).toBeVisible();
+  await page.goto('/app/planejador');
+  await expect(page.getByText(/Falta o programa do edital|Falta a sua disponibilidade/)).toBeVisible();
+  await page.goto('/app/jornada');
+  await expect(page.getByRole('button', { name: /Análise do Edital: Em andamento/ })).toBeVisible();
+  await page.goto('/app/desempenho');
+  await expect(page.getByRole('heading', { name: 'Observatório de Desempenho', level: 1 })).toBeVisible();
 
   await page.goto('/app/configuracoes');
   await page.getByRole('tab', { name: 'Privacidade e conta' }).click();

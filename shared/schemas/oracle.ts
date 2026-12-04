@@ -5,6 +5,8 @@ export const ORACLE_MESSAGE_MAX = 2000;
 
 export const oracleSendSchema = z.object({
   conversationId: idSchema.optional(),
+  /** Disciplina do programa aprovado em foco (contexto ativo). */
+  subjectId: idSchema.optional(),
   content: z
     .string({ error: 'Escreva sua pergunta.' })
     .trim()

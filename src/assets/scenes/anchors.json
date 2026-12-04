@@ -6,5 +6,20 @@
   "library": {
     "heroCenterX": 205,
     "heroBase": 50
+  },
+  "journey": {
+    "width": 480,
+    "height": 270,
+    "stops": {
+      "edital": [330, 236],
+      "plano": [236, 222],
+      "fundamentos": [120, 208],
+      "disciplinas": [168, 160],
+      "questoes": [300, 168],
+      "revisoes": [236, 128],
+      "simulados": [118, 98],
+      "reta_final": [360, 86],
+      "aprovacao": [240, 46]
+    }
   }
 }

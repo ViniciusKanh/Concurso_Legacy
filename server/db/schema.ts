@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 /** Timestamps em ISO-8601 UTC gerados no servidor. Datas civis (prova) em AAAA-MM-DD sem fuso. */
 const createdAt = () =>
@@ -294,4 +303,93 @@ export const oracleMessages = sqliteTable(
     createdAt: text('created_at').notNull(),
   },
   (t) => [index('oracle_msg_conv_idx').on(t.conversationId, t.createdAt)],
+);
+
+/**
+ * Arquivo Real: editais importados (PDF ou link), com processamento em etapas retomáveis.
+ * O arquivo fica em edital_chunks até a aprovação (armazenamento privado no próprio banco).
+ */
+export const editais = sqliteTable(
+  'editais',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    positionId: text('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    source: text('source', { enum: ['upload', 'link'] }).notNull(),
+    sourceUrl: text('source_url'),
+    fileName: text('file_name').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    totalChunks: integer('total_chunks').notNull(),
+    status: text('status', {
+      enum: ['uploading', 'ready', 'extracting', 'review', 'approved', 'failed', 'canceled'],
+    }).notNull(),
+    /** true = edital vigente (concurso aberto); false = edital anterior usado como referência. */
+    isCurrent: integer('is_current', { mode: 'boolean' }).notNull(),
+    positionHint: text('position_hint'),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    extractionJson: text('extraction_json'),
+    reviewedAt: text('reviewed_at'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    extractStartedAt: text('extract_started_at'),
+    approvedAt: text('approved_at'),
+    approvedPositionIndex: integer('approved_position_index'),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('editais_owner_idx').on(t.ownerId, t.createdAt),
+    index('editais_position_idx').on(t.positionId),
+  ],
+);
+
+export const editalChunks = sqliteTable(
+  'edital_chunks',
+  {
+    editalId: text('edital_id')
+      .notNull()
+      .references(() => editais.id, { onDelete: 'cascade' }),
+    idx: integer('idx').notNull(),
+    data: blob('data', { mode: 'buffer' }).notNull(),
+    bytes: integer('bytes').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.editalId, t.idx] })],
+);
+
+/** Conteúdo programático aprovado do cargo (base para planejamento, árvore e cursos). */
+export const syllabusSubjects = sqliteTable(
+  'syllabus_subjects',
+  {
+    id: text('id').primaryKey(),
+    positionId: text('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    editalId: text('edital_id').references(() => editais.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    weight: real('weight'),
+    questions: integer('questions'),
+    page: integer('page'),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (t) => [index('syllabus_subjects_position_idx').on(t.positionId, t.sortOrder)],
+);
+
+export const syllabusTopics = sqliteTable(
+  'syllabus_topics',
+  {
+    id: text('id').primaryKey(),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    page: integer('page'),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (t) => [index('syllabus_topics_subject_idx').on(t.subjectId, t.sortOrder)],
 );

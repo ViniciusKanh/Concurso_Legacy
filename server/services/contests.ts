@@ -83,7 +83,7 @@ export async function createContest(db: Db, userId: string, input: CreateInput):
 }
 
 /** Verifica posse via recurso pai (contest.owner_id) — proteção contra IDOR. */
-async function findOwnedPosition(db: Db, userId: string, positionId: string) {
+export async function findOwnedPosition(db: Db, userId: string, positionId: string) {
   const rows = await db
     .select({ positionId: positions.id, contestId: contests.id, status: contests.status })
     .from(positions)
