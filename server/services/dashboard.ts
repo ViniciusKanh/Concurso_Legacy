@@ -1,28 +1,27 @@
-import { and, desc, eq, sum } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, sum } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { achievements, editais, userAchievements, users, xpEvents } from '../db/schema.js';
+import {
+  achievements,
+  attemptAnswers,
+  attempts,
+  courseSubjects,
+  editais,
+  lessonProgress,
+  lessons,
+  progressEvents,
+  userAchievements,
+  users,
+  xpEvents,
+} from '../db/schema.js';
+import { getWallet } from './rewards.js';
 import { getSyllabus } from './editais.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
 import type { DashboardDto } from '../../shared/api.js';
 import { levelProgress, titleForLevel } from '../../shared/domain/progression.js';
 
-/** Data civil de hoje no fuso do usuário (AAAA-MM-DD). */
-export function todayInTimezone(tz: string, now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-  return parts; // en-CA já usa AAAA-MM-DD
-}
-
-export function daysBetweenCivil(from: string, to: string): number {
-  const a = Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10));
-  const b = Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10));
-  return Math.round((b - a) / 86_400_000);
-}
+export { todayInTimezone, daysBetweenCivil } from './time.js';
+import { todayInTimezone, daysBetweenCivil } from './time.js';
 
 export async function getDashboard(db: Db, userId: string, now = new Date()): Promise<DashboardDto> {
   const profile = await getProfile(db, userId);
@@ -71,6 +70,16 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
   const subjectsCount = syllabus?.subjects.length ?? 0;
   const topicsCount = syllabus?.subjects.reduce((a, s) => a + s.topics.length, 0) ?? 0;
 
+  const wallet = await getWallet(db, userId);
+  const courseReady =
+    (
+      await db
+        .select({ id: courseSubjects.subjectId })
+        .from(courseSubjects)
+        .where(and(eq(courseSubjects.ownerId, userId), eq(courseSubjects.status, 'ready')))
+        .limit(1)
+    ).length > 0;
+
   return {
     hero: {
       displayName: profile.displayName,
@@ -82,9 +91,8 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
       title: titleForLevel(prog.level),
       currentLevelXp: prog.currentLevelXp,
       nextLevelXp: prog.nextLevelXp,
-      // Moedas e cristais ainda não implementados (gamificação avançada, v0.9).
-      coins: null,
-      crystals: null,
+      coins: wallet.coins,
+      crystals: wallet.crystals,
       stats: {
         daysOnJourney: daysBetweenCivil(joined, today) + 1,
         contests: contestsList.filter((c) => c.status === 'active').length,
@@ -107,8 +115,7 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
     availability: minutes
       ? { minutesByWeekday: minutes, weeklyMinutes: minutes.reduce((a, b) => a + b, 0) }
       : null,
-    // Sem aulas/avaliações nesta versão: ausência de dados ≠ desempenho zero.
-    performance: { accuracy: null, lessonsCompleted: null, syllabusCoverage: null, last7Days: null },
+    performance: await performance(db, userId, profile.timezone, today, syllabus, now),
     achievements: earned,
     setupMissions: [
       {
@@ -132,7 +139,104 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
         available: contestsList.length > 0,
         href: '/app/editais',
       },
-      { id: 'plan', title: 'Gerar seu plano de estudos', done: false, available: false, href: null },
+      {
+        id: 'plan',
+        title: 'Estruturar o primeiro curso na Academia',
+        done: courseReady,
+        available: subjectsCount > 0,
+        href: '/app/academia',
+      },
     ],
+  };
+}
+
+/** Indicadores reais da Central. Tempo de estudo é estimado a partir de etapas de aula e avaliações registradas. */
+async function performance(
+  db: Db,
+  userId: string,
+  tz: string,
+  today: string,
+  syllabus: Awaited<ReturnType<typeof getSyllabus>>,
+  now: Date,
+): Promise<DashboardDto['performance']> {
+  const ans = await db
+    .select({ correct: attemptAnswers.correct })
+    .from(attemptAnswers)
+    .innerJoin(attempts, eq(attempts.id, attemptAnswers.attemptId))
+    .where(
+      and(
+        eq(attempts.userId, userId),
+        isNotNull(attempts.submittedAt),
+        isNotNull(attemptAnswers.chosenIndex),
+      ),
+    );
+  const subjectIds = syllabus?.subjects.map((s) => s.id) ?? [];
+  const ls = subjectIds.length
+    ? await db
+        .select({ id: lessons.id, topicsJson: lessons.topicsJson, durationMin: lessons.durationMin })
+        .from(lessons)
+        .where(inArray(lessons.subjectId, subjectIds))
+    : [];
+  const done = ls.length
+    ? (
+        await db
+          .select({ id: lessonProgress.lessonId })
+          .from(lessonProgress)
+          .where(
+            and(
+              eq(lessonProgress.userId, userId),
+              isNotNull(lessonProgress.completedAt),
+              inArray(
+                lessonProgress.lessonId,
+                ls.map((l) => l.id),
+              ),
+            ),
+          )
+      ).map((r) => r.id)
+    : [];
+  const allTopics = new Set(syllabus?.subjects.flatMap((s) => s.topics.map((t) => t.label)) ?? []);
+  const covered = new Set<string>();
+  for (const l of ls)
+    if (done.includes(l.id))
+      for (const t of JSON.parse(l.topicsJson) as string[]) if (allTopics.has(t)) covered.add(t);
+
+  // Tempo estimado dos últimos 7 dias.
+  const since = new Date(now.getTime() - 8 * 86400_000).toISOString();
+  const ev = await db
+    .select({
+      kind: progressEvents.kind,
+      at: progressEvents.occurredAt,
+      resourceId: progressEvents.resourceId,
+    })
+    .from(progressEvents)
+    .where(and(eq(progressEvents.userId, userId), gte(progressEvents.occurredAt, since)));
+  const subm = await db
+    .select({ at: attempts.submittedAt, d: attempts.durationSec })
+    .from(attempts)
+    .where(and(eq(attempts.userId, userId), gte(attempts.submittedAt, since)));
+  const dur = new Map(ls.map((l) => [l.id, l.durationMin]));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getTime() - (6 - i) * 86400_000);
+    return todayInTimezone(tz, d);
+  });
+  const minutes = new Map(days.map((d) => [d, 0]));
+  for (const e of ev) {
+    const d = todayInTimezone(tz, new Date(e.at));
+    if (!minutes.has(d)) continue;
+    if (e.kind === 'lesson_step') minutes.set(d, minutes.get(d)! + (dur.get(e.resourceId ?? '') ?? 49) / 7);
+    if (e.kind === 'flashcard_review') minutes.set(d, minutes.get(d)! + 0.5);
+  }
+  for (const a of subm) {
+    if (!a.at) continue;
+    const d = todayInTimezone(tz, new Date(a.at));
+    if (minutes.has(d)) minutes.set(d, minutes.get(d)! + (a.d ?? 0) / 60);
+  }
+  const any = [...minutes.values()].some((m) => m > 0);
+  void today;
+  return {
+    accuracy: ans.length ? { correct: ans.filter((a) => a.correct).length, answered: ans.length } : null,
+    lessonsCompleted: ls.length ? { done: done.length, total: ls.length } : null,
+    syllabusCoverage: allTopics.size && ls.length ? covered.size / allTopics.size : null,
+    last7Days: any ? days.map((d) => ({ date: d, minutes: Math.round(minutes.get(d)!) })) : null,
   };
 }

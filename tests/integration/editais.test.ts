@@ -383,7 +383,8 @@ describe('Jornada, Observatório e contexto do Oráculo', () => {
       oracleQuestions: 1,
       oracleDays: 1,
       oracleStreak: 1,
-      questionsAnswered: null,
+      questionsAnswered: 0,
+      accuracy: null,
       topicsTotal: 3,
     });
     expect(o.oracleByDay).toHaveLength(7);

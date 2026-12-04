@@ -304,8 +304,8 @@ export function JourneyPage() {
               <div>
                 <p className="mb-1 font-display font-bold text-gold">Recompensas da Etapa</p>
                 <p className="flex items-center gap-2 border-2 border-dashed border-surface-3 p-2 text-xs text-muted">
-                  <PixelIcon name="chest" size={24} /> XP, moedas e títulos chegam com a gamificação avançada
-                  (v0.9) e serão dados por atividades reais.
+                  <PixelIcon name="chest" size={24} /> XP, moedas e cristais vêm das atividades reais desta
+                  etapa: aulas, avaliações, revisões e missões diárias.
                 </p>
               </div>
             </PixelPanel>

@@ -1,0 +1,166 @@
+import { z } from 'zod';
+import { idSchema } from './common.js';
+
+/** Texto curto normalizado e truncado (tolerante: valores inválidos viram ''). */
+const txt = (max: number) =>
+  z
+    .string()
+    .transform((s) =>
+      s
+        .replace(/[ \t]+/g, ' ')
+        .trim()
+        .slice(0, max),
+    )
+    .catch('');
+const list = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z
+    .array(item)
+    .catch([])
+    .transform((a) => a.slice(0, max));
+
+// ---------------- Pedagogo: estrutura do curso de uma disciplina ----------------
+export const PLAN_KINDS = ['introducao', 'teoria', 'exemplos', 'video', 'exercicios', 'avaliacao'] as const;
+export const planItemSchema = z.object({
+  kind: z.enum(PLAN_KINDS).catch('teoria'),
+  title: txt(120),
+  description: txt(300),
+  minutes: z.coerce.number().int().min(1).max(120).catch(10),
+});
+export const structureSchema = z.object({
+  modules: list(
+    z.object({
+      title: txt(140),
+      summary: txt(400),
+      lessons: list(
+        z.object({
+          title: txt(160),
+          topics: list(z.coerce.number().int().min(1).max(500), 20),
+          objectives: list(txt(240), 6),
+          prerequisites: list(txt(160), 5),
+          durationMin: z.coerce.number().int().min(15).max(180).catch(50),
+          plan: list(planItemSchema, 8),
+        }),
+        10,
+      ),
+    }),
+    10,
+  ),
+});
+export type CourseStructure = z.output<typeof structureSchema>;
+export type PlanItem = z.output<typeof planItemSchema>;
+
+// ---------------- Professor: conteúdo completo da aula ----------------
+export const lessonContentSchema = z.object({
+  intro: txt(900),
+  context: txt(3000),
+  sections: list(z.object({ heading: txt(140), body: txt(6000) }), 10).transform((a) =>
+    a.filter((s) => s.heading && s.body),
+  ),
+  definition: z
+    .object({ term: txt(140), text: txt(800), source: txt(200) })
+    .nullable()
+    .catch(null),
+  keyPoints: list(txt(300), 10).transform((a) => a.filter(Boolean)),
+  diagram: z
+    .object({
+      title: txt(120),
+      items: list(z.object({ label: txt(40), description: txt(240) }), 6),
+    })
+    .nullable()
+    .catch(null),
+  examples: list(z.object({ title: txt(160), body: txt(2000) }), 6).transform((a) => a.filter((x) => x.body)),
+  counterexamples: list(z.object({ title: txt(160), body: txt(1500) }), 4).transform((a) =>
+    a.filter((x) => x.body),
+  ),
+  comparison: z
+    .object({
+      title: txt(140),
+      headers: list(txt(80), 5),
+      rows: list(list(txt(300), 5), 10),
+    })
+    .nullable()
+    .catch(null),
+  guided: list(z.object({ question: txt(800), steps: list(txt(500), 6), answer: txt(800) }), 5).transform(
+    (a) => a.filter((g) => g.question && g.answer),
+  ),
+  mistakes: list(txt(400), 8).transform((a) => a.filter(Boolean)),
+  examImportance: txt(600),
+  summary: list(txt(400), 12).transform((a) => a.filter(Boolean)),
+  flashcards: list(z.object({ front: txt(300), back: txt(600) }), 14).transform((a) =>
+    a.filter((f) => f.front && f.back),
+  ),
+  references: list(z.object({ title: txt(200), detail: txt(300) }), 8).transform((a) =>
+    a.filter((r) => r.title),
+  ),
+  videoQuery: txt(120),
+});
+export type LessonContent = z.output<typeof lessonContentSchema>;
+
+// ---------------- Examinador: questões de múltipla escolha ----------------
+export const generatedQuestionSchema = z.object({
+  stem: txt(2000),
+  options: list(txt(600), 5),
+  correct: z.coerce.number().int().min(0).max(4).catch(-1),
+  explanation: txt(1500),
+  distractors: list(txt(500), 5),
+  tip: txt(400),
+  difficulty: z.enum(['facil', 'media', 'dificil']).catch('media'),
+  topic: txt(200),
+});
+export const quizSchema = z.object({ questions: list(generatedQuestionSchema, 20) });
+
+// ---------------- Explorador: inteligência da banca ----------------
+export const boardReportSchema = z.object({
+  fullName: txt(200),
+  examFormat: txt(300),
+  styleBullets: list(txt(300), 8).transform((a) => a.filter(Boolean)),
+  recurringTopics: list(z.object({ topic: txt(160), note: txt(300) }), 10).transform((a) =>
+    a.filter((t) => t.topic),
+  ),
+  pastExams: list(
+    z.object({
+      agency: txt(200),
+      position: txt(200),
+      year: z.coerce.number().int().min(1990).max(2100).nullable().catch(null),
+      url: txt(500),
+    }),
+    20,
+  ),
+  strategy: txt(1200),
+  limitations: txt(600),
+});
+export type BoardReport = z.output<typeof boardReportSchema>;
+
+// ---------------- Entradas da API ----------------
+export const LESSON_STEPS = [
+  'introducao',
+  'objetivos',
+  'fundamentos',
+  'exemplos',
+  'videoaulas',
+  'exercicios',
+  'resumo',
+  'avaliacao',
+] as const;
+export type LessonStep = (typeof LESSON_STEPS)[number];
+
+export const stepSchema = z.object({ step: z.enum(LESSON_STEPS) });
+export const answerSchema = z.object({
+  questionId: idSchema,
+  chosenIndex: z.number().int().min(0).max(4).nullable(),
+  flagged: z.boolean().optional(),
+});
+export const practiceSchema = z.object({
+  subjectId: idSchema,
+  count: z.number().int().min(5).max(30).default(10),
+});
+export const generatePracticeSchema = z.object({ subjectId: idSchema });
+export const simuladoSchema = z.object({
+  total: z.number().int().min(10).max(120),
+  minutes: z.number().int().min(10).max(360),
+  penalty: z.boolean(),
+  subjectIds: z.array(idSchema).max(60).optional(),
+});
+export const reviewGradeSchema = z.object({ grade: z.enum(['again', 'hard', 'good', 'easy']) });
+export const missionClaimSchema = z.object({ code: z.string().regex(/^[a-z_]{2,40}$/) });
+export const lessonAskSchema = z.object({ content: z.string().trim().min(2).max(1200) });

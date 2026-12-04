@@ -66,5 +66,5 @@ export const HudScene = memo(function HudScene({
 
 /** Cena por rota: telas de estudo usam a biblioteca; as demais, a paisagem do reino. */
 export function sceneForPath(pathname: string): SceneName {
-  return /^\/app\/(oraculo|academia|biblioteca|aulas)/.test(pathname) ? 'library' : 'landscape';
+  return /^\/app\/(oraculo|academia|biblioteca|aulas|revisoes)/.test(pathname) ? 'library' : 'landscape';
 }

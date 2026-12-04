@@ -12,7 +12,13 @@ import scrollUrl from '@/assets/scenes/scroll.png';
 function Counter({ kind, value }: { kind: 'crystal' | 'coin'; value: number | null }) {
   const label = kind === 'coin' ? 'Moedas Legacy' : 'Cristais';
   return (
-    <Tooltip content={value === null ? `${label}: chegam com a gamificação avançada (v0.9)` : label}>
+    <Tooltip
+      content={
+        value === null
+          ? label
+          : `${label}: ganhos em aulas, avaliações, revisões e missões (moeda virtual, sem valor real)`
+      }
+    >
       <span className="hud-chip" tabIndex={0}>
         <PixelIcon name={kind} size={24} />
         <span className="sr-only">{label}: </span>

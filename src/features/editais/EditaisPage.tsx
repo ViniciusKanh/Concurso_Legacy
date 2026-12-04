@@ -549,11 +549,19 @@ export function EditaisPage() {
             </ul>
           )}
           <p className="mt-3 text-xs text-muted">
-            Próximas etapas do reino (após aprovar): pesquisa de provas anteriores da banca (v0.3) e
-            planejamento completo (v0.4).{' '}
-            <Link to="/app/planejador" className="underline">
-              Ver Planejador
+            Depois de aprovar: estruture os cursos na{' '}
+            <Link to="/app/academia/forja" className="underline">
+              Forja do Conhecimento
             </Link>
+            , pesquise a banca em{' '}
+            <Link to="/app/bancas" className="underline">
+              Inteligência de Bancas
+            </Link>{' '}
+            e acompanhe o{' '}
+            <Link to="/app/planejador" className="underline">
+              Planejador
+            </Link>
+            .
           </p>
         </PixelPanel>
       </div>

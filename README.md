@@ -4,17 +4,21 @@
 
 Plataforma web gamificada de preparação para concursos públicos brasileiros, com identidade visual de RPG medieval retrô de 16 bits. Transforma editais em cursos preparatórios personalizados com apoio da Gemini API.
 
-**Versão atual: 0.1 — Fundação do Reino** (base técnica, autenticação, perfil, onboarding, layout e Central da Jornada). Ver [`docs/entregas/01_FUNDACAO_DO_REINO.md`](docs/entregas/01_FUNDACAO_DO_REINO.md).
+**Versão atual: 0.2 — Academia do Reino** (edital → cursos, aulas completas, avaliações corrigidas, simulados, revisões e gamificação por atividades reais). Entregas anteriores: [`docs/entregas/`](docs/entregas/).
 
 ![Tour pelo Concurso Legacy](docs/media/tour.gif)
 
-| Central da Jornada                                                    | Arquivo Real (editais)                                             | Conferência do edital                                                   |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| ![Central](docs/media/screens/desktop-01-central.png)                 | ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png)    | ![Conferência](docs/media/screens/desktop-12-conferencia-do-edital.png) |
-| **Mapa da Jornada**                                                   | **Árvore de Habilidades**                                          | **Planejador**                                                          |
-| ![Mapa da Jornada](docs/media/screens/desktop-08-mapa-da-jornada.png) | ![Árvore](docs/media/screens/desktop-09-arvore-de-habilidades.png) | ![Planejador](docs/media/screens/desktop-10-planejador.png)             |
-| **Oráculo — Professor IA**                                            | **Observatório**                                                   | **Celular**                                                             |
-| ![Oráculo](docs/media/screens/desktop-03-oraculo.png)                 | ![Observatório](docs/media/screens/desktop-11-observatorio.png)    | ![Celular](docs/media/screens/mobile-08-mapa-da-jornada.png)            |
+| Central da Jornada                                              | Academia Legacy                                            | Plano de Aula                                               |
+| --------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| ![Central](docs/media/screens/desktop-01-central.png)           | ![Academia](docs/media/screens/desktop-13-academia.png)    | ![Plano](docs/media/screens/desktop-16-plano-de-aula.png)   |
+| **Aula**                                                        | **Avaliação (Arena)**                                      | **Resultado comentado**                                     |
+| ![Aula](docs/media/screens/desktop-17-aula.png)                 | ![Avaliação](docs/media/screens/desktop-19-avaliacao.png)  | ![Resultado](docs/media/screens/desktop-20-resultado.png)   |
+| **Forja do Conhecimento**                                       | **Meu Dia**                                                | **Inteligência de Bancas**                                  |
+| ![Forja](docs/media/screens/desktop-14-forja.png)               | ![Meu Dia](docs/media/screens/desktop-24-meu-dia.png)      | ![Bancas](docs/media/screens/desktop-28-bancas.png)         |
+| **Arquivo Real**                                                | **Mapa da Jornada**                                        | **Conquistas**                                              |
+| ![Arquivo Real](docs/media/screens/desktop-07-arquivo-real.png) | ![Mapa](docs/media/screens/desktop-08-mapa-da-jornada.png) | ![Conquistas](docs/media/screens/desktop-26-conquistas.png) |
+
+Outras telas em [`docs/media/screens/`](docs/media/screens/): disciplina e módulos, Arena, Simulados, Bestiário de Erros, Revisões, Missões, Biblioteca, Observatório, Árvore de Habilidades, Planejador, Oráculo e versões para celular.
 
 > Imagens geradas automaticamente por `npm run docs:capture` com dados fictícios de demonstração.
 
@@ -86,6 +90,20 @@ Em **Arquivo Real** (`/app/editais`) você envia o PDF do edital (até 30 MB) ou
 - Links passam por proteção contra SSRF (somente HTTPS público, sem IP privado, redirecionamentos verificados, assinatura `%PDF`).
 - Ao aprovar, o programa alimenta **Árvore de Habilidades**, **Planejador**, **Mapa da Jornada**, **Observatório** e o contexto do **Oráculo**.
 - Requer a migração `0006_arquivo_real` (`npm run db:migrate`) e uma chave Gemini válida.
+
+## Academia, Arena e Revisões (v0.2)
+
+Fluxo real a partir do edital aprovado (Gemini só no servidor, prompts versionados, respostas validadas por Zod):
+
+1. **Forja do Conhecimento / Academia** — o **Pedagogo** estrutura cada disciplina em módulos e aulas cobrindo todos os tópicos do edital (o sistema confere a cobertura e agrupa tópicos esquecidos em "Tópicos complementares").
+2. **Plano de Aula → Aula** — ao iniciar, o **Professor** escreve a aula completa (teoria, definição, características, esquema, exemplos e contraexemplos, comparação, exercícios guiados, erros frequentes, resumo imprimível, flashcards e referências). O **Curador** busca videoaulas reais na YouTube Data API (sem chave, a aula segue sem vídeo). As 8 etapas da aula ficam salvas; nada é bloqueado.
+3. **Arena** — o **Examinador** cria 10 questões inéditas por aula (alternativas embaralhadas no servidor). Gabarito protegido até a entrega, prazo controlado pelo servidor, correção determinística e comentada. O Oráculo fica em silêncio durante avaliações e simulados.
+4. **Simulados** — montados do seu banco de questões, proporcionais às questões de cada disciplina no edital, com tempo e penalidade configuráveis (sugeridos pelas regras do edital).
+5. **Bestiário de Erros e Revisões** — questões erradas viram monstros até serem acertadas; flashcards com revisão espaçada (SM-2 simplificado). Descanso não é penalizado.
+6. **Gamificação** — XP, moedas e cristais (virtuais, sem valor real) só por eventos reais e idempotentes (`progress_events`); missões diárias com resgate único; 12 conquistas com progresso transparente; Árvore de Habilidades por tópico (aula concluída → ≥70% na avaliação → flashcards revisados).
+7. **Inteligência de Bancas** — o **Explorador** pesquisa a banca com a busca do Google (grounding); fontes e consultas ficam registradas e provas anteriores só aparecem com link de domínio efetivamente consultado. A incidência por disciplina vem do edital (dado oficial).
+
+Requer a migração `0007_academia` (`npm run db:migrate`). Limites de custo por usuário: estruturação 60/dia, aulas 80/dia, avaliações/treinos 80/dia, pesquisa de banca 10/dia.
 
 ## Oráculo IA
 
@@ -192,6 +210,13 @@ git push --force-with-lease -u origin main
 ```
 
 Envios seguintes: `git add -A && git commit -m "mensagem" && git push`.
+
+**Atualização com migração nova** (ex.: 0007): aplique primeiro no Turso e só depois envie, para o deploy não subir antes das tabelas:
+
+```bash
+npm run db:migrate   # usa TURSO_DATABASE_URL/TURSO_AUTH_TOKEN do seu .env
+git push
+```
 
 **GitHub Actions** (`.github/workflows/`):
 

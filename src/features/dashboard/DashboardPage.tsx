@@ -3,6 +3,8 @@ import type { DashboardDto } from '@shared/api';
 import { POSITION_LEVELS } from '@shared/schemas/contest';
 import { WEEKDAYS } from '@shared/schemas/profile';
 import { useDashboard, useProfile } from '@/lib/session';
+import { useMissions } from '@/lib/academia';
+import { MissionList } from '@/features/gamification/MissionList';
 import { errorMessage } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
@@ -150,7 +152,13 @@ function HeroPortraitSprite({ hero }: { hero: DashboardDto['hero'] }) {
   );
 }
 
-function ContestCard({ contest }: { contest: DashboardDto['primaryContest'] }) {
+function ContestCard({
+  contest,
+  coverage,
+}: {
+  contest: DashboardDto['primaryContest'];
+  coverage: number | null;
+}) {
   return (
     <ParchmentCard
       title="Concurso Principal"
@@ -221,12 +229,12 @@ function ContestCard({ contest }: { contest: DashboardDto['primaryContest'] }) {
               ) : null}
             </p>
             <div className="pixel-bar my-1" aria-hidden="true">
-              <span className="bg-emerald" style={{ width: '0%' }} />
+              <span className="bg-emerald" style={{ width: `${(coverage ?? 0) * 100}%` }} />
             </div>
             {contest.edital.subjects > 0 ? (
               <p className="text-xs text-ink-soft">
-                0 de {contest.edital.topics} tópicos estudados · {contest.edital.subjects} disciplinas. O
-                avanço vem das aulas concluídas (Academia, v0.5).
+                {Math.round((coverage ?? 0) * contest.edital.topics)} de {contest.edital.topics} tópicos
+                estudados · {contest.edital.subjects} disciplinas. Avança com as aulas concluídas na Academia.
               </p>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,7 +264,15 @@ function PerformanceCard({ perf }: { perf: DashboardDto['performance'] }) {
     <PixelPanel title="Desempenho Geral" icon="chart" className="lg:col-span-3">
       <div className="grid grid-cols-3 gap-1">
         <Ring label="Acertos" value={accuracy} color="#65B987" />
-        <Ring label="Aulas" value={perf.lessonsCompleted === null ? null : 0} color="#75A9DF" />
+        <Ring
+          label="Aulas"
+          value={
+            perf.lessonsCompleted
+              ? perf.lessonsCompleted.done / Math.max(1, perf.lessonsCompleted.total)
+              : null
+          }
+          color="#75A9DF"
+        />
         <Ring label="Edital" value={perf.syllabusCoverage} color="#A48CD9" />
       </div>
       <div className="mt-3 border-t-2 border-outline/60 pt-2">
@@ -266,7 +282,9 @@ function PerformanceCard({ perf }: { perf: DashboardDto['performance'] }) {
         <div
           className="flex h-16 items-end gap-1.5"
           aria-label={
-            perf.last7Days ? 'Minutos estudados nos últimos 7 dias' : 'Sem registros de estudo ainda'
+            perf.last7Days
+              ? 'Minutos de estudo registrados (estimados) nos últimos 7 dias'
+              : 'Sem registros de estudo ainda'
           }
         >
           {days.map((d, i) => {
@@ -294,10 +312,36 @@ const MISSION_META: Record<string, { icon: IconName; release?: string }> = {
   onboarding: { icon: 'wizard' },
   contest: { icon: 'flag' },
   edital: { icon: 'scroll' },
-  plan: { icon: 'calendar', release: 'v0.4' },
+  plan: { icon: 'anvil' },
 };
 
 function MissionsCard({ missions }: { missions: DashboardDto['setupMissions'] }) {
+  const daily = useMissions();
+  if (missions.every((m) => m.done) && daily.data) {
+    const dd = daily.data.daily;
+    return (
+      <ParchmentCard
+        title="Missões de Hoje"
+        icon="target"
+        className="lg:col-span-5"
+        action={
+          <span className="font-display text-sm font-bold">
+            {dd.filter((m) => m.done).length} de {dd.length} concluídas
+          </span>
+        }
+      >
+        <div className="mb-3 flex gap-1" aria-hidden="true">
+          {dd.map((m) => (
+            <span
+              key={m.code}
+              className={cn('h-3 flex-1 border-2 border-outline', m.done ? 'bg-emerald' : 'bg-parchment-2')}
+            />
+          ))}
+        </div>
+        <MissionList missions={dd} compact />
+      </ParchmentCard>
+    );
+  }
   const done = missions.filter((m) => m.done).length;
   return (
     <ParchmentCard
@@ -373,7 +417,18 @@ function MissionsCard({ missions }: { missions: DashboardDto['setupMissions'] })
   );
 }
 
-function WeekCard({ availability }: { availability: DashboardDto['availability'] }) {
+function WeekCard({
+  availability,
+  last7,
+}: {
+  availability: DashboardDto['availability'];
+  last7: DashboardDto['performance']['last7Days'];
+}) {
+  const done = new Map<number, number>();
+  for (const x of last7 ?? []) {
+    const [y, mo, da] = x.date.split('-').map(Number) as [number, number, number];
+    done.set(new Date(Date.UTC(y, mo - 1, da)).getUTCDay(), x.minutes);
+  }
   const order = [1, 2, 3, 4, 5, 6, 0];
   const max = availability ? Math.max(60, ...availability.minutesByWeekday) : 60;
   const COLORS = ['bg-emerald', 'bg-blue', 'bg-violet', 'bg-gold', 'bg-ruby', 'bg-emerald', 'bg-blue'];
@@ -417,15 +472,15 @@ function WeekCard({ availability }: { availability: DashboardDto['availability']
                     />
                   </div>
                   <span className="w-[68px] text-right font-semibold">
-                    {m === 0 ? 'Descanso' : `0h / ${formatMinutes(m)}`}
+                    {m === 0 ? 'Descanso' : `${formatMinutes(done.get(d) ?? 0)} / ${formatMinutes(m)}`}
                   </span>
                 </li>
               );
             })}
           </ul>
           <p className="mt-2 text-xs text-ink-soft">
-            Realizado / disponível (total {formatMinutes(availability.weeklyMinutes)}). As horas realizadas
-            serão registradas a partir das aulas (v0.5).
+            Realizado (últimos 7 dias, estimado pelas etapas de aula e avaliações) / disponível — total{' '}
+            {formatMinutes(availability.weeklyMinutes)}.
           </p>
         </>
       )}
@@ -454,13 +509,13 @@ function AchievementsCard({ items }: { items: DashboardDto['achievements'] }) {
 }
 
 const QUICK: Array<{ label: string; icon: IconName; to?: string; release?: string; highlight?: boolean }> = [
-  { label: 'Oráculo IA', icon: 'wizard', to: '/app/oraculo', highlight: true },
-  { label: 'Academia Legacy', icon: 'cap', release: 'v0.5' },
-  { label: 'Arena de Questões', icon: 'swords', release: 'v0.6' },
-  { label: 'Planejador de Estudos', icon: 'calendar', release: 'v0.4' },
-  { label: 'Observatório', icon: 'chart', release: 'v0.8' },
-  { label: 'Meu Herói', icon: 'helmet', to: '/app/heroi' },
-  { label: 'Meus Concursos', icon: 'atlas', to: '/app/concursos' },
+  { label: 'Continuar Estudos', icon: 'scroll', to: '/app/hoje', highlight: true },
+  { label: 'Academia Legacy', icon: 'openbook', to: '/app/academia' },
+  { label: 'Arena de Questões', icon: 'swords', to: '/app/questoes' },
+  { label: 'Planejador de Estudos', icon: 'calendar', to: '/app/planejador' },
+  { label: 'Observatório Desempenho', icon: 'chart', to: '/app/desempenho' },
+  { label: 'Mapa da Jornada', icon: 'map', to: '/app/jornada' },
+  { label: 'Minhas Conquistas', icon: 'chest', to: '/app/conquistas' },
 ];
 
 function QuickAccess() {
@@ -556,10 +611,10 @@ export function DashboardPage() {
             </PixelPanel>
           ) : null}
           <HeroCard hero={d.hero} />
-          <ContestCard contest={d.primaryContest} />
+          <ContestCard contest={d.primaryContest} coverage={d.performance.syllabusCoverage} />
           <PerformanceCard perf={d.performance} />
           <MissionsCard missions={d.setupMissions} />
-          <WeekCard availability={d.availability} />
+          <WeekCard availability={d.availability} last7={d.performance.last7Days} />
           <AchievementsCard items={d.achievements} />
           <QuickAccess />
         </div>

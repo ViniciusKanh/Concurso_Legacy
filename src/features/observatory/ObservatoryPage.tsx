@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ObservatoryDto } from '@shared/api';
 import { api, errorMessage } from '@/lib/api';
@@ -78,6 +79,55 @@ function Bars({ data }: { data: ObservatoryDto['oracleByDay'] }) {
         );
       })}
       <line x1="0" x2="100" y1="46" y2="46" stroke="#1b1530" strokeWidth="0.5" />
+    </svg>
+  );
+}
+
+/** Linha pixelada de acerto semanal (0–100%). */
+function Line({ data }: { data: ObservatoryDto['weekly'] }) {
+  const pts = data.map((w, i) => ({
+    x: data.length === 1 ? 50 : 6 + (i * 88) / (data.length - 1),
+    y: w.accuracy === null ? null : 44 - w.accuracy * 38,
+    w,
+  }));
+  const path = pts
+    .filter((p) => p.y !== null)
+    .map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`)
+    .join(' ');
+  return (
+    <svg viewBox="0 0 100 54" className="h-[180px] w-full" role="img" aria-label="Taxa de acerto por semana">
+      {[0, 0.5, 1].map((f) => (
+        <g key={f}>
+          <line x1="5" x2="98" y1={44 - f * 38} y2={44 - f * 38} stroke="#d6c08e" strokeWidth="0.3" />
+          <text x="0" y={45 - f * 38} fontSize="3" fill="#4a3f5c">
+            {f * 100}%
+          </text>
+        </g>
+      ))}
+      <path d={path} fill="none" stroke="#3f6fa8" strokeWidth="1.2" />
+      {pts.map((p) =>
+        p.y === null ? null : (
+          <g key={p.w.label}>
+            <rect
+              x={p.x - 1.5}
+              y={p.y - 1.5}
+              width="3"
+              height="3"
+              fill="#e9b95e"
+              stroke="#1b1530"
+              strokeWidth="0.4"
+            />
+            <title>
+              {p.w.label}: {Math.round((p.w.accuracy ?? 0) * 100)}% ({p.w.answered} questões)
+            </title>
+          </g>
+        ),
+      )}
+      {pts.map((p) => (
+        <text key={`l${p.w.label}`} x={p.x} y="52" fontSize="3" textAnchor="middle" fill="#4a3f5c">
+          {p.w.label}
+        </text>
+      ))}
     </svg>
   );
 }
@@ -168,28 +218,34 @@ export function ObservatoryPage() {
               icon="target"
               label="Questões Resolvidas"
               value={d.questionsAnswered == null ? '—' : String(d.questionsAnswered)}
-              note="Sem registros: chega com a Arena (v0.6)"
+              note={d.questionsAnswered ? `no período de ${d.periodDays} dias` : 'Nenhuma questão no período'}
               tone="bg-[#1f4b33]"
             />
             <Kpi
               icon="star"
               label="Taxa de Acerto"
               value={d.accuracy == null ? '—' : `${(d.accuracy * 100).toFixed(1)}%`}
-              note="Sem avaliações no período"
+              note={d.accuracy == null ? 'Sem avaliações no período' : 'acertos ÷ respondidas'}
               tone="bg-[#23336b]"
             />
             <Kpi
               icon="warning"
               label="Erros"
-              value="—"
-              note="Bestiário de Erros (v0.7)"
+              value={d.wrong == null ? '—' : String(d.wrong)}
+              note="viram monstros no Bestiário"
               tone="bg-[#6b2326]"
             />
             <Kpi
               icon="hourglass"
               label="Horas de Estudo"
-              value={d.studyMinutes == null ? '—' : `${Math.round(d.studyMinutes / 60)}h`}
-              note="Registro pelas aulas (v0.5)"
+              value={
+                d.studyMinutes == null
+                  ? '—'
+                  : d.studyMinutes >= 60
+                    ? `${Math.floor(d.studyMinutes / 60)}h${String(d.studyMinutes % 60).padStart(2, '0')}`
+                    : `${d.studyMinutes}min`
+              }
+              note="estimadas por etapas e avaliações"
               tone="bg-[#2b3253]"
             />
             <Kpi
@@ -213,20 +269,51 @@ export function ObservatoryPage() {
           </ul>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.9fr)]">
-            <ParchmentCard title="Evolução da Atividade" icon="chart" ribbon="violet">
-              <Bars data={d.oracleByDay} />
-              <p className="flex items-center gap-2 text-xs text-ink-soft">
-                <span className="h-3 w-3 border-2 border-outline bg-blue" /> Consultas ao Oráculo por dia. A
-                curva de acertos aparece quando houver avaliações (v0.6).
-              </p>
+            <ParchmentCard title="Evolução de Desempenho" icon="chart" ribbon="violet">
+              {d.weekly.some((w) => w.accuracy !== null) ? (
+                <>
+                  <Line data={d.weekly} />
+                  <p className="flex items-center gap-2 text-xs text-ink-soft">
+                    <span className="h-3 w-3 border-2 border-outline bg-blue" /> Taxa de acerto por semana
+                    (semanas sem questões ficam em branco).
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Bars data={d.oracleByDay} />
+                  <p className="flex items-center gap-2 text-xs text-ink-soft">
+                    <span className="h-3 w-3 border-2 border-outline bg-blue" /> Consultas ao Oráculo por dia.
+                    A curva de acertos aparece quando houver questões respondidas.
+                  </p>
+                </>
+              )}
             </ParchmentCard>
-            <ParchmentCard title="Resultado Geral" icon="star" ribbon="emerald">
-              <EmptyState
-                tone="parchment"
-                icon="target"
-                title="Sem avaliações ainda"
-                description="O aproveitamento (acertos × erros) é calculado só com avaliações e simulados reais — ausência de dados não é desempenho zero."
-              />
+            <ParchmentCard title="Pontos de Atenção" icon="warning" ribbon="ruby">
+              {d.attention.length ? (
+                <ul className="flex flex-col gap-1.5">
+                  {d.attention.map((x) => (
+                    <li key={x.label}>
+                      <Link
+                        to={x.href}
+                        className="flex items-start gap-2 border-2 border-parchment-3 bg-[#fbf3de] p-2 hover:border-gold-dark"
+                      >
+                        <PixelIcon name="warning" size={20} className="shrink-0" />
+                        <span>
+                          <b>{x.label}</b>
+                          <span className="block text-xs text-ink-soft">{x.detail}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  tone="parchment"
+                  icon="target"
+                  title="Nada urgente"
+                  description="Pontos de atenção surgem de dados reais: disciplinas abaixo de 70% de acerto, revisões devidas e aulas paradas."
+                />
+              )}
             </ParchmentCard>
             <PixelPanel title="Conquistas Recentes" icon="trophy">
               {dash.data?.achievements.length ? (
@@ -269,14 +356,24 @@ export function ObservatoryPage() {
                       {shown.map((s) => (
                         <tr key={s.name} className="border-t border-parchment-3">
                           <td className="py-1.5 font-semibold">{s.name}</td>
-                          <td>—</td>
+                          <td className="font-display font-bold">
+                            {s.accuracy == null ? '—' : `${Math.round(s.accuracy * 100)}%`}
+                            {s.answered ? (
+                              <span className="block text-[0.65rem] font-normal">{s.answered} resp.</span>
+                            ) : null}
+                          </td>
                           <td>{s.questions ?? '—'}</td>
                           <td>
                             <span className="flex items-center gap-1.5">
                               <span className="pixel-bar h-2.5 flex-1" aria-hidden="true">
-                                <span className="bg-emerald" style={{ width: '0%' }} />
+                                <span
+                                  className="bg-emerald"
+                                  style={{ width: `${s.topics ? (s.topicsCovered / s.topics) * 100 : 0}%` }}
+                                />
                               </span>
-                              <span className="text-xs">0/{s.topics}</span>
+                              <span className="text-xs">
+                                {s.topicsCovered}/{s.topics}
+                              </span>
                             </span>
                           </td>
                         </tr>
@@ -286,13 +383,36 @@ export function ObservatoryPage() {
                 </div>
               )}
             </ParchmentCard>
-            <ParchmentCard title="Distribuição de Erros" icon="warning" ribbon="ruby">
-              <EmptyState
-                tone="parchment"
-                icon="slime"
-                title="Nenhum erro registrado"
-                description="O Bestiário de Erros (v0.7) mostrará onde você mais erra, por disciplina e assunto."
-              />
+            <ParchmentCard title="Distribuição de Erros" icon="slime" ribbon="ruby">
+              {subjects.some((x) => x.wrong) ? (
+                <ul className="flex flex-col gap-1">
+                  {[...subjects]
+                    .filter((x) => x.wrong)
+                    .sort((a, b) => b.wrong - a.wrong)
+                    .map((x) => (
+                      <li key={x.name} className="flex items-center gap-2 text-sm">
+                        <span className="min-w-0 flex-1 truncate font-semibold">{x.name}</span>
+                        <span className="pixel-bar h-3 w-1/3" aria-hidden="true">
+                          <span
+                            className="bg-ruby"
+                            style={{ width: `${(x.wrong / Math.max(1, d.wrong ?? 1)) * 100}%` }}
+                          />
+                        </span>
+                        <b className="w-8 text-right">{x.wrong}</b>
+                      </li>
+                    ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  tone="parchment"
+                  icon="slime"
+                  title="Nenhum erro registrado"
+                  description="Erros em avaliações e treinos aparecem aqui por disciplina."
+                />
+              )}
+              <PixelLinkButton to="/app/erros" variant="secondary" icon="slime" full className="mt-2">
+                Abrir o Bestiário
+              </PixelLinkButton>
             </ParchmentCard>
             <ParchmentCard title="Recomendações do Oráculo" icon="wizard" ribbon="violet">
               <div className="flex gap-3">
@@ -331,7 +451,7 @@ export function ObservatoryPage() {
                 total: Math.max(1, Math.ceil(d.topicsTotal * 0.25)),
               },
               { label: 'Consultar o Oráculo 5 dias seguidos', done: Math.min(d.oracleStreak, 5), total: 5 },
-              { label: 'Resolver 100 questões', done: 0, total: 100 },
+              { label: 'Resolver 100 questões', done: Math.min(100, d.questionsAnswered ?? 0), total: 100 },
             ].map((g) => (
               <div key={g.label} className="flex-1 border-2 border-parchment-3 bg-[#fbf3de] p-2 text-ink">
                 <p className="flex items-center gap-1.5 text-sm font-semibold">

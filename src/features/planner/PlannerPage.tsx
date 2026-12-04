@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { WEEKDAYS } from '@shared/schemas/profile';
 import { errorMessage } from '@/lib/api';
 import { useDashboard, useProfile } from '@/lib/session';
+import { useMissions } from '@/lib/academia';
+import { MissionList } from '@/features/gamification/MissionList';
 import { oracleLink, useSyllabus } from '@/lib/syllabus';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
@@ -12,7 +14,7 @@ import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite, HeroSprite } from '@/components/pixel/HeroSprite';
 import { cn } from '@/lib/cn';
-import { agendaFor, distribute, fmtMinutes, type AgendaBlock } from './plan';
+import { agendaFor, distribute, fmtMinutes, type AgendaBlock } from '@shared/domain/plan';
 
 const KIND: Record<AgendaBlock['kind'], { icon: IconName; bg: string; verb: string }> = {
   Teoria: {
@@ -180,6 +182,11 @@ export function PlannerPage() {
   const loading = profile.isLoading || dashboard.isLoading || syl.isLoading;
   const err = profile.error ?? dashboard.error ?? syl.error;
   const topSubject = [...planned].sort((a, b) => b.share - a.share)[0];
+  const missions = useMissions();
+  const lc = dashboard.data?.performance.lessonsCompleted ?? null;
+  const planProgress = lc && lc.total ? lc.done / lc.total : 0;
+  const l7 = dashboard.data?.performance.last7Days ?? null;
+  const last7 = l7 ? l7.reduce((a, x) => a + x.minutes, 0) : null;
 
   const replanPrompt = `Sou candidato a ${contest ? `${contest.positionName} (${contest.agency}${contest.boardName ? `, banca ${contest.boardName}` : ''})` : 'concurso público'}. Tenho ${fmtMinutes(weekly)} por semana em ${studyDays} dias. ${
     contest?.daysUntilExam != null && contest.daysUntilExam >= 0
@@ -280,13 +287,13 @@ export function PlannerPage() {
                 <HeroSprite avatar={dashboard.data?.hero.avatar} scale={2} />
                 <div className="flex-1">
                   <p className="flex justify-between font-display font-bold">
-                    Progresso geral do plano <span>0%</span>
+                    Progresso geral do plano <span>{Math.round(planProgress * 100)}%</span>
                   </p>
                   <div className="pixel-bar mt-1" aria-hidden="true">
-                    <span className="bg-emerald" style={{ width: '0%' }} />
+                    <span className="bg-emerald" style={{ width: `${planProgress * 100}%` }} />
                   </div>
                   <p className="mt-1 text-xs text-ink-soft">
-                    Avança com as aulas concluídas (Academia, v0.5).
+                    Aulas concluídas na Academia ÷ aulas planejadas.
                   </p>
                 </div>
               </div>
@@ -399,10 +406,11 @@ export function PlannerPage() {
 
             <div className="flex flex-col gap-4">
               <ParchmentCard title="Missões Diárias" icon="swords" ribbon="ruby">
-                <p className="flex items-center gap-2 text-sm text-ink-soft">
-                  <PixelIcon name="lock" size={18} /> Missões com recompensas chegam com a gamificação (v0.9),
-                  ligadas a aulas e questões reais.
-                </p>
+                {missions.data ? (
+                  <MissionList missions={missions.data.daily} compact />
+                ) : (
+                  <Skeleton className="h-40" />
+                )}
               </ParchmentCard>
               <ParchmentCard title="Metas da Semana" icon="trophy" ribbon="ruby">
                 <ul className="flex flex-col gap-1 text-sm">
@@ -410,7 +418,8 @@ export function PlannerPage() {
                     <span>Horas planejadas</span> <strong>{fmtMinutes(weekly)}</strong>
                   </li>
                   <li className="flex justify-between">
-                    <span>Horas registradas</span> <strong>—</strong>
+                    <span>Horas registradas (7 dias)</span>{' '}
+                    <strong>{last7 === null ? '—' : fmtMinutes(last7)}</strong>
                   </li>
                   <li className="flex justify-between">
                     <span>Tópicos no edital</span>{' '}
@@ -418,7 +427,7 @@ export function PlannerPage() {
                   </li>
                 </ul>
                 <p className="mt-1 text-xs text-ink-soft">
-                  O registro automático de horas vem das aulas (v0.5).
+                  Horas estimadas pelas etapas de aula e avaliações registradas.
                 </p>
               </ParchmentCard>
             </div>
@@ -448,8 +457,8 @@ export function PlannerPage() {
             ) : null}
           </div>
           <p className="mt-2 text-xs text-muted">
-            Sugestão automática a partir do edital e da sua disponibilidade. O plano adaptativo com aprovação,
-            replanejamento e histórico chega na v0.4.
+            Distribuição automática a partir do edital e da sua disponibilidade, recalculada sempre que um dos
+            dois muda. A agenda diária fica em Meu Dia.
           </p>
         </>
       )}

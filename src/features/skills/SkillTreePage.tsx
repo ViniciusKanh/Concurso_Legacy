@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import type { SyllabusDto } from '@shared/api';
-import { errorMessage } from '@/lib/api';
+import type { SkillsDto, SyllabusDto } from '@shared/api';
+import { useQuery } from '@tanstack/react-query';
+import { api, errorMessage } from '@/lib/api';
 import { oracleLink, useSyllabus } from '@/lib/syllabus';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PageHeader } from '@/components/ui/Navigation';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
-import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
+import { PixelLinkButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback';
-import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import treeUrl from '@/assets/scenes/skill-tree.png';
 import { cn } from '@/lib/cn';
@@ -67,20 +67,24 @@ function subjectIcon(name: string): IconName {
 }
 
 /** Requisitos reais de cada nível de maestria (ainda dependem de módulos futuros). */
-const LEVELS: Array<{ level: number; title: string; rule: string; release: string }> = [
-  { level: 1, title: 'Aprendiz', rule: 'Concluir a aula completa do tópico na Academia', release: 'v0.5' },
-  { level: 2, title: 'Praticante', rule: 'Acertar pelo menos 70% na avaliação do tópico', release: 'v0.6' },
-  { level: 3, title: 'Mestre', rule: 'Manter 80% ou mais em uma revisão espaçada', release: 'v0.7' },
+const LEVELS: Array<{ level: number; title: string; rule: string }> = [
+  { level: 1, title: 'Aprendiz', rule: 'Concluir a aula que ensina o tópico na Academia' },
+  { level: 2, title: 'Praticante', rule: 'Acertar pelo menos 70% na avaliação dessa aula' },
+  { level: 3, title: 'Mestre', rule: 'Revisar com sucesso (2+ vezes) ao menos 80% dos flashcards da aula' },
 ];
+type Levels = SkillsDto['topics'];
+const lv = (m: Levels | undefined, id: string) => m?.[id]?.level ?? 0;
 
 function TreeView({
   subject,
   selected,
   onSelect,
+  levels,
 }: {
   subject: Subject;
   selected: number;
   onSelect: (i: number) => void;
+  levels: Levels | undefined;
 }) {
   const shown = subject.topics.slice(0, SLOTS.length);
   return (
@@ -139,7 +143,8 @@ function TreeView({
         <ol className="absolute inset-0 z-20" aria-label={`Tópicos de ${subject.name}`}>
           {shown.map((t, i) => {
             const [x, y] = SLOTS[i]!;
-            const available = i === 0;
+            const level = lv(levels, t.id);
+            const available = level > 0 || !!levels?.[t.id]?.lessonId || i === 0;
             return (
               <li
                 key={t.id}
@@ -150,11 +155,17 @@ function TreeView({
                   type="button"
                   onClick={() => onSelect(i)}
                   aria-pressed={selected === i}
-                  aria-label={`${t.label} — nível 0 de 3${available ? ', disponível' : ', bloqueado'}`}
+                  aria-label={`${t.label} — nível ${level} de 3${available ? '' : ', sem aula ainda'}`}
                   title={t.label}
                   className={cn(
                     'relative flex h-12 w-12 flex-col items-center justify-center border-[3px] shadow-[3px_3px_0_var(--color-outline)] transition-transform hover:-translate-y-0.5 sm:h-14 sm:w-14',
-                    available ? 'border-gold bg-violet-dark' : 'border-surface-3 bg-[#3a3560]',
+                    level === 3
+                      ? 'border-gold-light bg-gold-dark'
+                      : level > 0
+                        ? 'border-gold bg-emerald-dark'
+                        : available
+                          ? 'border-gold bg-violet-dark'
+                          : 'border-surface-3 bg-[#3a3560]',
                     selected === i && 'scale-110 border-gold-light ring-4 ring-gold/50',
                   )}
                 >
@@ -164,7 +175,7 @@ function TreeView({
                     className={available ? undefined : 'opacity-70'}
                   />
                   <span className="absolute -bottom-3 border-2 border-outline bg-night px-1 font-display text-[0.65rem] leading-tight text-parchment">
-                    0/3
+                    {level}/3
                   </span>
                 </button>
               </li>
@@ -186,12 +197,17 @@ function TreeView({
 export function SkillTreePage() {
   useDocumentTitle('Árvore de Habilidades');
   const q = useSyllabus();
+  const sk = useQuery({ queryKey: ['skills'], queryFn: () => api<SkillsDto>('/api/skills') });
+  const levels = sk.data?.topics;
   const [subjectIdx, setSubjectIdx] = useState(0);
   const [nodeIdx, setNodeIdx] = useState(0);
   const subjects = useMemo(() => q.data?.subjects ?? [], [q.data]);
   const subject = subjects[subjectIdx];
   const node: Topic | undefined = subject?.topics[nodeIdx];
   const totalTopics = useMemo(() => subjects.reduce((a, s) => a + s.topics.length, 0), [subjects]);
+  const mastered = subjects.reduce((a, s) => a + s.topics.filter((t) => lv(levels, t.id) === 3).length, 0);
+  const nodeLevel = node ? lv(levels, node.id) : 0;
+  const nodeLesson = node ? (levels?.[node.id]?.lessonId ?? null) : null;
 
   return (
     <>
@@ -255,9 +271,16 @@ export function SkillTreePage() {
                         <span className="block truncate font-display font-bold">{s.name}</span>
                         <span className="flex items-center gap-2">
                           <span className="pixel-bar h-2.5 flex-1" aria-hidden="true">
-                            <span className="bg-emerald" style={{ width: '0%' }} />
+                            <span
+                              className="bg-emerald"
+                              style={{
+                                width: `${s.topics.length ? (s.topics.filter((t) => lv(levels, t.id) > 0).length / s.topics.length) * 100 : 0}%`,
+                              }}
+                            />
                           </span>
-                          <span className="text-xs font-semibold">0/{s.topics.length}</span>
+                          <span className="text-xs font-semibold">
+                            {s.topics.filter((t) => lv(levels, t.id) > 0).length}/{s.topics.length}
+                          </span>
                         </span>
                       </span>
                       <PixelIcon name="arrowright" size={14} />
@@ -269,15 +292,21 @@ export function SkillTreePage() {
                 <PixelIcon name="tree" size={32} />
                 <div className="flex-1">
                   <p className="font-display text-sm font-bold">Progresso Geral da Árvore</p>
-                  <p className="text-xs">0 / {totalTopics} habilidades dominadas (0%)</p>
+                  <p className="text-xs">
+                    {mastered} / {totalTopics} habilidades dominadas (
+                    {totalTopics ? Math.round((mastered / totalTopics) * 100) : 0}%)
+                  </p>
                   <div className="pixel-bar mt-1 h-2.5" aria-hidden="true">
-                    <span className="bg-emerald" style={{ width: '0%' }} />
+                    <span
+                      className="bg-emerald"
+                      style={{ width: `${totalTopics ? (mastered / totalTopics) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
               </div>
             </ParchmentCard>
 
-            <TreeView subject={subject} selected={nodeIdx} onSelect={setNodeIdx} />
+            <TreeView subject={subject} selected={nodeIdx} onSelect={setNodeIdx} levels={levels} />
 
             <ParchmentCard
               title="Detalhes da Habilidade"
@@ -294,7 +323,7 @@ export function SkillTreePage() {
                     <div className="min-w-0">
                       <p className="font-display text-lg leading-tight font-bold">{node.label}</p>
                       <p className="text-sm text-ink-soft">
-                        {subject.name} · Nível 0 de 3{node.page ? ` · edital p. ${node.page}` : ''}
+                        {subject.name} · Nível {nodeLevel} de 3{node.page ? ` · edital p. ${node.page}` : ''}
                       </p>
                     </div>
                   </div>
@@ -306,16 +335,20 @@ export function SkillTreePage() {
                       {LEVELS.map((l) => (
                         <li key={l.level} className="flex items-start gap-2">
                           <span
-                            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border-2 border-outline bg-parchment"
+                            className={cn(
+                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border-2 border-outline',
+                              nodeLevel >= l.level ? 'bg-emerald' : 'bg-parchment',
+                            )}
                             aria-hidden="true"
-                          />
+                          >
+                            {nodeLevel >= l.level ? <PixelIcon name="check" size={12} /> : null}
+                          </span>
                           <span className="flex-1">
                             <strong>
                               Nível {l.level} · {l.title}:
                             </strong>{' '}
                             {l.rule}
                           </span>
-                          <StatusBadge tone="future">{l.release}</StatusBadge>
                         </li>
                       ))}
                     </ul>
@@ -335,14 +368,31 @@ export function SkillTreePage() {
                   >
                     Estudar com o Oráculo
                   </PixelLinkButton>
-                  <PixelButton
-                    icon="star"
-                    full
-                    disabled
-                    title="Disponível quando houver aula e avaliação do tópico"
-                  >
-                    Evoluir habilidade (em breve)
-                  </PixelButton>
+                  {nodeLesson ? (
+                    <PixelLinkButton
+                      to={
+                        nodeLevel === 0
+                          ? `/app/academia/aula/${nodeLesson}/plano`
+                          : nodeLevel === 1
+                            ? `/app/academia/aula/${nodeLesson}?aba=avaliacao`
+                            : '/app/revisoes'
+                      }
+                      icon="star"
+                      full
+                    >
+                      {nodeLevel === 0
+                        ? 'Estudar a aula do tópico'
+                        : nodeLevel === 1
+                          ? 'Fazer a avaliação'
+                          : nodeLevel === 2
+                            ? 'Revisar os flashcards'
+                            : 'Habilidade dominada!'}
+                    </PixelLinkButton>
+                  ) : (
+                    <PixelLinkButton to={`/app/academia/${subject.id}`} icon="anvil" variant="secondary" full>
+                      Estruturar o curso da disciplina
+                    </PixelLinkButton>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm">Esta trilha não tem tópicos.</p>
@@ -373,9 +423,9 @@ export function SkillTreePage() {
             <div className="frame frame-sm frame-gold-night flex items-center gap-3">
               <PixelIcon name="star" size={28} />
               <p className="font-display text-lg font-bold text-parchment">
-                Pontos de Maestria disponíveis: <span className="text-gold">0</span>
+                Habilidades dominadas: <span className="text-gold">{mastered}</span>
               </p>
-              <span className="text-xs text-muted">(ganhos ao dominar tópicos)</span>
+              <span className="text-xs text-muted">(nível 3 de maestria)</span>
             </div>
             <PixelLinkButton to="/app/editais" variant="secondary" icon="scroll">
               Programa no Arquivo Real

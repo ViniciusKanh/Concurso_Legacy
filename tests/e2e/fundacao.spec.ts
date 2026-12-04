@@ -65,6 +65,15 @@ test('cadastro → onboarding → Central → concurso → logout → login', as
   await expect(page.getByText(/Falta o programa do edital|Falta a sua disponibilidade/)).toBeVisible();
   await page.goto('/app/jornada');
   await expect(page.getByRole('button', { name: /Análise do Edital: Em andamento/ })).toBeVisible();
+  await page.goto('/app/academia');
+  await expect(page.getByRole('heading', { name: 'Academia Legacy', level: 1 })).toBeVisible();
+  await expect(page.getByText('Falta o programa do edital')).toBeVisible();
+  await page.goto('/app/questoes');
+  await expect(page.getByRole('heading', { name: 'Arena de Questões', level: 1 })).toBeVisible();
+  await page.goto('/app/hoje');
+  await expect(page.getByRole('heading', { name: 'Meu Dia', level: 1 })).toBeVisible();
+  await page.goto('/app/conquistas');
+  await expect(page.getByRole('heading', { name: 'Salão de Conquistas', level: 1 })).toBeVisible();
   await page.goto('/app/desempenho');
   await expect(page.getByRole('heading', { name: 'Observatório de Desempenho', level: 1 })).toBeVisible();
 

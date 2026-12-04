@@ -233,10 +233,17 @@ export interface ChatTurn {
   files?: Array<{ uri: string; mimeType: string }>;
 }
 
+export interface GroundingSource {
+  uri: string;
+  title: string;
+}
+
 export interface GenerateResult {
   model: string;
   text: string;
   finishReason: string | null;
+  /** Fontes da busca do Google (somente com googleSearch). */
+  grounding?: { sources: GroundingSource[]; queries: string[] };
   usage: {
     promptTokens: number | null;
     outputTokens: number | null;
@@ -266,6 +273,7 @@ export async function generate(
     timeoutMs?: number;
     retries?: number;
     json?: boolean;
+    googleSearch?: boolean;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<GenerateResult> {
@@ -291,6 +299,7 @@ async function generateOnce(
     temperature?: number;
     timeoutMs?: number;
     json?: boolean;
+    googleSearch?: boolean;
   },
   fetchImpl: typeof fetch,
 ): Promise<GenerateResult> {
@@ -311,6 +320,7 @@ async function generateOnce(
             { text: t.text },
           ],
         })),
+        ...(input.googleSearch ? { tools: [{ google_search: {} }] } : {}),
         generationConfig: {
           maxOutputTokens: input.maxOutputTokens,
           ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
@@ -324,6 +334,10 @@ async function generateOnce(
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       finishReason?: string;
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+        webSearchQueries?: string[];
+      };
     }>;
     promptFeedback?: { blockReason?: string };
     usageMetadata?: {
@@ -340,12 +354,23 @@ async function generateOnce(
     .filter((p) => !p.thought)
     .map((p) => p.text ?? '')
     .join('')
-    .slice(0, 20_000);
+    .slice(0, 400_000);
   const u = body.usageMetadata ?? {};
+  const gm = cand?.groundingMetadata;
   return {
     model,
     text,
     finishReason: cand?.finishReason ?? null,
+    ...(input.googleSearch
+      ? {
+          grounding: {
+            sources: (gm?.groundingChunks ?? [])
+              .map((c) => ({ uri: c.web?.uri ?? '', title: (c.web?.title ?? '').slice(0, 200) }))
+              .filter((c) => /^https:\/\//.test(c.uri)),
+            queries: (gm?.webSearchQueries ?? []).map((q) => String(q).slice(0, 200)).slice(0, 20),
+          },
+        }
+      : {}),
     usage: {
       promptTokens: u.promptTokenCount ?? null,
       outputTokens: u.candidatesTokenCount ?? null,

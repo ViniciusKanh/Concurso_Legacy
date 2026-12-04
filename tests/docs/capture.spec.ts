@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
 import { DEMO } from './demo.js';
 import { writeGif } from './gif.js';
@@ -26,8 +26,14 @@ async function login(page: Page) {
   await settle(page, 1200);
 }
 
+/** IDs gerados pelo seed (lidos sob demanda: o seed roda junto com o servidor de documentação). */
+const id = (k: string) => () =>
+  (JSON.parse(readFileSync('.data/docs-ids.json', 'utf8')) as Record<string, string>)[k]!;
+type Route = string | (() => string);
+const at = (r: Route) => (typeof r === 'string' ? r : r());
+
 /** Roteiro: [arquivo, rota, ação opcional antes do print]. */
-const TOUR: Array<[string, string, ((p: Page) => Promise<void>)?]> = [
+const TOUR: Array<[string, Route, ((p: Page) => Promise<void>)?]> = [
   ['01-central', '/app'],
   [
     '02-meu-heroi',
@@ -65,7 +71,22 @@ const TOUR: Array<[string, string, ((p: Page) => Promise<void>)?]> = [
       await p.getByRole('link', { name: 'Conferir dados' }).first().click();
     },
   ],
-  ['13-modulo-futuro', '/app/academia'],
+  ['13-academia', '/app/academia'],
+  ['14-forja', '/app/academia/forja'],
+  ['15-disciplina', () => `/app/academia/${id('subject')()}`],
+  ['16-plano-de-aula', () => `/app/academia/aula/${id('lesson')()}/plano`],
+  ['17-aula', () => `/app/academia/aula/${id('lesson')()}`],
+  ['18-arena', '/app/questoes'],
+  ['19-avaliacao', () => `/app/questoes/${id('attempt')()}`],
+  ['20-resultado', () => `/app/questoes/${id('result')()}/resultado`],
+  ['21-simulados', '/app/simulados'],
+  ['22-bestiario', '/app/erros'],
+  ['23-revisoes', '/app/revisoes'],
+  ['24-meu-dia', '/app/hoje'],
+  ['25-missoes', '/app/missoes'],
+  ['26-conquistas', '/app/conquistas'],
+  ['27-biblioteca', '/app/biblioteca'],
+  ['28-bancas', '/app/bancas'],
 ];
 
 test('captura de telas, GIF e vídeo para a documentação', async ({ browser }) => {
@@ -102,7 +123,7 @@ test('captura de telas, GIF e vídeo para a documentação', async ({ browser })
   }
   await login(page);
   for (const [name, route, act] of TOUR) {
-    await page.goto(route);
+    await page.goto(at(route));
     await settle(page);
     if (act) {
       await act(page);
@@ -126,8 +147,8 @@ test('captura de telas, GIF e vídeo para a documentação', async ({ browser })
   const gp = await gctx.newPage();
   await login(gp);
   const frames: Buffer[] = [];
-  for (const [, route, act] of TOUR.filter(([n]) => /0[1-3]|08|09|10/.test(n))) {
-    await gp.goto(route);
+  for (const [, route, act] of TOUR.filter(([n]) => /^(01|08|13|17|19|20|24)-/.test(n))) {
+    await gp.goto(at(route));
     await settle(gp);
     if (act) {
       await act(gp);
@@ -152,8 +173,12 @@ test('captura de telas, GIF e vídeo para a documentação', async ({ browser })
     ['02-meu-heroi', '/app/heroi'],
     ['08-mapa-da-jornada', '/app/jornada'],
     ['10-planejador', '/app/planejador'],
-  ] as const) {
-    await mp.goto(route);
+    ['13-academia', '/app/academia'],
+    ['17-aula', () => `/app/academia/aula/${id('lesson')()}`],
+    ['19-avaliacao', () => `/app/questoes/${id('attempt')()}`],
+    ['24-meu-dia', '/app/hoje'],
+  ] as Array<[string, Route]>) {
+    await mp.goto(at(route));
     await settle(mp);
     await mp.screenshot({ path: `${SCREENS}/mobile-${name}.png` });
   }

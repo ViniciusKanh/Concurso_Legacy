@@ -130,7 +130,7 @@ describe('Central da Jornada', () => {
     const c = new TestClient();
     await signupUser(c, 'novo@exemplo.com', 'Novato');
     const d = (await c.call('GET', '/api/dashboard')).json.data;
-    expect(d.hero).toMatchObject({ xp: 0, level: 1, coins: null, crystals: null, displayName: 'Novato' });
+    expect(d.hero).toMatchObject({ xp: 0, level: 1, coins: 0, crystals: 0, displayName: 'Novato' });
     expect(d.primaryContest).toBeNull();
     expect(d.performance).toEqual({
       accuracy: null,

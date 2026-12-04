@@ -26,6 +26,7 @@ import { getActiveGeminiModel, getFallbackGeminiModel } from './settings.js';
 import { recordUsage } from './usage.js';
 import { audit } from './audit.js';
 import { findOwnedPosition } from './contests.js';
+import { purgeSubjects } from './academia.js';
 import {
   EDITAL_CHUNK_BYTES,
   EDITAL_MAX_BYTES,
@@ -471,10 +472,20 @@ export async function approveEdital(
   const owned = await findOwnedPosition(db, userId, e.positionId);
   const now = nowIso();
   await db.transaction(async (tx) => {
+    // Disciplinas com o mesmo nome são preservadas (mantêm cursos, aulas e histórico do candidato);
+    // as que saíram do programa são removidas; tópicos são substituídos pelos do novo edital.
     const old = await tx
-      .select({ id: syllabusSubjects.id })
+      .select({ id: syllabusSubjects.id, name: syllabusSubjects.name })
       .from(syllabusSubjects)
       .where(eq(syllabusSubjects.positionId, e.positionId));
+    const norm = (n: string) =>
+      n
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    const byName = new Map(old.map((o) => [norm(o.name), o.id]));
+    const kept = new Set<string>();
     if (old.length) {
       await tx.delete(syllabusTopics).where(
         inArray(
@@ -482,20 +493,24 @@ export async function approveEdital(
           old.map((o) => o.id),
         ),
       );
-      await tx.delete(syllabusSubjects).where(eq(syllabusSubjects.positionId, e.positionId));
     }
     for (const [si, s] of pos.subjects.entries()) {
-      const sid = newId();
-      await tx.insert(syllabusSubjects).values({
-        id: sid,
-        positionId: e.positionId,
+      const existing = byName.get(norm(s.name));
+      const sid = existing && !kept.has(existing) ? existing : newId();
+      const values = {
         editalId: e.id,
         name: s.name,
         weight: s.weight,
         questions: s.questions,
         page: s.page,
         sortOrder: si,
-      });
+      };
+      if (sid === existing) {
+        kept.add(sid);
+        await tx.update(syllabusSubjects).set(values).where(eq(syllabusSubjects.id, sid));
+      } else {
+        await tx.insert(syllabusSubjects).values({ id: sid, positionId: e.positionId, ...values });
+      }
       if (s.topics.length) {
         await tx.insert(syllabusTopics).values(
           s.topics.map((t, ti) => ({
@@ -507,6 +522,11 @@ export async function approveEdital(
           })),
         );
       }
+    }
+    const removed = old.filter((o) => !kept.has(o.id)).map((o) => o.id);
+    if (removed.length) {
+      await purgeSubjects(tx, removed);
+      await tx.delete(syllabusSubjects).where(inArray(syllabusSubjects.id, removed));
     }
     if (input.applyToContest) {
       if (ext.board.value)

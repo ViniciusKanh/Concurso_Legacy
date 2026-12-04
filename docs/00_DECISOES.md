@@ -70,3 +70,13 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Data:** 03/12/2026 · **Autor:** Vinicius.
 - **Decisão:** Mapa da Jornada, Árvore de Habilidades, Planejador, Observatório e Oráculo — Professor IA seguem a composição dos protótipos com arte pixel original gerada por `scripts/art/scenes.py`, mas exibem somente dados persistidos (programa aprovado, disponibilidade, uso do Oráculo, sequência de estudo). Sem edital aprovado, mostram estados vazios honestos. Domínio por tópico, aulas e avaliações aparecem como "ainda não disponível" até as versões correspondentes.
 - **Planejador:** distribuição determinística dos tópicos pela disponibilidade semanal, sem ultrapassá-la; ainda não persiste plano aprovado (previsto para v0.4).
+
+## D017 — Academia, Arena, Revisões e Gamificação com dados reais (v0.2)
+
+- **Data:** 03/12/2026 · **Autor:** Vinicius ("terminar as demais telas, iguais aos protótipos").
+- **Papéis de IA** (templates versionados em `server/ai/academia.ts`): Pedagogo `pedagogo-v1` (estrutura), Professor `professor-v1` (aula), Examinador `examinador-v1` (questões), Explorador `explorador-v1` (banca, com busca do Google). Cada geração é uma etapa idempotente com reserva atômica e retomada após 6 min; consumo registrado em `ai_usage` e limitado por usuário.
+- **Pedagógico:** Curso = disciplina do edital aprovado; cobertura de tópicos verificada pelo sistema. Aula utilizável sem vídeo. Etapas salvas em `lesson_progress`; conteúdo nunca bloqueado por XP.
+- **Avaliação:** gabarito só no servidor, alternativas embaralhadas na gravação, prazo do servidor (+15 s de tolerância), correção determinística; recompensa da avaliação de aula apenas na primeira entrega. Oráculo bloqueado (HTTP 409) durante avaliação formal aberta.
+- **Gamificação:** `progress_events` com chave de idempotência gera XP (`xp_events`) e moedas/cristais (`wallet_events`, migração `0007`). Moedas e cristais são virtuais e ainda não têm uso (sem loja, sem compras reais). Conquistas avaliadas a cada evento.
+- **Preservação de progresso:** nova aprovação de edital mantém disciplinas de mesmo nome (e seus cursos); disciplinas removidas têm os dados de curso apagados explicitamente (não dependemos de ON DELETE CASCADE no Turso).
+- **Limitações:** questões oficiais de provas anteriores ainda não são importadas (todas as questões são "inéditas (IA)"); plano de estudos continua calculado (não há plano aprovado/versionado); tempo de estudo é estimado por etapas de aula e duração das avaliações.

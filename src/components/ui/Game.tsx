@@ -107,7 +107,7 @@ export function CurrencyDisplay({ kind, value }: { kind: 'coin' | 'crystal'; val
   return (
     <div
       className="frame frame-sm frame-stone flex min-h-[44px] items-center gap-2 px-1 font-display font-bold"
-      title={value === null ? `${label}: disponíveis na gamificação avançada (v0.9)` : label}
+      title={label}
     >
       <PixelIcon name={kind} size={24} />
       <span className="sr-only">{label}: </span>

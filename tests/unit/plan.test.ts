@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaFor, distribute } from '../../src/features/planner/plan.js';
+import { agendaFor, distribute } from '../../shared/domain/plan.js';
 
 const S = [
   { id: 'a', name: 'Português', weight: 1, questions: 20, topics: 10 },

@@ -46,6 +46,46 @@ const PlannerPage = lazy(() =>
 const ObservatoryPage = lazy(() =>
   import('@/features/observatory/ObservatoryPage').then((m) => ({ default: m.ObservatoryPage })),
 );
+const AcademiaPage = lazy(() =>
+  import('@/features/academia/AcademiaPage').then((m) => ({ default: m.AcademiaPage })),
+);
+const ForgePage = lazy(() => import('@/features/academia/ForgePage').then((m) => ({ default: m.ForgePage })));
+const SubjectPage = lazy(() =>
+  import('@/features/academia/SubjectPage').then((m) => ({ default: m.SubjectPage })),
+);
+const LessonPlanPage = lazy(() =>
+  import('@/features/academia/LessonPlanPage').then((m) => ({ default: m.LessonPlanPage })),
+);
+const LessonPage = lazy(() =>
+  import('@/features/academia/LessonPage').then((m) => ({ default: m.LessonPage })),
+);
+const ArenaPage = lazy(() => import('@/features/arena/ArenaPage').then((m) => ({ default: m.ArenaPage })));
+const AttemptPage = lazy(() =>
+  import('@/features/arena/AttemptPage').then((m) => ({ default: m.AttemptPage })),
+);
+const ResultPage = lazy(() => import('@/features/arena/ResultPage').then((m) => ({ default: m.ResultPage })));
+const SimuladosPage = lazy(() =>
+  import('@/features/arena/SimuladosPage').then((m) => ({ default: m.SimuladosPage })),
+);
+const BestiaryPage = lazy(() =>
+  import('@/features/arena/BestiaryPage').then((m) => ({ default: m.BestiaryPage })),
+);
+const ReviewsPage = lazy(() =>
+  import('@/features/reviews/ReviewsPage').then((m) => ({ default: m.ReviewsPage })),
+);
+const TodayPage = lazy(() => import('@/features/today/TodayPage').then((m) => ({ default: m.TodayPage })));
+const MissionsPage = lazy(() =>
+  import('@/features/gamification/MissionsPage').then((m) => ({ default: m.MissionsPage })),
+);
+const AchievementsPage = lazy(() =>
+  import('@/features/gamification/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
+);
+const LibraryPage = lazy(() =>
+  import('@/features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })),
+);
+const BancasPage = lazy(() =>
+  import('@/features/bancas/BancasPage').then((m) => ({ default: m.BancasPage })),
+);
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -122,6 +162,22 @@ export const router = createBrowserRouter([
           { path: 'heroi/habilidades', element: <SkillTreePage /> },
           { path: 'planejador', element: <PlannerPage /> },
           { path: 'desempenho', element: <ObservatoryPage /> },
+          { path: 'hoje', element: <TodayPage /> },
+          { path: 'missoes', element: <MissionsPage /> },
+          { path: 'conquistas', element: <AchievementsPage /> },
+          { path: 'bancas', element: <BancasPage /> },
+          { path: 'academia', element: <AcademiaPage /> },
+          { path: 'academia/forja', element: <ForgePage /> },
+          { path: 'academia/aula/:lessonId/plano', element: <LessonPlanPage /> },
+          { path: 'academia/aula/:lessonId', element: <LessonPage /> },
+          { path: 'academia/:subjectId', element: <SubjectPage /> },
+          { path: 'biblioteca', element: <LibraryPage /> },
+          { path: 'questoes', element: <ArenaPage /> },
+          { path: 'questoes/:attemptId', element: <AttemptPage /> },
+          { path: 'questoes/:attemptId/resultado', element: <ResultPage /> },
+          { path: 'simulados', element: <SimuladosPage /> },
+          { path: 'erros', element: <BestiaryPage /> },
+          { path: 'revisoes', element: <ReviewsPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
           { path: 'perfil', element: <Navigate to="/app/configuracoes" replace /> },
           ...FUTURE_ITEMS.map((i) => ({ path: i.to.replace('/app/', ''), element: <FuturePage /> })),

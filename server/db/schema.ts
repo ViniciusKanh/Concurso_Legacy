@@ -393,3 +393,272 @@ export const syllabusTopics = sqliteTable(
   },
   (t) => [index('syllabus_topics_subject_idx').on(t.subjectId, t.sortOrder)],
 );
+
+// ======================= Academia Legacy (v0.5) =======================
+
+/** Estado da estruturação do curso de uma disciplina (Pedagogo). Uma linha por disciplina do programa. */
+export const courseSubjects = sqliteTable('course_subjects', {
+  subjectId: text('subject_id')
+    .primaryKey()
+    .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ['generating', 'ready', 'failed'] }).notNull(),
+  startedAt: text('started_at'),
+  error: text('error'),
+  model: text('model'),
+  promptVersion: text('prompt_version'),
+  warningsJson: text('warnings_json').notNull().default('[]'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const courseModules = sqliteTable(
+  'course_modules',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (t) => [index('course_modules_subject_idx').on(t.subjectId, t.sortOrder)],
+);
+
+/** Plano de aula + conteúdo gerado (Professor) + estado da avaliação (Examinador). */
+export const lessons = sqliteTable(
+  'lessons',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    moduleId: text('module_id')
+      .notNull()
+      .references(() => courseModules.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull(),
+    title: text('title').notNull(),
+    topicsJson: text('topics_json').notNull().default('[]'),
+    objectivesJson: text('objectives_json').notNull().default('[]'),
+    prerequisitesJson: text('prerequisites_json').notNull().default('[]'),
+    planJson: text('plan_json').notNull().default('[]'),
+    durationMin: integer('duration_min').notNull(),
+    status: text('status', { enum: ['planned', 'generating', 'ready', 'failed'] })
+      .notNull()
+      .default('planned'),
+    contentJson: text('content_json'),
+    version: integer('version').notNull().default(0),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    genStartedAt: text('gen_started_at'),
+    generatedAt: text('generated_at'),
+    error: text('error'),
+    quizStatus: text('quiz_status', { enum: ['none', 'generating', 'ready', 'failed'] })
+      .notNull()
+      .default('none'),
+    quizStartedAt: text('quiz_started_at'),
+    quizError: text('quiz_error'),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('lessons_module_idx').on(t.moduleId, t.sortOrder),
+    index('lessons_subject_idx').on(t.subjectId),
+  ],
+);
+
+export const lessonProgress = sqliteTable(
+  'lesson_progress',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    stepsJson: text('steps_json').notNull().default('[]'),
+    completedAt: text('completed_at'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.lessonId] })],
+);
+
+/** Videoaulas reais (YouTube Data API) selecionadas pelo Curador para a aula. */
+export const lessonVideos = sqliteTable(
+  'lesson_videos',
+  {
+    id: text('id').primaryKey(),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    videoId: text('video_id').notNull(),
+    title: text('title').notNull(),
+    channelTitle: text('channel_title').notNull(),
+    durationSeconds: integer('duration_seconds'),
+    publishedAt: text('published_at'),
+    thumbnailUrl: text('thumbnail_url'),
+    sortOrder: integer('sort_order').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('lesson_videos_uq').on(t.lessonId, t.videoId)],
+);
+
+/** Banco de questões do usuário. O gabarito (correct_index) nunca sai do servidor antes da correção. */
+export const questions = sqliteTable(
+  'questions',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id').references(() => lessons.id, { onDelete: 'set null' }),
+    topic: text('topic'),
+    stem: text('stem').notNull(),
+    optionsJson: text('options_json').notNull(),
+    correctIndex: integer('correct_index').notNull(),
+    explanation: text('explanation').notNull(),
+    distractorsJson: text('distractors_json').notNull().default('[]'),
+    examTip: text('exam_tip'),
+    difficulty: text('difficulty', { enum: ['facil', 'media', 'dificil'] }).notNull(),
+    origin: text('origin', { enum: ['oficial', 'adaptada', 'inedita'] }).notNull(),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('questions_owner_subject_idx').on(t.ownerId, t.subjectId),
+    index('questions_lesson_idx').on(t.lessonId),
+  ],
+);
+
+export const attempts = sqliteTable(
+  'attempts',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['licao', 'treino', 'simulado', 'revisao'] }).notNull(),
+    lessonId: text('lesson_id').references(() => lessons.id, { onDelete: 'set null' }),
+    subjectId: text('subject_id').references(() => syllabusSubjects.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    questionIdsJson: text('question_ids_json').notNull(),
+    timeLimitSec: integer('time_limit_sec'),
+    penalty: integer('penalty', { mode: 'boolean' }).notNull().default(false),
+    startedAt: text('started_at').notNull(),
+    submittedAt: text('submitted_at'),
+    durationSec: integer('duration_sec'),
+    correct: integer('correct'),
+    wrong: integer('wrong'),
+    blank: integer('blank'),
+    total: integer('total').notNull(),
+    scorePct: real('score_pct'),
+    netScore: real('net_score'),
+    rewardJson: text('reward_json'),
+  },
+  (t) => [index('attempts_user_idx').on(t.userId, t.startedAt), index('attempts_lesson_idx').on(t.lessonId)],
+);
+
+export const attemptAnswers = sqliteTable(
+  'attempt_answers',
+  {
+    attemptId: text('attempt_id')
+      .notNull()
+      .references(() => attempts.id, { onDelete: 'cascade' }),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    chosenIndex: integer('chosen_index'),
+    flagged: integer('flagged', { mode: 'boolean' }).notNull().default(false),
+    correct: integer('correct', { mode: 'boolean' }),
+    answeredAt: text('answered_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.attemptId, t.questionId] }),
+    index('attempt_answers_q_idx').on(t.questionId),
+  ],
+);
+
+/** Flashcards com revisão espaçada (SM-2 simplificado). due_on é data civil no fuso do usuário. */
+export const flashcards = sqliteTable(
+  'flashcards',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    front: text('front').notNull(),
+    back: text('back').notNull(),
+    intervalDays: integer('interval_days').notNull().default(0),
+    ease: real('ease').notNull().default(2.5),
+    reps: integer('reps').notNull().default(0),
+    lapses: integer('lapses').notNull().default(0),
+    dueOn: text('due_on').notNull(),
+    lastReviewedAt: text('last_reviewed_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('flashcards_user_due_idx').on(t.userId, t.dueOn),
+    index('flashcards_lesson_idx').on(t.lessonId),
+  ],
+);
+
+/** Moedas e cristais virtuais (sem valor real), sempre vinculados a um evento de progresso. */
+export const walletEvents = sqliteTable(
+  'wallet_events',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceEventId: text('source_event_id')
+      .notNull()
+      .references(() => progressEvents.id, { onDelete: 'cascade' }),
+    coins: integer('coins').notNull().default(0),
+    crystals: integer('crystals').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('wallet_events_uq').on(t.userId, t.sourceEventId)],
+);
+
+/** Inteligência de Bancas: relatório pesquisado com busca do Google (fontes registradas). */
+export const boardReports = sqliteTable(
+  'board_reports',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    positionId: text('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    board: text('board').notNull(),
+    status: text('status', { enum: ['generating', 'ready', 'failed'] }).notNull(),
+    reportJson: text('report_json'),
+    sourcesJson: text('sources_json').notNull().default('[]'),
+    queriesJson: text('queries_json').notNull().default('[]'),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    startedAt: text('started_at').notNull(),
+    error: text('error'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('board_reports_owner_idx').on(t.ownerId, t.positionId)],
+);

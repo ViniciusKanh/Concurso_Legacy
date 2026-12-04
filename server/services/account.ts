@@ -21,7 +21,16 @@ import {
   userAchievements,
   users,
   xpEvents,
+  walletEvents,
+  boardReports,
+  attempts,
+  attemptAnswers,
+  flashcards,
+  lessons,
+  lessonProgress,
+  courseModules,
 } from '../db/schema.js';
+import { purgeSubjects } from './academia.js';
 import { audit } from './audit.js';
 import { exportOracle } from './oracle.js';
 import { getProfile } from './profile.js';
@@ -53,6 +62,25 @@ export async function exportAccount(db: Db, userId: string) {
         extraction: extractionJson ? JSON.parse(extractionJson) : null,
       }),
     ),
+    academia: {
+      modules: await db.select().from(courseModules).where(eq(courseModules.ownerId, userId)),
+      lessons: (await db.select().from(lessons).where(eq(lessons.ownerId, userId))).map(
+        ({ contentJson, ...l }) => ({
+          ...l,
+          content: contentJson ? JSON.parse(contentJson) : null,
+        }),
+      ),
+      progress: await db.select().from(lessonProgress).where(eq(lessonProgress.userId, userId)),
+      flashcards: await db.select().from(flashcards).where(eq(flashcards.userId, userId)),
+    },
+    attempts: await Promise.all(
+      (await db.select().from(attempts).where(eq(attempts.userId, userId))).map(async (a) => ({
+        ...a,
+        answers: await db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id)),
+      })),
+    ),
+    boardReports: await db.select().from(boardReports).where(eq(boardReports.ownerId, userId)),
+    wallet: await db.select().from(walletEvents).where(eq(walletEvents.userId, userId)),
     progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
     xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
     achievements: await db.select().from(userAchievements).where(eq(userAchievements.userId, userId)),
@@ -78,6 +106,15 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
     const owned = await tx.select({ id: contests.id }).from(contests).where(eq(contests.ownerId, userId));
     const contestIds = owned.map((c) => c.id);
     await tx.update(profiles).set({ activePositionId: null }).where(eq(profiles.userId, userId));
+    // Academia, Arena e gamificação (exclusão explícita).
+    const myAttempts = (
+      await tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.userId, userId))
+    ).map((a) => a.id);
+    if (myAttempts.length)
+      await tx.delete(attemptAnswers).where(inArray(attemptAnswers.attemptId, myAttempts));
+    await tx.delete(attempts).where(eq(attempts.userId, userId));
+    await tx.delete(boardReports).where(eq(boardReports.ownerId, userId));
+    await tx.delete(walletEvents).where(eq(walletEvents.userId, userId));
     await tx.delete(xpEvents).where(eq(xpEvents.userId, userId));
     await tx.delete(progressEvents).where(eq(progressEvents.userId, userId));
     await tx.delete(userAchievements).where(eq(userAchievements.userId, userId));
@@ -101,6 +138,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
             .from(syllabusSubjects)
             .where(inArray(syllabusSubjects.positionId, posIds))
         ).map((x) => x.id);
+        await purgeSubjects(tx, subj);
         if (subj.length) await tx.delete(syllabusTopics).where(inArray(syllabusTopics.subjectId, subj));
         await tx.delete(syllabusSubjects).where(inArray(syllabusSubjects.positionId, posIds));
       }

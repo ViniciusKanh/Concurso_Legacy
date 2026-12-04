@@ -9,6 +9,7 @@ Saídas (em src/assets/scenes/), desenhadas em resolução nativa e exibidas a 2
   wall-tile.png      — muralha escura e sutil para o fundo do app.
   banners.png        — dois estandartes rubros com brasão dourado (rodapé da sidebar).
   scroll.png         — pergaminho com pontas enroladas (lema do cabeçalho).
+  forge.png          — Forja do Conhecimento (fornalha, bigorna, estante, estandarte).
 
 Uso: python3 scripts/art/scenes.py
 """
@@ -848,8 +849,110 @@ def skill_tree_bg():
         cv.put(x, y, '#ffe29a'); cv.put(x + 1, y, '#ffd46b')
     return cv.img
 
+def forge_scene():
+    """Forja do Conhecimento: sala de pedra, fornalha acesa, bigorna, estante e estandarte (o mago é sobreposto na interface)."""
+    import math
+    w, h = 168, 150
+    cv = Canvas(w, h, hx('#1a1530'))
+    for y in range(h):
+        for x in range(w):
+            row = y // 8
+            off = 8 if row % 2 else 0
+            mortar = y % 8 == 0 or (x + off) % 16 == 0
+            cv.put(x, y, '#211a3a' if mortar else ('#2c2450' if (x // 16 + row) % 3 else '#332a5e'))
+    # fornalha em arco (fundo à esquerda)
+    fx0, fx1, ftop, fbase = 10, 74, 34, 116
+    for y in range(ftop, fbase):
+        for x in range(fx0, fx1):
+            cx = (fx0 + fx1) / 2
+            dx = (x - cx) / ((fx1 - fx0) / 2)
+            arch = ftop + int(22 * (1 - math.sqrt(max(0, 1 - dx * dx))))
+            if y >= arch:
+                edge = abs(dx) > 0.86 or y < arch + 4
+                cv.put(x, y, '#6a5f86' if edge else '#120d22')
+    rnd = random.Random(11)
+    for y in range(66, 113):
+        for x in range(20, 65):
+            d = abs(x - 42) / 22 + (112 - y) / 46 + rnd.random() * 0.25
+            if d < 1:
+                cv.put(x, y, '#ffe29a' if d < 0.4 else '#ff9a3d' if d < 0.7 else '#d96c68')
+    for x in range(18, 67):
+        cv.put(x, 112 + (x % 3 == 0), '#4a2f22')
+    cv.rect(16, 113, 68, 116, '#3b2a24')
+    # brilho quente da fornalha
+    for y in range(20, h):
+        for x in range(0, 110):
+            d = math.hypot(x - 42, y - 96) / 70
+            if d < 1:
+                p = cv.get(x, y)
+                k = (1 - d) * 0.35
+                cv.put(x, y, (min(255, int(p[0] + 255 * k)), min(255, int(p[1] + 120 * k)), p[2], 255))
+    # piso
+    for y in range(124, h):
+        for x in range(w):
+            cv.put(x, y, '#3b2a24' if (x // 10 + y // 4) % 2 else '#4a3428')
+    cv.hline(0, w - 1, 124, '#6b4530')
+    # bigorna
+    cv.rect(80, 104, 130, 109, '#1b1530')
+    cv.rect(81, 105, 129, 108, '#8a90a8')
+    cv.hline(81, 129, 105, '#c9cee0')
+    cv.rect(122, 103, 136, 106, '#1b1530')
+    cv.rect(123, 104, 135, 105, '#8a90a8')
+    cv.rect(96, 110, 114, 116, '#1b1530')
+    cv.rect(97, 110, 113, 115, '#5f6580')
+    cv.rect(90, 117, 120, 123, '#1b1530')
+    cv.rect(91, 117, 119, 122, '#5f6580')
+    cv.hline(91, 119, 117, '#8a90a8')
+    # livro brilhante sobre a bigorna
+    cv.rect(94, 97, 118, 103, '#1b1530')
+    cv.rect(95, 98, 105, 102, '#f3e7c9')
+    cv.rect(107, 98, 117, 102, '#f3e7c9')
+    cv.vline(106, 97, 103, '#9a6b25')
+    for i in range(3):
+        cv.hline(97, 103, 99 + i, '#cdb88a' if i % 2 else '#f3e7c9')
+        cv.hline(109, 115, 99 + i, '#cdb88a' if i % 2 else '#f3e7c9')
+    for a in range(10):
+        r = 10 + (a % 2) * 4
+        cv.put(106 + round(r * math.cos(a * 0.63)), 92 + round(r * 0.6 * math.sin(a * 0.63)), '#ffe29a')
+    cv.put(106, 88, '#ffffff')
+    # estante à direita
+    cv.rect(138, 22, 166, 124, '#4a2f22')
+    cv.vline(138, 22, 124, '#6b4530')
+    cols = ['#9c3b3b', '#3f6fa8', '#2f7d55', '#6b4fb0', '#e9b95e', '#d96c68', '#75a9df']
+    for sy in range(26, 118, 18):
+        x = 141
+        while x < 164:
+            bw = rnd.choice([2, 3, 3, 4])
+            bh = rnd.randint(11, 15)
+            cv.rect(x, sy + 15 - bh, min(163, x + bw - 1), sy + 14, rnd.choice(cols))
+            cv.vline(min(163, x + bw - 1), sy + 15 - bh, sy + 14, '#1b1530')
+            x += bw
+        cv.rect(139, sy + 15, 165, sy + 16, '#7a4f33')
+    # estandarte rubro com balança dourada
+    bx0, bx1 = 86, 112
+    cv.rect(bx0 - 3, 6, bx1 + 3, 8, '#9a6b25')
+    for y in range(9, 60):
+        inset = max(0, y - 50)
+        for x in range(bx0 + inset, bx1 - inset + 1):
+            cv.put(x, y, '#9c3b3b' if x not in (bx0 + inset, bx1 - inset) else '#6e2626')
+    cx = (bx0 + bx1) // 2
+    cv.vline(cx, 20, 42, '#e9b95e')
+    cv.hline(cx - 9, cx + 9, 22, '#e9b95e')
+    for sx in (cx - 9, cx + 9):
+        cv.vline(sx, 23, 28, '#e9b95e')
+        cv.hline(sx - 4, sx + 4, 29, '#e9b95e')
+        cv.hline(sx - 3, sx + 3, 30, '#ffe29a')
+    cv.hline(cx - 5, cx + 5, 43, '#e9b95e')
+    # tocha na parede
+    cv.rect(124, 40, 126, 52, '#6b4530')
+    cv.disc(125, 36, 3, '#ff9a3d', 4)
+    cv.disc(125, 37, 2, '#ffe29a')
+    return cv.img
+
+
 if __name__ == '__main__':
     login_scene().save(OUT / 'login-scene.png', optimize=True)
+    forge_scene().save(OUT / 'forge.png', optimize=True)
     journey_map().save(OUT / 'journey-map.png', optimize=True)
     skill_tree_bg().save(OUT / 'skill-tree.png', optimize=True)
     landscape().save(OUT / 'hud-landscape.png', optimize=True)

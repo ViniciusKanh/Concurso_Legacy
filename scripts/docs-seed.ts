@@ -300,5 +300,60 @@ for (const [name, approve] of [
   await extractEdital(db, userId, up.id, fakeEscriba);
   if (approve) await approveEdital(db, userId, up.id, { positionIndex: 0, applyToContest: true });
 }
+// ---------- Academia, Arena e Revisões (IA simulada com conteúdo verificado) ----------
+const { fakeGeminiAcademia } = await import('../tests/fixtures/demo-ai.js');
+const academia = await import('../server/services/academia.js');
+const arena = await import('../server/services/arena.js');
+const reviews = await import('../server/services/reviews.js');
+const rewards = await import('../server/services/rewards.js');
+const { questions: qTable } = await import('../server/db/schema.js');
+const { eq: eqOp } = await import('drizzle-orm');
+const ai = fakeGeminiAcademia();
+const cat = await academia.getAcademia(db, userId);
+const ids: Record<string, string> = {};
+for (const [i, sub] of cat.subjects.entries()) {
+  if (i >= cat.subjects.length - 1) break; // deixa uma disciplina por estruturar (estado real da Forja)
+  await academia.structureSubject(db, userId, sub.id, ai);
+}
+const adm = cat.subjects.find((x) => /administrativo/i.test(x.name)) ?? cat.subjects[0]!;
+const course = await academia.getSubjectCourse(db, userId, adm.id);
+const [l1, l2] = course.modules[0]!.lessons;
+ids.subject = adm.id;
+ids.lesson = l1!.id;
+for (const l of [l1!, l2!]) {
+  await academia.generateLesson(db, userId, l.id, ai);
+  await academia.generateQuiz(db, userId, l.id, ai);
+}
+for (const st of [
+  'introducao',
+  'objetivos',
+  'fundamentos',
+  'exemplos',
+  'videoaulas',
+  'exercicios',
+  'resumo',
+] as const)
+  await academia.recordStep(db, userId, l1!.id, st);
+for (const st of ['introducao', 'objetivos', 'fundamentos'] as const)
+  await academia.recordStep(db, userId, l2!.id, st);
+// avaliação entregue: 8 de 10 corretas
+const att = await arena.startLessonAttempt(db, userId, l1!.id);
+for (const [k, q] of att.questions.entries()) {
+  const row = (await db.select().from(qTable).where(eqOp(qTable.id, q.id)))[0]!;
+  const choice = k === 2 || k === 6 ? (row.correctIndex + 1) % 5 : row.correctIndex;
+  await arena.saveAnswer(db, userId, att.id, { questionId: q.id, chosenIndex: choice });
+}
+await arena.submitAttempt(db, userId, att.id);
+ids.result = att.id;
+// avaliação em andamento (para a tela da Arena)
+const open = await arena.startLessonAttempt(db, userId, l2!.id);
+for (const q of open.questions.slice(0, 3))
+  await arena.saveAnswer(db, userId, open.id, { questionId: q.id, chosenIndex: 3 });
+ids.attempt = open.id;
+const deck = await reviews.getDeck(db, userId);
+for (const c of deck.due.slice(0, 3)) await reviews.gradeCard(db, userId, c.id, 'good');
+await rewards.claimMission(db, userId, 'aula_do_dia');
+const { writeFileSync } = await import('node:fs');
+writeFileSync('.data/docs-ids.json', JSON.stringify(ids, null, 2));
 console.info('[docs-seed] dados de demonstração prontos em .data/docs.db');
 process.exit(0);

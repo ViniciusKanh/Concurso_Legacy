@@ -35,6 +35,22 @@ import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settin
 import * as oracle from '../services/oracle.js';
 import * as editaisSvc from '../services/editais.js';
 import { getJourney, getObservatory } from '../services/journey.js';
+import * as academia from '../services/academia.js';
+import * as arena from '../services/arena.js';
+import * as reviews from '../services/reviews.js';
+import * as bancas from '../services/bancas.js';
+import { getToday } from '../services/today.js';
+import { getSkills } from '../services/skills.js';
+import { claimMission, getMissions, getWallet, listAchievements } from '../services/rewards.js';
+import {
+  answerSchema,
+  generatePracticeSchema,
+  missionClaimSchema,
+  practiceSchema,
+  reviewGradeSchema,
+  simuladoSchema,
+  stepSchema,
+} from '../../shared/schemas/academia.js';
 import {
   EDITAL_CHUNK_BYTES,
   editalApproveSchema,
@@ -443,6 +459,142 @@ route('GET', '/api/syllabus', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await editaisSvc.getSyllabus(db, requireUser(session).id)),
 );
 
+// ---------- Academia Legacy ----------
+/** Limite de gerações por IA (custo): rajada por minuto e teto diário por usuário. */
+async function aiQuota(db: Db, userId: string, op: string, perDay: number) {
+  await consumeRateLimit(db, `ai:${op}:min:${userId}`, 4, 60);
+  await consumeRateLimit(db, `ai:${op}:day:${userId}`, perDay, 86400);
+}
+route('GET', '/api/academia', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await academia.getAcademia(db, requireUser(session).id)),
+);
+route('GET', '/api/academia/subjects/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await academia.getSubjectCourse(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route(
+  'POST',
+  '/api/academia/subjects/:id/structure',
+  { auth: true },
+  async ({ ctx, db, session, params }) => {
+    const user = requireUser(session);
+    await aiQuota(db, user.id, 'pedagogo', 60);
+    return ok(ctx, await academia.structureSubject(db, user.id, paramId(params, 'id')));
+  },
+);
+route('GET', '/api/lessons/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await academia.getLesson(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('POST', '/api/lessons/:id/generate', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await aiQuota(db, user.id, 'professor', 80);
+  return ok(ctx, await academia.generateLesson(db, user.id, paramId(params, 'id')));
+});
+route('POST', '/api/lessons/:id/quiz', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await aiQuota(db, user.id, 'examinador', 80);
+  return ok(ctx, await academia.generateQuiz(db, user.id, paramId(params, 'id')));
+});
+route('POST', '/api/lessons/:id/videos', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `yt:curador:${user.id}`, 40, 86400);
+  return ok(ctx, await academia.curateVideos(db, user.id, paramId(params, 'id')));
+});
+route('POST', '/api/lessons/:id/steps', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const { step } = parse(stepSchema, body);
+  return ok(ctx, await academia.markStep(db, requireUser(session).id, paramId(params, 'id'), step));
+});
+route('POST', '/api/lessons/:id/attempt', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await arena.startLessonAttempt(db, requireUser(session).id, paramId(params, 'id')), 201),
+);
+route('GET', '/api/library', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await academia.getLibrary(db, requireUser(session).id)),
+);
+
+// ---------- Arena, Simulados e Bestiário ----------
+route('GET', '/api/arena', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await arena.getArena(db, requireUser(session).id)),
+);
+route('POST', '/api/arena/practice', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(practiceSchema, body);
+  await consumeRateLimit(db, `arena:start:${user.id}`, 60, 86400);
+  return ok(ctx, await arena.startPractice(db, user.id, input.subjectId, input.count), 201);
+});
+route('POST', '/api/arena/generate', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(generatePracticeSchema, body);
+  await aiQuota(db, user.id, 'examinador', 80);
+  return ok(ctx, await arena.generatePractice(db, user.id, input.subjectId), 201);
+});
+route('POST', '/api/arena/bestiary', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(zod.object({ subjectId: idSchema.optional() }), body ?? {});
+  return ok(ctx, await arena.startBestiary(db, user.id, input.subjectId), 201);
+});
+route('GET', '/api/simulados', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await arena.getSimuladoSetup(db, requireUser(session).id)),
+);
+route('POST', '/api/simulados', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(simuladoSchema, body);
+  await consumeRateLimit(db, `simulado:${user.id}`, 10, 86400);
+  return ok(ctx, await arena.startSimulado(db, user.id, input), 201);
+});
+route('GET', '/api/bestiary', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await arena.getBestiary(db, requireUser(session).id)),
+);
+route('GET', '/api/attempts/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await arena.getAttempt(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('PUT', '/api/attempts/:id/answers', { auth: true }, async ({ ctx, db, session, params, body }) =>
+  ok(
+    ctx,
+    await arena.saveAnswer(db, requireUser(session).id, paramId(params, 'id'), parse(answerSchema, body)),
+  ),
+);
+route('POST', '/api/attempts/:id/submit', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await arena.submitAttempt(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('GET', '/api/attempts/:id/result', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await arena.getResult(db, requireUser(session).id, paramId(params, 'id'))),
+);
+
+// ---------- Revisões, Missões, Conquistas, Meu Dia, Bancas ----------
+route('GET', '/api/reviews', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await reviews.getDeck(db, requireUser(session).id)),
+);
+route('POST', '/api/reviews/:id', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const { grade } = parse(reviewGradeSchema, body);
+  return ok(ctx, await reviews.gradeCard(db, requireUser(session).id, paramId(params, 'id'), grade));
+});
+route('GET', '/api/missions', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getMissions(db, requireUser(session).id)),
+);
+route('POST', '/api/missions/claim', { auth: true }, async ({ ctx, db, session, body }) => {
+  const { code } = parse(missionClaimSchema, body);
+  return ok(ctx, await claimMission(db, requireUser(session).id, code));
+});
+route('GET', '/api/achievements', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await listAchievements(db, requireUser(session).id)),
+);
+route('GET', '/api/wallet', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getWallet(db, requireUser(session).id)),
+);
+route('GET', '/api/skills', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getSkills(db, requireUser(session).id)),
+);
+route('GET', '/api/today', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await getToday(db, requireUser(session).id)),
+);
+route('GET', '/api/bancas', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await bancas.getBoard(db, requireUser(session).id)),
+);
+route('POST', '/api/bancas/research', { auth: true }, async ({ ctx, db, session }) => {
+  const user = requireUser(session);
+  await aiQuota(db, user.id, 'explorador', 10);
+  return ok(ctx, await bancas.researchBoard(db, user.id));
+});
+
 // ---------- Oráculo (Mentor) ----------
 route('GET', '/api/oracle/status', { auth: true }, async ({ ctx, db, session }) => {
   requireUser(session);
@@ -460,6 +612,13 @@ route('DELETE', '/api/oracle/conversations/:id', { auth: true }, async ({ ctx, d
 route('POST', '/api/oracle/messages', { auth: true }, async ({ ctx, db, session, body }) => {
   const user = requireUser(session);
   const input = parse(oracleSendSchema, body);
+  // 15_AVALIACOES: o Oráculo não ajuda durante avaliação formal em andamento.
+  if (await arena.hasOpenFormalAttempt(db, user.id))
+    throw new HttpError(
+      409,
+      'evaluation_in_progress',
+      'O Oráculo fica em silêncio durante avaliações e simulados. Entregue a prova para voltar a consultá-lo.',
+    );
   // Controle de consumo de IA por usuário: rajada curta e teto diário.
   await consumeRateLimit(db, `oracle:min:${user.id}`, 6, 60);
   await consumeRateLimit(db, `oracle:day:${user.id}`, 100, 86400);

@@ -50,6 +50,13 @@
       "when": 1796344797377,
       "tag": "0006_arquivo_real",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796347314461,
+      "tag": "0007_academia",
+      "breakpoints": true
     }
   ]
 }

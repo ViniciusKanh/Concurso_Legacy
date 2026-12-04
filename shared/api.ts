@@ -1,4 +1,5 @@
 import type { AvatarConfig } from './domain/avatar.js';
+import type { BoardReport, LessonContent, LessonStep, PlanItem } from './schemas/academia.js';
 
 /** Envelope padrão das respostas da API (07_ARQUITETURA.md). */
 export interface ApiError {
@@ -81,9 +82,9 @@ export interface DashboardDto {
   /** Indicadores reais; null = sem evidências ainda (não é desempenho zero). */
   performance: {
     accuracy: { correct: number; answered: number } | null;
-    lessonsCompleted: number | null;
+    lessonsCompleted: { done: number; total: number } | null;
     syllabusCoverage: number | null;
-    /** Minutos estudados por dia (últimos 7); null = registro de estudo ainda não existe. */
+    /** Minutos estimados de estudo por dia (etapas de aula + avaliações + revisões); null = nenhum registro. */
     last7Days: Array<{ date: string; minutes: number }> | null;
   };
   achievements: Array<{ code: string; title: string; earnedAt: string }>;
@@ -213,5 +214,409 @@ export interface ObservatoryDto {
   studyMinutes: number | null;
   topicsStudied: number;
   topicsTotal: number;
-  subjects: Array<{ name: string; topics: number; weight: number | null; questions: number | null }>;
+  wrong: number | null;
+  /** Acerto por semana do período (null = semana sem questões). */
+  weekly: Array<{ label: string; answered: number; accuracy: number | null }>;
+  subjects: Array<{
+    name: string;
+    topics: number;
+    weight: number | null;
+    questions: number | null;
+    answered: number;
+    wrong: number;
+    accuracy: number | null;
+    lessonsDone: number;
+    lessonsTotal: number;
+    topicsCovered: number;
+  }>;
+  attention: Array<{ label: string; detail: string; href: string }>;
+  dueReviews: number;
+}
+
+// ======================= Academia, Arena, Revisões e Gamificação =======================
+
+export type CourseStatus = 'none' | 'generating' | 'ready' | 'failed';
+export type LessonStatus = 'planned' | 'generating' | 'ready' | 'failed';
+export type QuizStatus = 'none' | 'generating' | 'ready' | 'failed';
+
+export interface RewardDto {
+  xp: number;
+  coins: number;
+  crystals: number;
+  achievements: string[];
+}
+
+export interface CourseSubjectDto {
+  id: string;
+  name: string;
+  weight: number | null;
+  editalQuestions: number | null;
+  topics: number;
+  status: CourseStatus;
+  error: string | null;
+  modules: number;
+  lessons: number;
+  lessonsReady: number;
+  lessonsDone: number;
+  totalMinutes: number;
+  bankQuestions: number;
+  answered: number;
+  accuracy: number | null;
+  /** Aulas concluídas / aulas planejadas (0–1); null se o curso ainda não foi estruturado. */
+  progress: number | null;
+  nextLesson: { id: string; title: string } | null;
+  lastActivityAt: string | null;
+}
+
+export interface AcademiaDto {
+  contest: { agency: string; positionName: string; boardName: string | null } | null;
+  subjects: CourseSubjectDto[];
+  plans: Array<{
+    lessonId: string;
+    title: string;
+    subjectId: string;
+    subjectName: string;
+    moduleTitle: string;
+    durationMin: number;
+    status: LessonStatus;
+    done: boolean;
+  }>;
+}
+
+export interface LessonSummaryDto {
+  id: string;
+  title: string;
+  sortOrder: number;
+  durationMin: number;
+  status: LessonStatus;
+  quizStatus: QuizStatus;
+  done: boolean;
+  stepsDone: number;
+  bestScore: number | null;
+}
+
+export interface ModuleDto {
+  id: string;
+  title: string;
+  summary: string | null;
+  sortOrder: number;
+  lessons: LessonSummaryDto[];
+  progress: number;
+  minutes: number;
+  bankQuestions: number;
+}
+
+export interface SubjectCourseDto {
+  subject: CourseSubjectDto;
+  modules: ModuleDto[];
+  warnings: string[];
+  topics: Array<{ label: string; page: number | null }>;
+  contest: AcademiaDto['contest'];
+}
+
+export interface VideoDto {
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  durationSeconds: number | null;
+  publishedAt: string | null;
+  thumbnailUrl: string | null;
+}
+
+export interface LessonDto {
+  id: string;
+  subjectId: string;
+  subjectName: string;
+  moduleId: string;
+  moduleTitle: string;
+  moduleIndex: number;
+  lessonIndex: number;
+  title: string;
+  topics: string[];
+  objectives: string[];
+  prerequisites: string[];
+  prerequisiteLessons: Array<{ id: string; title: string; done: boolean }>;
+  plan: PlanItem[];
+  durationMin: number;
+  status: LessonStatus;
+  error: string | null;
+  content: LessonContent | null;
+  version: number;
+  model: string | null;
+  generatedAt: string | null;
+  quizStatus: QuizStatus;
+  quizError: string | null;
+  quizQuestions: number;
+  steps: LessonStep[];
+  completedAt: string | null;
+  videos: VideoDto[];
+  modules: Array<{
+    id: string;
+    title: string;
+    lessons: Array<{ id: string; title: string; done: boolean; status: LessonStatus; current: boolean }>;
+  }>;
+  prevLessonId: string | null;
+  nextLessonId: string | null;
+  bestAttempt: { id: string; scorePct: number } | null;
+  openAttemptId: string | null;
+  subjectProgress: number;
+  moduleProgress: number;
+  flashcards: number;
+  rewards: { lesson: RewardDto; assessment: RewardDto };
+  contest: AcademiaDto['contest'];
+}
+
+export type AttemptKind = 'licao' | 'treino' | 'simulado' | 'revisao';
+
+export interface AttemptQuestionDto {
+  id: string;
+  stem: string;
+  options: string[];
+  topic: string | null;
+  difficulty: 'facil' | 'media' | 'dificil';
+  origin: 'oficial' | 'adaptada' | 'inedita';
+  chosenIndex: number | null;
+  flagged: boolean;
+}
+
+export interface AttemptDto {
+  id: string;
+  kind: AttemptKind;
+  title: string;
+  lessonId: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
+  startedAt: string;
+  deadline: string | null;
+  serverNow: string;
+  submittedAt: string | null;
+  penalty: boolean;
+  total: number;
+  questions: AttemptQuestionDto[];
+  rewardPreview: RewardDto | null;
+}
+
+export interface ResultQuestionDto extends AttemptQuestionDto {
+  correctIndex: number;
+  correct: boolean | null;
+  explanation: string;
+  distractors: string[];
+  tip: string | null;
+  subjectName: string;
+}
+
+export interface ResultDto {
+  attempt: {
+    id: string;
+    kind: AttemptKind;
+    title: string;
+    startedAt: string;
+    submittedAt: string;
+    durationSec: number;
+    total: number;
+    correct: number;
+    wrong: number;
+    blank: number;
+    scorePct: number;
+    netScore: number;
+    penalty: boolean;
+  };
+  questions: ResultQuestionDto[];
+  reward: RewardDto | null;
+  rewardNote: string | null;
+  byTopic: Array<{ topic: string; correct: number; total: number }>;
+  byDifficulty: Array<{ difficulty: 'facil' | 'media' | 'dificil'; correct: number; total: number }>;
+  bySubject: Array<{ subjectId: string; name: string; correct: number; total: number }>;
+  lesson: { id: string; title: string; moduleTitle: string } | null;
+  subject: {
+    id: string;
+    name: string;
+    lessonsDone: number;
+    lessonsTotal: number;
+    avgScore: number | null;
+    progress: number | null;
+  } | null;
+  nextLesson: { id: string; title: string } | null;
+  suggestedLessons: Array<{ id: string; title: string; topic: string }>;
+}
+
+export interface AttemptSummaryDto {
+  id: string;
+  kind: AttemptKind;
+  title: string;
+  startedAt: string;
+  submittedAt: string | null;
+  total: number;
+  correct: number | null;
+  scorePct: number | null;
+}
+
+export interface ArenaDto {
+  assessments: Array<{
+    lessonId: string;
+    title: string;
+    subjectName: string;
+    moduleTitle: string;
+    quizStatus: QuizStatus;
+    lessonStatus: LessonStatus;
+    bestScore: number | null;
+    openAttemptId: string | null;
+  }>;
+  subjects: Array<{ id: string; name: string; bank: number; answered: number; accuracy: number | null }>;
+  recent: AttemptSummaryDto[];
+  totals: { answered: number; correct: number; bank: number };
+  open: AttemptSummaryDto[];
+}
+
+export interface SimuladoSetupDto {
+  contest: AcademiaDto['contest'];
+  subjects: Array<{ id: string; name: string; editalQuestions: number | null; bank: number }>;
+  editalTotal: number | null;
+  suggestedPenalty: boolean;
+  penaltyNote: string | null;
+  durationNote: string | null;
+  bankTotal: number;
+  history: AttemptSummaryDto[];
+}
+
+export interface BestiaryDto {
+  monsters: Array<{
+    subjectId: string;
+    subjectName: string;
+    count: number;
+    topics: Array<{ topic: string; count: number }>;
+  }>;
+  items: Array<{
+    questionId: string;
+    stem: string;
+    subjectId: string;
+    subjectName: string;
+    topic: string | null;
+    difficulty: 'facil' | 'media' | 'dificil';
+    timesWrong: number;
+    lastWrongAt: string;
+    lessonId: string | null;
+  }>;
+  defeated: number;
+}
+
+export interface FlashcardDto {
+  id: string;
+  front: string;
+  back: string;
+  subjectName: string;
+  lessonId: string;
+  lessonTitle: string;
+  reps: number;
+  intervalDays: number;
+  dueOn: string;
+}
+
+export interface ReviewDeckDto {
+  today: string;
+  due: FlashcardDto[];
+  dueCount: number;
+  total: number;
+  reviewedToday: number;
+  nextDueOn: string | null;
+  bySubject: Array<{ subjectName: string; due: number; total: number }>;
+  upcoming: Array<{ date: string; count: number }>;
+}
+
+export interface MissionDto {
+  code: string;
+  title: string;
+  description: string;
+  icon: 'books' | 'swords' | 'cycle' | 'slime' | 'wizard';
+  href: string;
+  progress: number;
+  goal: number;
+  done: boolean;
+  claimed: boolean;
+  available: boolean;
+  reward: { xp: number; coins: number };
+}
+
+export interface MissionsDto {
+  date: string;
+  daily: MissionDto[];
+  claimedCount: number;
+}
+
+export interface AchievementDto {
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  earnedAt: string | null;
+  progress: { current: number; goal: number };
+}
+
+export interface TodayDto {
+  date: string;
+  weekday: number;
+  minutesToday: number;
+  agenda: Array<{
+    subjectId: string;
+    subjectName: string;
+    minutes: number;
+    kind: 'Teoria' | 'Exercícios' | 'Revisão';
+    lesson: { id: string; title: string; status: LessonStatus } | null;
+    courseReady: boolean;
+  }>;
+  dueFlashcards: number;
+  monsters: number;
+  openAttempts: AttemptSummaryDto[];
+  missions: MissionsDto;
+  streak: number;
+  studiedToday: boolean;
+  contest: (AcademiaDto['contest'] & { examDate: string | null; daysUntilExam: number | null }) | null;
+}
+
+export interface LibraryDto {
+  videos: Array<VideoDto & { lessonId: string; lessonTitle: string; subjectName: string }>;
+  summaries: Array<{
+    lessonId: string;
+    title: string;
+    subjectName: string;
+    points: string[];
+    generatedAt: string | null;
+  }>;
+  references: Array<{
+    title: string;
+    detail: string;
+    lessonId: string;
+    lessonTitle: string;
+    subjectName: string;
+  }>;
+  flashcards: number;
+}
+
+export interface BoardDto {
+  contest: { agency: string; positionName: string; boardName: string | null; positionId: string } | null;
+  report: {
+    status: 'generating' | 'ready' | 'failed';
+    error: string | null;
+    report: BoardReport | null;
+    sources: Array<{ uri: string; title: string }>;
+    queries: string[];
+    model: string | null;
+    updatedAt: string;
+    droppedExams: number;
+  } | null;
+  incidence: Array<{
+    subjectId: string;
+    name: string;
+    questions: number | null;
+    weight: number | null;
+    share: number | null;
+  }>;
+  editalTotal: number | null;
+  rules: Array<{ label: string; value: string; page: number | null }>;
+  performance: Array<{ subjectId: string; name: string; answered: number; accuracy: number | null }>;
+}
+
+export interface SkillsDto {
+  /** Por id de tópico do edital: nível 0–3 e a aula que o cobre (se houver). */
+  topics: Record<string, { level: number; lessonId: string | null; bestScore: number | null }>;
 }

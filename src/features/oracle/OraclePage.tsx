@@ -389,7 +389,7 @@ export function OraclePage() {
                 </select>
               </li>
               <li className="flex items-center gap-2 text-ink-soft">
-                <PixelIcon name="lock" size={16} /> Módulo e aula em foco: com a Academia (v0.5)
+                <PixelIcon name="cap" size={16} /> Dúvidas de uma aula: use o Oráculo dentro da própria aula
               </li>
             </ul>
             {!subjects.length ? (
