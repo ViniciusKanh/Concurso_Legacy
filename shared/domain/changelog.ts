@@ -3,6 +3,18 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-04',
+    kind: 'atualizacao',
+    text: 'Novo visual do Planejador, Academia, Forja e Biblioteca',
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-04',
+    kind: 'novo',
+    text: 'Biblioteca com aula selecionada e baralhos de flashcards',
+  },
+  {
     version: '0.5.0',
     date: '2026-12-04',
     kind: 'novo',

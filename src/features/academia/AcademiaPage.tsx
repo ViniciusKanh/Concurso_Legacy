@@ -3,15 +3,15 @@ import { Link, useNavigate } from 'react-router';
 import type { AcademiaDto, CourseSubjectDto, SubjectCourseDto } from '@shared/api';
 import { api, errorMessage } from '@/lib/api';
 import { useAcademia, useAction } from '@/lib/academia';
-import { useDashboard } from '@/lib/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { Input, Select } from '@/components/ui/Form';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
-import { HeroSprite } from '@/components/pixel/HeroSprite';
+import { OracleSprite } from '@/components/pixel/HeroSprite';
+import { ActiveContestCard, RealmBanner, RealmTabs } from '@/components/ui/Realm';
 import { cn } from '@/lib/cn';
-import sceneUrl from '@/assets/scenes/login-scene.png';
+import studyUrl from '@/assets/scenes/study-hall.png';
 import { AiWorking, fmtMin, pct, subjectIcon } from './kit';
 
 type Tab = 'catalogo' | 'meus' | 'planos';
@@ -126,7 +126,6 @@ function CourseCard({
 export function AcademiaPage() {
   useDocumentTitle('Academia Legacy');
   const q = useAcademia();
-  const dash = useDashboard();
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('catalogo');
   const [search, setSearch] = useState('');
@@ -179,69 +178,49 @@ export function AcademiaPage() {
 
   return (
     <>
-      <header className="frame frame-gold-night mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="flex items-center gap-3">
-          <span className="flex h-14 w-14 items-center justify-center border-2 border-outline bg-ruby-dark shadow-[inset_0_0_0_2px_var(--color-gold)]">
-            <PixelIcon name="cap" size={38} />
-          </span>
-          <h1 className="text-3xl font-bold text-gold text-shadow-pixel">Academia Legacy</h1>
-        </div>
-        <p className="font-display text-lg text-parchment lg:ml-3">
-          Seu centro de estudos para concursos públicos.
-        </p>
-        <p className="frame frame-sm frame-parchment ml-auto hidden max-w-[260px] text-center font-display leading-tight font-bold xl:block">
-          Cursos, aulas e trilhas completas baseadas no seu edital.
-        </p>
-      </header>
+      <RealmBanner
+        icon="cap"
+        title="Academia Legacy"
+        subtitle="Seu centro de estudos para concursos públicos."
+        right={<ActiveContestCard />}
+      />
+      <RealmTabs<Tab | 'forja'>
+        label="Seções da Academia"
+        value={tab}
+        onChange={(v) => v !== 'forja' && setTab(v)}
+        items={[
+          { id: 'catalogo', label: 'Catálogo de Cursos', icon: 'atlas' },
+          { id: 'meus', label: `Meus Cursos (${mine})`, icon: 'books' },
+          { id: 'planos', label: 'Planos de Aula', icon: 'calendar' },
+          { id: 'forja', label: 'Forja do Conhecimento', icon: 'anvil', to: '/app/academia/forja' },
+        ]}
+      />
 
-      <nav aria-label="Seções da Academia" className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {(
-          [
-            ['catalogo', 'Catálogo de Cursos', 'atlas'],
-            ['meus', `Meus Cursos (${mine})`, 'books'],
-            ['planos', 'Planos de Aula', 'scroll'],
-          ] as const
-        ).map(([id, label, icon]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-            className={cn(
-              'flex min-h-[52px] items-center justify-center gap-2 border-[3px] border-outline font-display text-lg font-bold',
-              tab === id
-                ? 'bg-gold text-ink shadow-[inset_0_-4px_0_var(--color-gold-dark)]'
-                : 'bg-surface-2 text-parchment shadow-[inset_0_0_0_2px_var(--color-gold-dark)] hover:bg-surface-3',
-            )}
-          >
-            <PixelIcon name={icon} size={26} /> {label}
-          </button>
-        ))}
-        <Link
-          to="/app/academia/forja"
-          className="flex min-h-[52px] items-center justify-center gap-2 border-[3px] border-outline bg-violet-dark font-display text-lg font-bold text-parchment shadow-[inset_0_0_0_2px_var(--color-gold-dark)] hover:brightness-110"
-        >
-          <PixelIcon name="anvil" size={26} /> Forja do Conhecimento
-        </Link>
-      </nav>
-
-      <section className="frame frame-gold mb-3 grid gap-0 overflow-hidden p-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)]">
+      <section className="frame frame-gold mb-3 grid gap-0 overflow-hidden p-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <div
-          className="pixelated relative min-h-[150px] bg-cover"
-          style={{ backgroundImage: `url(${sceneUrl})`, backgroundPosition: '50% 62%' }}
+          className="relative min-h-[150px] bg-cover"
+          style={{
+            backgroundImage: `url(${studyUrl})`,
+            backgroundPosition: '35% 70%',
+            imageRendering: 'pixelated',
+          }}
           aria-hidden="true"
         >
-          <HeroSprite avatar={dash.data?.hero.avatar} scale={3} className="absolute bottom-3 left-[18%]" />
+          <OracleSprite scale={3} className="absolute bottom-2 left-[42%]" />
         </div>
-        <div className="flex flex-col justify-center bg-parchment px-5 py-4 text-center text-ink">
-          <p className="font-display text-2xl leading-tight font-bold">
-            Cursos personalizados a partir do seu edital
-          </p>
-          <p className="mt-1 text-sm text-ink-soft">
-            Aulas didáticas, videoaulas reais, questões no estilo da banca e avaliações corrigidas.
-          </p>
+        <div className="flex items-center gap-3 bg-parchment px-5 py-4 text-ink">
+          <PixelIcon name="crown" size={48} className="shrink-0" />
+          <div>
+            <p className="font-display text-2xl leading-tight font-bold">
+              Cursos personalizados a partir do seu edital
+            </p>
+            <p className="mt-1 text-sm text-ink-soft">
+              Aulas didáticas, videoaulas reais, questões no estilo da banca e avaliações corrigidas,
+              organizadas de acordo com o seu concurso.
+            </p>
+          </div>
         </div>
-        <ul className="flex flex-col justify-center gap-1.5 bg-surface px-5 py-4 text-parchment">
+        <ul className="flex flex-col justify-center gap-1.5 bg-night-deep px-5 py-4 text-parchment">
           {[
             'Aulas completas do básico ao avançado',
             'Vídeos selecionados (YouTube Data API)',
@@ -291,7 +270,7 @@ export function AcademiaPage() {
         <>
           <div className="frame frame-sm mb-3 flex flex-wrap items-center gap-2 bg-surface text-parchment">
             <label className="flex min-w-[220px] flex-1 items-center gap-2">
-              <PixelIcon name="eye" size={22} />
+              <PixelIcon name="search" size={22} />
               <span className="sr-only">Buscar disciplina</span>
               <Input
                 value={search}
@@ -396,7 +375,12 @@ export function AcademiaPage() {
               ) : null}
             </ul>
           )}
-          <p className="mt-3 text-center text-sm text-muted">
+          <div aria-hidden="true" className="mt-3 flex items-center gap-2">
+            <span className="h-[3px] flex-1 bg-gradient-to-r from-transparent to-gold" />
+            <PixelIcon name="crown" size={30} />
+            <span className="h-[3px] flex-1 bg-gradient-to-l from-transparent to-gold" />
+          </div>
+          <p className="mt-1 text-center text-sm text-muted">
             Exibindo {subjects.length} de {d.subjects.length} cursos · {d.contest.agency} —{' '}
             {d.contest.positionName}
           </p>

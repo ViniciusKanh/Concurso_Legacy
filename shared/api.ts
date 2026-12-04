@@ -670,6 +670,8 @@ export interface LibraryDto {
     subjectName: string;
   }>;
   flashcards: number;
+  /** Baralhos por aula: total de cartões e devidos hoje. */
+  decks: Array<{ lessonId: string; lessonTitle: string; subjectName: string; cards: number; due: number }>;
 }
 
 export interface BoardDto {

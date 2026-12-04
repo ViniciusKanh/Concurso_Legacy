@@ -39,6 +39,16 @@
   --color-magic-gold: #ffc93c;
   --color-magic-green: #10b981;
 
+  /* Refinamento v0.6 (design-tokens.json, proposta): tons de apoio para painéis, linhas e papel. */
+  --color-deep: #101426;
+  --color-line: #3c425d;
+  --color-paper-soft: #fcf3de;
+  --color-paper-line: #d5c39c;
+  --color-purple-deep: #46346f;
+  --color-green-deep: #24573f;
+  --color-blue-deep: #294f78;
+  --color-red-deep: #813f43;
+
   --font-display: 'Pixelify Sans', ui-monospace, monospace;
   --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 

@@ -116,3 +116,11 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Meu Dia:** navegação entre dias (±60), horário de início salvo em `preferences.studyStart`, blocos com horário e 10 min de pausa; o "realizado" vem de eventos reais (etapas, questões, revisões) e o tempo continua estimado.
 - **Atlas e Arquivo Real:** só dados do usuário (sem "oportunidades" externas inventadas); versões por cargo na ordem de importação; etapas Upload → Curso a partir do estado persistido (pesquisa = relatório da banca pronto ou prova analisada; curso = alguma disciplina estruturada).
 - **Limitações:** metas de SLA não são configuráveis pelo painel; anexos em chamados ainda não existem; o "tempo de estudo" segue estimado.
+
+## D021 — Redesign do Reino: Planejador, Academia, Forja e Biblioteca (v0.6)
+
+- **Data:** 04/12/2026 · **Autor:** Vinicius ("reformulação visual de alta fidelidade… use exclusivamente os dados reais").
+- **Base:** protótipos das quatro telas, pranchas "UI Kit" e "elementos visuais" e `design-tokens.json` (marcado como proposta). Dos tokens, entraram só as cores de apoio (`deep`, `line`, `paper-soft`, `paper-line`, `purple-deep`, `green/blue/red-deep`); a troca de fontes (Inter nos títulos) **não** foi aplicada, por ser proposta e mudar a identidade aprovada (Pixelify Sans nos títulos).
+- **Componentes do kit:** `src/components/ui/Realm.tsx` — faixa de abertura com cena, abas grandes, cartão do concurso ativo (sem logos de terceiros), selos de status, cartões KPI, painel com cabeçalho roxo, barra de progresso, barra segmentada e barra de ações.
+- **Dados novos, todos reais:** baralhos de flashcards por aula na Biblioteca (total e devidos); no Planejador, aderência = tempo estimado dos últimos 7 dias ÷ horas planejadas, e revisão reservada = minutos de revisão na agenda dos próximos 7 dias.
+- **Fora do escopo (sem dados):** estrelas de favorito, "mais assistido", notas rápidas e materiais salvos dos protótipos.

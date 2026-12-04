@@ -12,6 +12,8 @@ import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { cn } from '@/lib/cn';
 import forgeUrl from '@/assets/scenes/forge.png';
+import landscapeUrl from '@/assets/scenes/hud-landscape.png';
+import { ActiveContestCard, RealmBanner, StatusChip, StepBar, type ChipTone } from '@/components/ui/Realm';
 import { civil, fmtDuration, useNow } from './kit';
 
 type StepState = 'done' | 'running' | 'waiting' | 'optional' | 'failed';
@@ -27,6 +29,14 @@ const BADGE: Record<StepState, { cls: string; label: string; icon: IconName }> =
   waiting: { cls: 'bg-surface-3 text-parchment', label: 'Aguardando', icon: 'hourglass' },
   optional: { cls: 'bg-blue-dark text-parchment', label: 'Opcional', icon: 'info' },
   failed: { cls: 'bg-ruby-dark text-parchment', label: 'Falhou', icon: 'warning' },
+};
+
+const CHIP_TONE: Record<StepState, ChipTone> = {
+  done: 'done',
+  running: 'processing',
+  waiting: 'waiting',
+  optional: 'optional',
+  failed: 'late',
 };
 
 const now = () =>
@@ -179,40 +189,39 @@ export function ForgePage() {
 
   return (
     <>
-      <header className="frame frame-gold-night mb-3 flex flex-wrap items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center border-2 border-outline bg-ruby-dark shadow-[inset_0_0_0_2px_var(--color-gold)]">
-          <PixelIcon name="anvil" size={38} />
-        </span>
-        <h1 className="text-3xl font-bold text-gold text-shadow-pixel">Forja do Conhecimento</h1>
-        <span className="hidden h-8 w-0.5 bg-gold-dark sm:block" aria-hidden="true" />
-        <p className="font-display text-xl text-parchment">Processamento do Edital</p>
-        <nav
-          aria-label="Trilha"
-          className="frame frame-sm ml-auto flex items-center gap-2 bg-surface font-display text-parchment"
-        >
-          <PixelIcon name="temple" size={22} />
-          <Link to="/app/editais" className="hover:text-gold">
-            Arquivo Real
-          </Link>
-          › <span>Processar Edital</span>
-        </nav>
-      </header>
+      <RealmBanner
+        icon="anvil"
+        title="Forja do Conhecimento"
+        subtitle="Processamento do Edital: do programa aprovado aos cursos, aulas e avaliações."
+        right={
+          <nav
+            aria-label="Trilha"
+            className="flex items-center gap-2 border-[3px] border-gold bg-night-deep px-3 py-2 font-display text-parchment shadow-[2px_2px_0_var(--color-outline)]"
+          >
+            <PixelIcon name="scroll" size={24} />
+            <Link to="/app/editais" className="hover:text-gold">
+              Arquivo Real
+            </Link>
+            › <span>Processar Edital</span>
+          </nav>
+        }
+      />
 
-      <div className="grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)_380px]">
-        <div
-          className="pixelated relative aspect-[168/150] w-full self-start border-[3px] border-outline bg-no-repeat shadow-[inset_0_0_0_3px_var(--color-gold-dark)]"
-          style={{ backgroundImage: `url(${forgeUrl})`, backgroundSize: '100% 100%' }}
-          role="img"
-          aria-label="O mago forjando o conhecimento na bigorna"
+      <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section
+          className="frame frame-gold-night grid overflow-hidden p-0 text-parchment sm:grid-cols-[200px_minmax(0,1fr)]"
+          aria-live="polite"
         >
-          <OracleSprite
-            scale={3}
-            className={cn('absolute bottom-[15%] left-[29%]', running && 'anim-float')}
+          <div
+            aria-hidden="true"
+            className="hidden min-h-28 bg-cover sm:block"
+            style={{
+              backgroundImage: `url(${landscapeUrl})`,
+              backgroundPosition: '32% 50%',
+              imageRendering: 'pixelated',
+            }}
           />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-3">
-          <section className="frame frame-gold-night text-parchment">
+          <div className="p-3">
             <p className="font-display text-xl font-bold text-gold">
               {running
                 ? 'Construindo seu curso personalizado…'
@@ -220,16 +229,11 @@ export function ForgePage() {
                   ? 'Seu curso está forjado!'
                   : 'Pronto para forjar seu curso'}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-3">
+            <div className="mt-1 flex flex-wrap items-center gap-3">
               <span className="font-display text-5xl font-bold text-gold-light text-shadow-pixel">
                 {percent}%
               </span>
-              <span
-                className="pixel-bar h-6 min-w-[180px] flex-1"
-                aria-label={`${doneCount} de ${steps.length} etapas`}
-              >
-                <span className="bg-emerald" style={{ width: `${percent}%` }} />
-              </span>
+              <StepBar done={doneCount} total={steps.length} />
               <span className="flex items-center gap-1 text-sm">
                 <PixelIcon name="hourglass" size={20} />
                 {running && started
@@ -245,8 +249,25 @@ export function ForgePage() {
                   ? `${pending} disciplina(s) aguardando estruturação.`
                   : 'Todas as disciplinas estruturadas. As aulas são escritas quando você as abre.'}
             </p>
-          </section>
+          </div>
+        </section>
+        <ActiveContestCard />
+      </div>
 
+      <div className="grid gap-3 xl:grid-cols-[320px_minmax(0,1fr)_380px]">
+        <div
+          className="pixelated relative aspect-[168/150] w-full self-start border-[3px] border-outline bg-no-repeat shadow-[inset_0_0_0_3px_var(--color-gold-dark)]"
+          style={{ backgroundImage: `url(${forgeUrl})`, backgroundSize: '100% 100%' }}
+          role="img"
+          aria-label="O mago forjando o conhecimento na bigorna"
+        >
+          <OracleSprite
+            scale={3}
+            className={cn('absolute bottom-[15%] left-[29%]', running && 'anim-float')}
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3">
           <section className="frame frame-parchment">
             <ol className="flex flex-col divide-y-2 divide-parchment-3">
               {steps.map((s, i) => {
@@ -283,14 +304,9 @@ export function ForgePage() {
                       </p>
                       <p className="text-xs text-ink-soft">{s.detail}</p>
                     </div>
-                    <span
-                      className={cn(
-                        'flex shrink-0 items-center gap-1 border-2 border-outline px-2 py-0.5 text-xs font-bold',
-                        b.cls,
-                      )}
-                    >
-                      <PixelIcon name={b.icon} size={14} /> {b.label}
-                    </span>
+                    <StatusChip tone={CHIP_TONE[s.state]} className="sm:w-28">
+                      {b.label}
+                    </StatusChip>
                   </li>
                 );
               })}

@@ -1231,6 +1231,24 @@ export async function getLibrary(db: Db, userId: string): Promise<LibraryDto> {
         subjectName: l.subjectName,
       });
   }
+  // Baralhos de flashcards por aula (total e devidos até hoje).
+  const today = new Date().toISOString().slice(0, 10);
+  const deckRows = await db
+    .select({
+      lessonId: flashcards.lessonId,
+      n: sql<number>`count(*)`,
+      due: sql<number>`sum(case when ${flashcards.dueOn} <= ${today} then 1 else 0 end)`,
+    })
+    .from(flashcards)
+    .where(eq(flashcards.userId, userId))
+    .groupBy(flashcards.lessonId);
+  const allLessons = deckRows.length
+    ? await db
+        .select({ id: lessons.id, title: lessons.title, subjectName: syllabusSubjects.name })
+        .from(lessons)
+        .innerJoin(syllabusSubjects, eq(syllabusSubjects.id, lessons.subjectId))
+        .where(inArray(lessons.id, deckRows.map((r) => r.lessonId)))
+    : [];
   return {
     videos: vids.map((v) => {
       const l = ls.find((x) => x.id === v.lessonId)!;
@@ -1239,6 +1257,16 @@ export async function getLibrary(db: Db, userId: string): Promise<LibraryDto> {
     summaries,
     references,
     flashcards: fc,
+    decks: deckRows.map((r) => {
+      const l = allLessons.find((x) => x.id === r.lessonId);
+      return {
+        lessonId: r.lessonId,
+        lessonTitle: l?.title ?? 'Aula',
+        subjectName: l?.subjectName ?? '',
+        cards: Number(r.n),
+        due: Number(r.due ?? 0),
+      };
+    }),
   };
 }
 

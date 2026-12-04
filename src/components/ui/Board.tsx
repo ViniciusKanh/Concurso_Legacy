@@ -786,7 +786,14 @@ export function RadarChart({
     )
     .join('; ');
   return (
-    <svg viewBox="-45 0 290 200" width={size * 1.45} height={size} role="img" aria-label={aria} className="max-w-full">
+    <svg
+      viewBox="-45 0 290 200"
+      width={size * 1.45}
+      height={size}
+      role="img"
+      aria-label={aria}
+      className="max-w-full"
+    >
       {[0.25, 0.5, 0.75, 1].map((v) => (
         <polygon
           key={v}

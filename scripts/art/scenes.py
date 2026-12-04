@@ -1125,6 +1125,92 @@ def atlas_hall():
     return cv.img
 
 
+def study_hall():
+    """Gabinete do Oráculo (220×110): estante, janela em arco com noite estrelada, estandarte com coroa,
+    vela, globo e mesa com livros. O mago (Oráculo) é sobreposto pela interface."""
+    import math
+    cv = Canvas(220, 110, hx('#1e1938'))
+    for y in range(110):
+        for x in range(220):
+            row = y // 7
+            off = 7 if row % 2 else 0
+            mortar = y % 7 == 0 or (x + off) % 14 == 0
+            cv.put(x, y, '#241e42' if mortar else ('#2e2754' if (x // 14 + row) % 3 else '#342c5e'))
+    rnd = random.Random(21)
+    cols = ['#9c3b3b', '#d96c68', '#3f6fa8', '#75a9df', '#2f7d55', '#65b987', '#6b4fb0', '#a48cd9', '#e9b95e', '#e7d6ae']
+    cv.rect(2, 4, 50, 86, '#4a2f22'); cv.rect(2, 4, 50, 6, '#7a4f33')
+    cv.vline(2, 4, 86, '#6b4530'); cv.vline(50, 4, 86, '#36231a')
+    y = 8
+    while y + 12 <= 86:
+        x = 5
+        while x < 48:
+            bw = rnd.choice([2, 3, 3, 4]); bh = rnd.randint(8, 11)
+            if rnd.random() < 0.07:
+                x += bw; continue
+            cv.rect(x, y + 11 - bh, min(47, x + bw - 1), y + 10, rnd.choice(cols))
+            cv.vline(min(47, x + bw - 1), y + 11 - bh, y + 10, '#1b1530')
+            x += bw
+        cv.rect(3, y + 11, 49, y + 12, '#6b4530'); cv.hline(3, 49, y + 11, '#8a5a3a')
+        y += 13
+    # janela em arco (noite)
+    x0, x1, top, bot = 140, 190, 8, 72
+    cx = (x0 + x1) / 2
+    sky = ['#0f1640', '#16205a', '#1f2b6e', '#283a82', '#2f4690']
+    for yy in range(top, bot):
+        for xx in range(x0, x1 + 1):
+            if yy < top + 18 and (((xx - cx) / ((x1 - x0) / 2)) ** 2 + ((yy - (top + 18)) / 18) ** 2) > 1:
+                continue
+            cv.put(xx, yy, sky[min(4, int((yy - top) / (bot - top) * 5))])
+    for _ in range(26):
+        sx, sy = rnd.randrange(x0 + 2, x1 - 2), rnd.randrange(top + 10, bot - 22)
+        cv.put(sx, sy, '#fff3d6')
+    cv.disc(176, 24, 5, '#fff1c2'); cv.disc(178, 22, 4, '#2f4690')
+    for bx, bt in ((146, 54), (152, 48), (160, 52), (168, 46), (176, 50), (182, 55)):
+        cv.rect(bx, bt, bx + 5, bot - 1, '#2a2350')
+        cv.put(bx + 2, bt + 4, '#ffd46b')
+    cv.vline(int(cx), top + 3, bot - 1, '#6b4530'); cv.hline(x0, x1, 40, '#6b4530')
+    for yy in range(top - 2, bot + 1):
+        for xx in range(x0 - 2, x1 + 3):
+            inner = x0 <= xx <= x1 and top <= yy < bot and not (yy < top + 18 and (((xx - cx) / ((x1 - x0) / 2)) ** 2 + ((yy - (top + 18)) / 18) ** 2) > 1)
+            outer = not (yy < top + 18 and (((xx - cx) / ((x1 - x0) / 2 + 2)) ** 2 + ((yy - (top + 18)) / 20) ** 2) > 1)
+            if outer and not inner:
+                cv.put(xx, yy, '#8a5a3a')
+    cv.rect(x0 - 4, bot, x1 + 4, bot + 3, '#a8754a')
+    # estandarte com coroa
+    b0, b1 = 104, 128
+    cv.rect(b0 - 3, 4, b1 + 3, 6, '#8a5a3a')
+    cv.rect(b0, 7, b1, 34, '#6b4fb0')
+    cv.vline(b0, 7, 34, '#e9b95e'); cv.vline(b1, 7, 34, '#e9b95e')
+    for i in range(0, 8):
+        cv.hline(b0 + i, b1 - i, 34 + i, '#6b4fb0'); cv.put(b0 + i, 34 + i, '#e9b95e'); cv.put(b1 - i, 34 + i, '#e9b95e')
+    hc = (b0 + b1) // 2
+    cv.rect(hc - 7, 20, hc + 7, 25, '#e9b95e')
+    for dx in (-7, -3, 0, 3, 7):
+        cv.vline(hc + dx, 15 if dx in (-7, 0, 7) else 17, 20, '#e9b95e')
+    cv.put(hc, 22, '#d96c68'); cv.put(hc - 4, 22, '#75a9df'); cv.put(hc + 4, 22, '#75a9df')
+    # piso e mesa
+    cv.rect(0, 92, 219, 109, '#3b2a1e')
+    for yy in range(92, 110, 4): cv.hline(0, 219, yy, '#2b1e16')
+    cv.rect(56, 80, 210, 84, '#8a5a3a'); cv.hline(56, 210, 80, '#b07a4c'); cv.rect(56, 85, 210, 87, '#5c3a1a')
+    cv.rect(60, 88, 64, 109, '#5c3a1a'); cv.rect(202, 88, 206, 109, '#5c3a1a')
+    # globo
+    cv.rect(66, 76, 76, 79, '#5c3a1a'); cv.vline(71, 70, 76, '#b07f2c')
+    cv.disc(71, 64, 8, '#3f6fa8'); cv.disc(69, 62, 3, '#65b987'); cv.disc(74, 67, 2, '#65b987')
+    for a in range(0, 360, 12):
+        cv.put(int(71 + 9 * math.cos(math.radians(a))), int(64 + 9 * math.sin(math.radians(a))), '#e9b95e')
+    # livros e vela
+    cv.rect(150, 74, 170, 79, '#9c3b3b'); cv.rect(152, 69, 168, 73, '#2f7d55'); cv.rect(154, 64, 166, 68, '#3f6fa8')
+    cv.rect(186, 70, 189, 79, '#f3e7c9'); cv.disc(187, 67, 2, '#ffc65a', 3); cv.put(187, 66, '#fff1c2')
+    for r, col in ((12, '#4a3a5a'),):
+        for yy in range(67 - r, 67 + r):
+            for xx in range(187 - r, 187 + r):
+                if (xx - 187) ** 2 + (yy - 67) ** 2 <= r * r and cv.get(xx, yy) in (hx('#2e2754'), hx('#342c5e')):
+                    cv.put(xx, yy, col)
+    # pena e tinteiro
+    cv.rect(196, 74, 201, 79, '#1b1530'); cv.vline(200, 62, 74, '#f3e7c9'); cv.vline(201, 63, 70, '#cdb88a')
+    return cv.img
+
+
 if __name__ == '__main__':
     login_scene().save(OUT / 'login-scene.png', optimize=True)
     forge_scene().save(OUT / 'forge.png', optimize=True)
@@ -1138,6 +1224,7 @@ if __name__ == '__main__':
     scroll().save(OUT / 'scroll.png', optimize=True)
     support_desk().save(OUT / 'support-desk.png', optimize=True)
     atlas_hall().save(OUT / 'atlas-hall.png', optimize=True)
+    study_hall().save(OUT / 'study-hall.png', optimize=True)
     # Ponto de apoio do herói (em pixels da cena) para a interface sobrepor o avatar do jogador.
     (OUT / 'anchors.json').write_text(json.dumps({
         'landscape': {'heroCenterX': 326, 'heroBase': 28},

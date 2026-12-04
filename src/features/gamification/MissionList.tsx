@@ -72,11 +72,12 @@ export function MissionList({ missions, compact }: { missions: MissionDto[]; com
             <PixelButton
               size="sm"
               variant="gold"
-              icon="chest"
+              icon={compact ? undefined : 'chest'}
+              aria-label={`Resgatar +${m.reward.xp} XP: ${m.title}`}
               loading={claim.isPending && claim.variables === m.code}
               onClick={() => claim.mutate(m.code)}
             >
-              +{m.reward.xp} XP
+              {compact ? `+${m.reward.xp}` : `+${m.reward.xp} XP`}
             </PixelButton>
           ) : compact ? null : (
             <span className="shrink-0 font-display text-sm font-bold">+{m.reward.xp} XP</span>

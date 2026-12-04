@@ -142,7 +142,7 @@ test('fluxo completo do estudante', async ({ page }) => {
   // 6) Plano de estudos: aprovar a versão 1.
   await page.goto('/app/planejador');
   await expect(page.getByText('Plano sugerido (ainda não aprovado)')).toBeVisible();
-  await page.getByRole('button', { name: 'Aprovar este plano' }).click();
+  await page.getByRole('button', { name: 'Aprovar este plano' }).first().click();
   await expect(page.getByText('Plano aprovado — versão 1')).toBeVisible();
   await axe(page, 'planejador');
 
@@ -155,6 +155,9 @@ test('fluxo completo do estudante', async ({ page }) => {
     ['/app/missoes', 'Missões'],
     ['/app/concursos', 'Atlas dos Concursos'],
     ['/app/editais', 'Arquivo Real — Editais'],
+    ['/app/academia', 'Academia Legacy'],
+    ['/app/academia/forja', 'Forja do Conhecimento'],
+    ['/app/biblioteca', 'Biblioteca do Legado'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
