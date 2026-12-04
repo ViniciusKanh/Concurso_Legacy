@@ -80,3 +80,15 @@ Não existe kit vetorial da marca no projeto (os SVGs citados em `02_IDENTIDADE_
 - **Gamificação:** `progress_events` com chave de idempotência gera XP (`xp_events`) e moedas/cristais (`wallet_events`, migração `0007`). Moedas e cristais são virtuais e ainda não têm uso (sem loja, sem compras reais). Conquistas avaliadas a cada evento.
 - **Preservação de progresso:** nova aprovação de edital mantém disciplinas de mesmo nome (e seus cursos); disciplinas removidas têm os dados de curso apagados explicitamente (não dependemos de ON DELETE CASCADE no Turso).
 - **Limitações:** questões oficiais de provas anteriores ainda não são importadas (todas as questões são "inéditas (IA)"); plano de estudos continua calculado (não há plano aprovado/versionado); tempo de estudo é estimado por etapas de aula e duração das avaliações.
+
+## D018 — Provas anteriores, Mapa de Incidência, níveis de aula e modelos por papel (v0.3)
+
+- **Data:** 04/12/2026 · **Autor:** Vinicius ("falta a tela de mapa de incidência… escolher o modelo mais poderoso pra criação de conteúdo e outro… aulas com texto com base no nível… melhorar o dashboard").
+- **Provas anteriores:** o usuário envia ou importa (link com proteção SSRF) o PDF; o Analista `analista-v1` classifica cada questão (disciplina do edital ou "Outra", assunto, dificuldade, anulada). Por direitos autorais, só a classificação é guardada (`past_questions`); o PDF é apagado após a análise.
+- **Incidência:** cálculo determinístico (denominador = questões válidas analisadas; anuladas excluídas). Tendência compara a metade mais recente dos anos com a mais antiga (±1 p.p.), só com ≥2 anos. Sem provas, a tela usa a distribuição oficial do edital e diz isso.
+- **Modelos por papel:** chaves `gemini.contentModel` e `gemini.tutorModel`; cadeia papel → ativo → reserva. A ordenação "mais poderoso" é heurística por família/versão; a escolha automática só grava um modelo após uma geração real bem-sucedida.
+- **Nível da aula:** `lessons.level` (básico/intermediário/avançado); sugestão por acerto na disciplina (≥10 respostas: ≥80% avançado, <50% básico) ou pela experiência do diagnóstico. Prompt `professor-v2`.
+- **Fonte aberta adicional:** Wikipédia (REST API pública, sem chave, CC BY-SA) como leitura complementar; contabilizada em `ai_usage` com provider `wikipedia`.
+- **Central da Jornada:** passa a destacar a progressão real (próxima aula, trilha de módulos por disciplina, XP diário e sequência). Descanso não quebra progresso.
+- **Limitações:** a classificação depende da qualidade do PDF (provas escaneadas podem falhar); a Wikipédia é conteúdo enciclopédico e não substitui lei/doutrina; a ordenação de capacidade dos modelos é estimativa.
+

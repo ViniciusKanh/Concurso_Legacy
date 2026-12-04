@@ -29,6 +29,9 @@ import {
   lessons,
   lessonProgress,
   courseModules,
+  pastExams,
+  pastExamChunks,
+  pastQuestions,
 } from '../db/schema.js';
 import { purgeSubjects } from './academia.js';
 import { audit } from './audit.js';
@@ -80,6 +83,12 @@ export async function exportAccount(db: Db, userId: string) {
       })),
     ),
     boardReports: await db.select().from(boardReports).where(eq(boardReports.ownerId, userId)),
+    pastExams: await Promise.all(
+      (await db.select().from(pastExams).where(eq(pastExams.ownerId, userId))).map(async (x) => ({
+        ...x,
+        questions: await db.select().from(pastQuestions).where(eq(pastQuestions.examId, x.id)),
+      })),
+    ),
     wallet: await db.select().from(walletEvents).where(eq(walletEvents.userId, userId)),
     progressEvents: await db.select().from(progressEvents).where(eq(progressEvents.userId, userId)),
     xpEvents: await db.select().from(xpEvents).where(eq(xpEvents.userId, userId)),
@@ -114,6 +123,14 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
       await tx.delete(attemptAnswers).where(inArray(attemptAnswers.attemptId, myAttempts));
     await tx.delete(attempts).where(eq(attempts.userId, userId));
     await tx.delete(boardReports).where(eq(boardReports.ownerId, userId));
+    const myExams = (
+      await tx.select({ id: pastExams.id }).from(pastExams).where(eq(pastExams.ownerId, userId))
+    ).map((x) => x.id);
+    if (myExams.length) {
+      await tx.delete(pastQuestions).where(inArray(pastQuestions.examId, myExams));
+      await tx.delete(pastExamChunks).where(inArray(pastExamChunks.examId, myExams));
+    }
+    await tx.delete(pastExams).where(eq(pastExams.ownerId, userId));
     await tx.delete(walletEvents).where(eq(walletEvents.userId, userId));
     await tx.delete(xpEvents).where(eq(xpEvents.userId, userId));
     await tx.delete(progressEvents).where(eq(progressEvents.userId, userId));

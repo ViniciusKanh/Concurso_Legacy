@@ -490,3 +490,28 @@ export async function deleteFile(
     () => undefined,
   );
 }
+
+/**
+ * Pontuação de capacidade (maior = mais poderoso), só pelo identificador público:
+ * versão maior primeiro; Pro/Ultra/nomes de linha principal acima de Flash; Flash-Lite e Gemma abaixo.
+ * É uma heurística para ordenar candidatos — a disponibilidade real é confirmada por uma geração de teste.
+ */
+export function powerScore(id: string): number {
+  const v = versionOf(id);
+  let tier = 3; // linha principal sem sufixo conhecido (ex.: gemini-4-argon)
+  if (/ultra/i.test(id)) tier = 7;
+  else if (/pro/i.test(id)) tier = 6;
+  else if (/flash-lite|lite/i.test(id)) tier = -8;
+  else if (/flash/i.test(id)) tier = 0;
+  if (/^gemma/i.test(id)) tier = -20;
+  const preview = /(preview|exp|experimental)/i.test(id) ? -0.5 : 0;
+  return (v || 1) * 10 + tier + preview;
+}
+
+/** Ordem para tutoria: rápidos e atuais primeiro (Flash mais novo), depois os demais por capacidade. */
+export function tutorScore(id: string): number {
+  const v = versionOf(id);
+  const flash = /flash/i.test(id) && !/lite/i.test(id) ? 100 : /lite/i.test(id) ? 40 : 60;
+  const preview = /(preview|exp|experimental)/i.test(id) ? -0.5 : 0;
+  return flash + (v || 1) * 2 + preview;
+}

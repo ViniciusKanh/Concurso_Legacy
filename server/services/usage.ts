@@ -6,7 +6,7 @@ export async function recordUsage(
   db: Db,
   u: {
     userId: string | null;
-    provider: 'gemini' | 'youtube';
+    provider: 'gemini' | 'youtube' | 'wikipedia';
     operation: string;
     model?: string | null;
     inputTokens?: number | null;

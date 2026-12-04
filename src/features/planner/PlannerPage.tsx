@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { useIncidence } from '@/features/bancas/provas';
 import { WEEKDAYS } from '@shared/schemas/profile';
 import { errorMessage } from '@/lib/api';
 import { useDashboard, useProfile } from '@/lib/session';
@@ -160,16 +161,24 @@ export function PlannerPage() {
   const minutes = profile.data?.availability?.minutesByWeekday ?? null;
   const weekly = minutes?.reduce((a, b) => a + b, 0) ?? 0;
   const contest = dashboard.data?.primaryContest ?? null;
+  const [params, setParams] = useSearchParams();
+  const useInc = params.get('incidencia') === '1';
+  const inc = useIncidence('', 0);
+  const incReady = useInc && inc.data?.source === 'provas';
   const subjects = useMemo(
     () =>
-      (syl.data?.subjects ?? []).map((s) => ({
-        id: s.id,
-        name: s.name,
-        weight: s.weight,
-        questions: s.questions,
-        topics: s.topics.length,
-      })),
-    [syl.data],
+      (syl.data?.subjects ?? []).map((s) => {
+        // Com incidência histórica: o peso vira (questões no edital) × (1 + participação histórica × 5).
+        const share = incReady ? (inc.data!.bySubject.find((b) => b.subjectId === s.id)?.share ?? 0) : null;
+        return {
+          id: s.id,
+          name: s.name,
+          weight: share === null ? s.weight : (s.weight ?? 1) * (1 + share * 5),
+          questions: s.questions,
+          topics: s.topics.length,
+        };
+      }),
+    [syl.data, incReady, inc.data],
   );
   const planned = useMemo(() => distribute(subjects, weekly), [subjects, weekly]);
   const dayNumber = Math.floor(today.date.getTime() / 86400_000);
@@ -215,6 +224,19 @@ export function PlannerPage() {
           </p>
         ) : null}
       </header>
+      {useInc ? (
+        <div className="frame frame-violet mb-4 flex flex-wrap items-center gap-3 text-parchment">
+          <PixelIcon name="chart" size={28} />
+          <p className="flex-1 text-sm">
+            {incReady
+              ? `Prioridade ajustada pela incidência histórica de ${inc.data!.summary.exams} prova(s) analisada(s) — disciplinas mais cobradas ganham mais tempo, sem ultrapassar sua disponibilidade.`
+              : 'Não há provas anteriores analisadas: o plano usa apenas o edital.'}
+          </p>
+          <button type="button" className="underline" onClick={() => setParams({})}>
+            Usar só o edital
+          </button>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="grid gap-4 lg:grid-cols-3">

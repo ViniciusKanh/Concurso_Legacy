@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { BoardDto } from '@shared/api';
 import { api, errorMessage } from '@/lib/api';
 import { useAction, useBoard } from '@/lib/academia';
@@ -302,7 +302,13 @@ export function BancasPage() {
                               className="inline-flex items-center gap-1 border-2 border-outline bg-blue-dark px-2 text-xs font-bold text-parchment"
                             >
                               <PixelIcon name="eye" size={14} /> Visualizar ↗
-                            </a>
+                            </a>{' '}
+                            <Link
+                              to="/app/bancas/provas"
+                              className="inline-flex items-center gap-1 border-2 border-outline bg-emerald-dark px-2 text-xs font-bold text-parchment"
+                            >
+                              <PixelIcon name="chart" size={14} /> Analisar
+                            </Link>
                           </td>
                         </tr>
                       ))}
@@ -364,8 +370,8 @@ export function BancasPage() {
                 </div>
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <PixelButton variant="ai" icon="calendar" onClick={() => nav('/app/planejador')}>
-                  Plano de Estudos
+                <PixelButton variant="ai" icon="chart" onClick={() => nav('/app/bancas/incidencia')}>
+                  Mapa de Incidência
                 </PixelButton>
                 <PixelButton variant="secondary" icon="swords" onClick={() => nav('/app/questoes')}>
                   Treinar na Arena

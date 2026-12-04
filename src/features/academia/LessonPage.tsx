@@ -2,13 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AttemptDto, LessonDto, OracleSendResultDto, RewardDto, VideoDto } from '@shared/api';
-import { LESSON_STEPS, type LessonContent, type LessonStep } from '@shared/schemas/academia';
+import {
+  LESSON_STEPS,
+  LEVEL_LABEL,
+  type LessonContent,
+  type LessonLevel,
+  type LessonStep,
+} from '@shared/schemas/academia';
 import { api, ApiRequestError, errorMessage } from '@/lib/api';
 import { akeys, rewardText, useAction, useLesson } from '@/lib/academia';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
 import { ErrorState, Skeleton, useToast } from '@/components/ui/Feedback';
 import { Tabs } from '@/components/ui/Navigation';
+import { ConfirmDialog } from '@/components/ui/Overlay';
+import { LevelPicker } from './LevelPicker';
 import { PixelIcon, type IconName } from '@/components/pixel/PixelIcon';
 import { OracleSprite } from '@/components/pixel/HeroSprite';
 import { SafeMarkdown } from '@/features/oracle/SafeMarkdown';
@@ -282,11 +290,17 @@ export function LessonPage() {
   useDocumentTitle(q.data?.title ?? 'Aula');
 
   const setLesson = (l: LessonDto) => qc.setQueryData(akeys.lesson(lessonId), l);
-  const generate = useAction(() => api<LessonDto>(`/api/lessons/${lessonId}/generate`, { method: 'POST' }), {
-    failure: (l) => (l.status !== 'ready' ? (l.error ?? 'Falha ao gerar a aula.') : null),
-    success: () => 'Aula escrita pelo Professor!',
-    onDone: setLesson,
-  });
+  const [level, setLevel] = useState<LessonLevel | null>(null);
+  const [confirmLevel, setConfirmLevel] = useState<LessonLevel | null>(null);
+  const generate = useAction(
+    (lv: LessonLevel | undefined) =>
+      api<LessonDto>(`/api/lessons/${lessonId}/generate`, { body: lv ? { level: lv } : {} }),
+    {
+      failure: (l) => (l.status !== 'ready' ? (l.error ?? 'Falha ao gerar a aula.') : null),
+      success: () => 'Aula escrita pelo Professor!',
+      onDone: setLesson,
+    },
+  );
   const quiz = useAction(() => api<LessonDto>(`/api/lessons/${lessonId}/quiz`, { method: 'POST' }), {
     failure: (l) => (l.quizStatus === 'failed' ? (l.quizError ?? 'Falha ao gerar a avaliação.') : null),
     onDone: setLesson,
@@ -318,6 +332,10 @@ export function LessonPage() {
       api<LessonDto>(`/api/lessons/${l0.id}/videos`, { method: 'POST' })
         .then(setLesson)
         .catch(() => undefined); // sem chave do YouTube ou sem resultados: a aula segue sem vídeo
+    if (l0.readings.length === 0)
+      api<LessonDto>(`/api/lessons/${l0.id}/readings`, { method: 'POST' })
+        .then(setLesson)
+        .catch(() => undefined); // Wikipédia indisponível: a aula segue sem leitura complementar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l0?.id, l0?.status]);
 
@@ -325,6 +343,7 @@ export function LessonPage() {
   if (q.isError || !q.data) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
   const l = q.data;
   const c = l.content;
+  const chosenLevel: LessonLevel = level ?? l.level ?? l.suggestedLevel.level;
   const doneSteps = new Set(l.steps);
   const current = LESSON_STEPS.find((s) => !doneSteps.has(s)) ?? null;
   const progress = l.steps.length / LESSON_STEPS.length;
@@ -458,8 +477,16 @@ export function LessonPage() {
                   ? l.error
                   : 'Esta aula ainda não foi escrita. O Professor (Gemini) vai prepará-la a partir dos tópicos do edital e dos objetivos do plano.'}
               </p>
-              <PixelButton size="lg" icon="quill" onClick={() => generate.mutate(undefined)}>
-                {l.status === 'failed' ? 'Tentar novamente' : 'Gerar aula com o Professor'}
+              <div className="frame frame-sm frame-gold-night">
+                <LevelPicker
+                  value={chosenLevel}
+                  suggested={l.suggestedLevel.level}
+                  reason={l.suggestedLevel.reason}
+                  onChange={setLevel}
+                />
+              </div>
+              <PixelButton size="lg" icon="quill" onClick={() => generate.mutate(chosenLevel)}>
+                {l.status === 'failed' ? 'Tentar novamente' : `Gerar aula (${LEVEL_LABEL[chosenLevel]})`}
               </PixelButton>
               <PixelLinkButton to={`/app/academia/aula/${l.id}/plano`} variant="ghost" icon="scroll">
                 Ver plano de aula
@@ -525,10 +552,21 @@ export function LessonPage() {
             <span className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-outline bg-violet-dark shadow-[inset_0_0_0_2px_var(--color-gold)]">
               <PixelIcon name="scales" size={32} />
             </span>
-            <h1 className="font-display text-xl leading-tight font-bold text-gold text-shadow-pixel sm:text-2xl">
+            <h1 className="min-w-0 flex-1 font-display text-xl leading-tight font-bold text-gold text-shadow-pixel sm:text-2xl">
               Aula {lessonNumber(l)} — {l.title}
             </h1>
+            {l.level ? (
+              <span className="shrink-0 border-2 border-outline bg-gold px-2 py-0.5 font-display text-sm font-bold text-ink">
+                {LEVEL_LABEL[l.level]}
+              </span>
+            ) : null}
           </header>
+          {generate.isPending ? (
+            <AiWorking
+              title={`O Professor está reescrevendo a aula no nível ${LEVEL_LABEL[confirmLevel ?? chosenLevel]}`}
+              detail="A versão atual continua salva até a nova ficar pronta."
+            />
+          ) : null}
           <section className="frame frame-sm flex items-center gap-3 bg-surface">
             <OracleSprite scale={3} className="shrink-0" />
             <p className="frame frame-sm frame-parchment flex-1 text-sm sm:text-base">{c.intro}</p>
@@ -822,6 +860,43 @@ export function LessonPage() {
               ))}
             </ul>
           </section>
+          {l.readings.length ? (
+            <section className="frame frame-parchment">
+              <h2 className="mb-2 flex items-center gap-2 font-display text-lg font-bold">
+                <PixelIcon name="atlas" size={24} /> Leitura Complementar
+              </h2>
+              <ul className="flex flex-col gap-2 text-sm">
+                {l.readings.map((r) => (
+                  <li key={r.url} className="border-2 border-parchment-3 bg-[#fbf3de] p-2">
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-display font-bold underline"
+                    >
+                      {r.title} ↗
+                    </a>
+                    <p className="mt-0.5 line-clamp-4 text-xs">{r.extract}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[0.7rem] text-ink-soft">
+                Fonte: Wikipédia (CC BY-SA 4.0). Conteúdo enciclopédico: confira a lei e a doutrina.
+              </p>
+            </section>
+          ) : null}
+          <section className="frame frame-gold-night">
+            <LevelPicker
+              value={chosenLevel}
+              suggested={l.suggestedLevel.level}
+              reason={l.suggestedLevel.reason}
+              disabled={generate.isPending}
+              onChange={(lv) => {
+                setLevel(lv);
+                if (lv !== l.level) setConfirmLevel(lv);
+              }}
+            />
+          </section>
           <OracleMini l={l} />
         </aside>
       </div>
@@ -906,6 +981,27 @@ export function LessonPage() {
         O cadeado indica etapa ainda não marcada como estudada — nenhum conteúdo fica bloqueado. Clique em uma
         etapa para ir até ela; “Próxima Etapa” registra seu progresso (+XP).
       </p>
+      <ConfirmDialog
+        open={!!confirmLevel}
+        onCancel={() => {
+          setConfirmLevel(null);
+          setLevel(null);
+        }}
+        onConfirm={() => {
+          const lv = confirmLevel!;
+          setConfirmLevel(null);
+          generate.mutate(lv);
+        }}
+        title={`Reescrever no nível ${confirmLevel ? LEVEL_LABEL[confirmLevel] : ''}?`}
+        variant="ai"
+        confirmLabel="Reescrever aula"
+        description={
+          <p>
+            O Professor escreve uma nova versão desta aula no nível escolhido (leva de 30 s a 2 min). Seu
+            progresso nas etapas é mantido; os flashcards ainda não revisados são substituídos.
+          </p>
+        }
+      />
     </>
   );
 }

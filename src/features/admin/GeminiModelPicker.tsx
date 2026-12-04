@@ -6,6 +6,7 @@ import { FormField, Select } from '@/components/ui/Form';
 import { StatusBadge } from '@/components/ui/Game';
 import { useToast } from '@/components/ui/Feedback';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
+import { GeminiRoles } from './GeminiRoles';
 
 interface GeminiModel {
   id: string;
@@ -218,6 +219,7 @@ export function GeminiModelPicker({
               {errorMessage(test.error)}
             </p>
           ) : null}
+          <GeminiRoles />
           <p className="text-xs text-ink-soft">
             A lista mostra só modelos de texto, com “Flash-Lite” e “-latest” primeiro (mais folga de
             capacidade). Quando o Google responde “high demand” (503), o app tenta de novo e depois usa o

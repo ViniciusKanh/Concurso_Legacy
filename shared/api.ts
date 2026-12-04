@@ -1,5 +1,5 @@
 import type { AvatarConfig } from './domain/avatar.js';
-import type { BoardReport, LessonContent, LessonStep, PlanItem } from './schemas/academia.js';
+import type { BoardReport, LessonContent, LessonLevel, LessonStep, PlanItem } from './schemas/academia.js';
 
 /** Envelope padrão das respostas da API (07_ARQUITETURA.md). */
 export interface ApiError {
@@ -88,6 +88,36 @@ export interface DashboardDto {
     last7Days: Array<{ date: string; minutes: number }> | null;
   };
   achievements: Array<{ code: string; title: string; earnedAt: string }>;
+  /** Progressão pelas aulas e módulos (campanha). */
+  campaign: {
+    continue: {
+      lessonId: string;
+      title: string;
+      subjectId: string;
+      subjectName: string;
+      moduleTitle: string;
+      moduleIndex: number;
+      lessonIndex: number;
+      stepsDone: number;
+      totalSteps: number;
+      status: 'planned' | 'generating' | 'ready' | 'failed';
+      started: boolean;
+    } | null;
+    subjects: Array<{
+      id: string;
+      name: string;
+      structured: boolean;
+      progress: number | null;
+      lessonsDone: number;
+      lessons: number;
+      accuracy: number | null;
+      modules: Array<{ title: string; done: number; total: number }>;
+    }>;
+    xpByDay: Array<{ date: string; xp: number }>;
+    streak: number;
+    flashcardsDue: number;
+    monsters: number;
+  };
   setupMissions: Array<{ id: string; title: string; done: boolean; available: boolean; href: string | null }>;
 }
 
@@ -342,6 +372,10 @@ export interface LessonDto {
   error: string | null;
   content: LessonContent | null;
   version: number;
+  level: LessonLevel | null;
+  suggestedLevel: { level: LessonLevel; reason: string };
+  /** Leitura complementar de fontes públicas (Wikipédia), com link e licença CC BY-SA. */
+  readings: Array<{ title: string; extract: string; url: string; source: 'wikipedia' }>;
   model: string | null;
   generatedAt: string | null;
   quizStatus: QuizStatus;
@@ -619,4 +653,38 @@ export interface BoardDto {
 export interface SkillsDto {
   /** Por id de tópico do edital: nível 0–3 e a aula que o cobre (se houver). */
   topics: Record<string, { level: number; lessonId: string | null; bestScore: number | null }>;
+}
+
+export interface PastExamDto {
+  id: string;
+  source: 'upload' | 'link';
+  sourceUrl: string | null;
+  fileName: string;
+  sizeBytes: number;
+  status: 'uploading' | 'ready' | 'analyzing' | 'analyzed' | 'failed';
+  error: string | null;
+  year: number | null;
+  board: string | null;
+  agency: string | null;
+  positionName: string | null;
+  questionCount: number | null;
+  model: string | null;
+  totalChunks: number;
+  uploadedChunks: number;
+  createdAt: string;
+}
+
+export interface IncidenceDto {
+  contest: { agency: string; positionName: string; boardName: string | null } | null;
+  /** provas = calculado das provas analisadas; edital = distribuição oficial do edital; none = sem dados. */
+  source: 'provas' | 'edital' | 'none';
+  years: number[];
+  exams: PastExamDto[];
+  summary: { exams: number; questions: number; subjects: number; topics: number };
+  bySubject: Array<{ subjectId: string | null; name: string; count: number; share: number }>;
+  selected: { subjectId: string; name: string } | null;
+  byTopic: Array<{ topic: string; count: number; share: number; trend: 'up' | 'down' | 'flat' | null }>;
+  evolution: Array<{ year: number; share: number }>;
+  difficulty: { facil: number; media: number; dificil: number };
+  insights: string[];
 }

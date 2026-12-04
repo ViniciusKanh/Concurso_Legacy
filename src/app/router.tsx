@@ -83,6 +83,12 @@ const AchievementsPage = lazy(() =>
 const LibraryPage = lazy(() =>
   import('@/features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })),
 );
+const IncidencePage = lazy(() =>
+  import('@/features/bancas/IncidencePage').then((m) => ({ default: m.IncidencePage })),
+);
+const ProvasPage = lazy(() =>
+  import('@/features/bancas/ProvasPage').then((m) => ({ default: m.ProvasPage })),
+);
 const BancasPage = lazy(() =>
   import('@/features/bancas/BancasPage').then((m) => ({ default: m.BancasPage })),
 );
@@ -166,6 +172,8 @@ export const router = createBrowserRouter([
           { path: 'missoes', element: <MissionsPage /> },
           { path: 'conquistas', element: <AchievementsPage /> },
           { path: 'bancas', element: <BancasPage /> },
+          { path: 'bancas/provas', element: <ProvasPage /> },
+          { path: 'bancas/incidencia', element: <IncidencePage /> },
           { path: 'academia', element: <AcademiaPage /> },
           { path: 'academia/forja', element: <ForgePage /> },
           { path: 'academia/aula/:lessonId/plano', element: <LessonPlanPage /> },

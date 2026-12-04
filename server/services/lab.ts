@@ -1,8 +1,23 @@
 import type { Db } from '../db/client.js';
 import { HttpError } from '../http/errors.js';
-import { GeminiError, generateText, getModel, listGenerativeModels, recommendedModel } from '../ai/gemini.js';
+import {
+  GeminiError,
+  generateText,
+  getModel,
+  listGenerativeModels,
+  powerScore,
+  recommendedModel,
+  tutorScore,
+} from '../ai/gemini.js';
 import { searchVideos, YouTubeError } from '../research/youtube.js';
-import { deleteSetting, getActiveGeminiModel, setSetting } from './settings.js';
+import {
+  deleteSetting,
+  getActiveGeminiModel,
+  getRoleModels,
+  ROLE_KEY,
+  setSetting,
+  type GeminiRole,
+} from './settings.js';
 import { recordUsage } from './usage.js';
 import { getSecretValue } from './secrets-store.js';
 
@@ -26,7 +41,15 @@ export async function labListModels(db: Db, userId: string, fetchImpl: typeof fe
       status: 'ok',
       latencyMs: Date.now() - start,
     });
-    return { models, active: await getActiveGeminiModel(db), recommended: recommendedModel(models) };
+    const byPower = [...models].sort((a, b) => powerScore(b.id) - powerScore(a.id));
+    const byTutor = [...models].sort((a, b) => tutorScore(b.id) - tutorScore(a.id));
+    return {
+      models: models.map((m) => ({ ...m, power: Math.round(powerScore(m.id)) })),
+      active: await getActiveGeminiModel(db),
+      recommended: recommendedModel(models),
+      roles: await getRoleModels(db),
+      recommendedRoles: { content: byPower[0]?.id ?? null, tutor: byTutor[0]?.id ?? null },
+    };
   } catch (e) {
     await recordUsage(db, {
       userId,
@@ -167,4 +190,80 @@ export async function labYouTubeSearch(
     });
     toHttp(e);
   }
+}
+
+/** Define (ou limpa) o modelo de um papel, validando na API que ele gera conteúdo. */
+export async function labSetRoleModel(
+  db: Db,
+  userId: string,
+  role: GeminiRole,
+  model: string | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  if (!model) {
+    await deleteSetting(db, ROLE_KEY[role], userId);
+    return { roles: await getRoleModels(db) };
+  }
+  try {
+    const info = await getModel(await getSecretValue(db, 'GEMINI_API_KEY'), model, fetchImpl);
+    if (!info.canGenerate)
+      throw new HttpError(
+        422,
+        'model_cannot_generate',
+        'Este modelo não suporta geração de conteúdo (generateContent).',
+      );
+    await setSetting(db, ROLE_KEY[role], model, userId);
+    return { roles: await getRoleModels(db) };
+  } catch (e) {
+    toHttp(e);
+  }
+}
+
+/**
+ * Escolha automática: ordena os modelos da conta (conteúdo = mais poderoso; tutoria = rápido e atual),
+ * testa cada candidato com uma geração mínima real e grava o primeiro que responder.
+ */
+export async function labAutoRole(db: Db, userId: string, role: GeminiRole, fetchImpl: typeof fetch = fetch) {
+  const key = await getSecretValue(db, 'GEMINI_API_KEY');
+  let models;
+  try {
+    models = await listGenerativeModels(key, fetchImpl);
+  } catch (e) {
+    toHttp(e);
+  }
+  const order = [...models!].sort((a, b) =>
+    role === 'content' ? powerScore(b.id) - powerScore(a.id) : tutorScore(b.id) - tutorScore(a.id),
+  );
+  const tried: Array<{ model: string; ok: boolean; message: string; latencyMs: number }> = [];
+  for (const m of order.slice(0, 6)) {
+    const t0 = Date.now();
+    try {
+      await generateText(key, m.id, 'Responda apenas: OK', 64, fetchImpl);
+      tried.push({ model: m.id, ok: true, message: 'respondeu', latencyMs: Date.now() - t0 });
+      await recordUsage(db, {
+        userId,
+        provider: 'gemini',
+        operation: 'lab.auto',
+        model: m.id,
+        status: 'ok',
+        latencyMs: Date.now() - t0,
+      });
+      await setSetting(db, ROLE_KEY[role], m.id, userId);
+      return { chosen: m.id, tried, roles: await getRoleModels(db) };
+    } catch (e) {
+      const msg = e instanceof GeminiError ? e.message : 'falha inesperada';
+      tried.push({ model: m.id, ok: false, message: msg, latencyMs: Date.now() - t0 });
+      await recordUsage(db, {
+        userId,
+        provider: 'gemini',
+        operation: 'lab.auto',
+        model: m.id,
+        status: 'error',
+        errorCode: e instanceof GeminiError ? e.code : 'internal',
+        latencyMs: Date.now() - t0,
+      });
+      if (e instanceof GeminiError && (e.code === 'not_configured' || e.code === 'invalid_key')) break;
+    }
+  }
+  return { chosen: null, tried, roles: await getRoleModels(db) };
 }

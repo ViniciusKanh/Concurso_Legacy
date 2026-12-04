@@ -14,7 +14,9 @@ import {
   flashcards,
   lessonProgress,
   lessons,
+  lessonReadings,
   lessonVideos,
+  pastQuestions,
   positions,
   profiles,
   questions,
@@ -37,6 +39,7 @@ import {
 } from '../ai/academia.js';
 import { aiErrorMessage, runGemini } from '../ai/run.js';
 import { searchVideos, YouTubeError } from '../research/youtube.js';
+import { searchWikipedia } from '../research/wikipedia.js';
 import { getSecretValue } from './secrets-store.js';
 import { recordUsage } from './usage.js';
 import { audit } from './audit.js';
@@ -45,7 +48,9 @@ import { todayInTimezone } from './time.js';
 import { evaluateAchievements, grant } from './rewards.js';
 import {
   LESSON_STEPS,
+  LEVEL_LABEL,
   lessonContentSchema,
+  type LessonLevel,
   planItemSchema,
   type LessonContent,
   type LessonStep,
@@ -541,6 +546,7 @@ export async function structureSubject(
       if (oldLessons.length) {
         await tx.delete(lessonProgress).where(inArray(lessonProgress.lessonId, oldLessons));
         await tx.delete(lessonVideos).where(inArray(lessonVideos.lessonId, oldLessons));
+        await tx.delete(lessonReadings).where(inArray(lessonReadings.lessonId, oldLessons));
         await tx.delete(flashcards).where(inArray(flashcards.lessonId, oldLessons));
         await tx.update(questions).set({ lessonId: null }).where(inArray(questions.lessonId, oldLessons));
         await tx.update(attempts).set({ lessonId: null }).where(inArray(attempts.lessonId, oldLessons));
@@ -744,6 +750,18 @@ export async function getLesson(db: Db, userId: string, lessonId: string): Promi
     error: stale ? 'A geração foi interrompida. Tente novamente.' : l.error,
     content: content?.success ? content.data : null,
     version: l.version,
+    level: l.level,
+    suggestedLevel: await suggestLevel(db, userId, l.subjectId).then((x) => ({
+      level: x.level,
+      reason: x.reason,
+    })),
+    readings: (
+      await db
+        .select()
+        .from(lessonReadings)
+        .where(eq(lessonReadings.lessonId, lessonId))
+        .orderBy(asc(lessonReadings.sortOrder))
+    ).map((r) => ({ title: r.title, extract: r.extract, url: r.url, source: r.source })),
     model: l.model,
     generatedAt: l.generatedAt,
     quizStatus: quizStale ? 'failed' : l.quizStatus,
@@ -806,9 +824,12 @@ export async function generateLesson(
   userId: string,
   lessonId: string,
   fetchImpl: typeof fetch = fetch,
+  requestedLevel?: LessonLevel,
 ): Promise<LessonDto> {
   const l = await ownedLesson(db, userId, lessonId);
   const { ctx } = await ownedSubject(db, userId, l.subjectId);
+  const suggestion = await suggestLevel(db, userId, l.subjectId);
+  const level = requestedLevel ?? suggestion.level;
   const staleBefore = new Date(Date.now() - STALE_MS).toISOString();
   const claimed = await db
     .update(lessons)
@@ -839,6 +860,8 @@ export async function generateLesson(
               objectives: json<string[]>(l.objectivesJson, []),
               prerequisites: json<string[]>(l.prerequisitesJson, []),
               moduleTitle: await lessonModuleTitle(db, l.moduleId),
+              level,
+              learner: suggestion.learner,
             }),
           },
         ],
@@ -867,6 +890,7 @@ export async function generateLesson(
         .set({
           status: 'ready',
           contentJson: JSON.stringify(content),
+          level,
           version: l.version + 1,
           model: r.model,
           promptVersion: PROFESSOR_PROMPT_VERSION,
@@ -1246,9 +1270,11 @@ export async function purgeSubjects(tx: Db | Tx, subjectIds: string[]): Promise<
   if (ls.length) {
     await tx.delete(lessonProgress).where(inArray(lessonProgress.lessonId, ls));
     await tx.delete(lessonVideos).where(inArray(lessonVideos.lessonId, ls));
+    await tx.delete(lessonReadings).where(inArray(lessonReadings.lessonId, ls));
     await tx.update(attempts).set({ lessonId: null }).where(inArray(attempts.lessonId, ls));
   }
   await tx.delete(flashcards).where(inArray(flashcards.subjectId, subjectIds));
+  await tx.update(pastQuestions).set({ subjectId: null }).where(inArray(pastQuestions.subjectId, subjectIds));
   if (qs.length) {
     await tx.delete(attemptAnswers).where(inArray(attemptAnswers.questionId, qs));
     await tx.delete(questions).where(inArray(questions.id, qs));
@@ -1257,4 +1283,92 @@ export async function purgeSubjects(tx: Db | Tx, subjectIds: string[]): Promise<
   await tx.delete(lessons).where(inArray(lessons.subjectId, subjectIds));
   await tx.delete(courseModules).where(inArray(courseModules.subjectId, subjectIds));
   await tx.delete(courseSubjects).where(inArray(courseSubjects.subjectId, subjectIds));
+}
+
+/**
+ * Nível sugerido para a aula: começa pela experiência declarada no diagnóstico e é ajustado pelo
+ * desempenho real na disciplina (com ao menos 10 questões respondidas).
+ */
+export async function suggestLevel(
+  db: Db,
+  userId: string,
+  subjectId: string,
+): Promise<{ level: LessonLevel; reason: string; learner: string }> {
+  const profile = await getProfile(db, userId);
+  const ans = await db
+    .select({ correct: attemptAnswers.correct })
+    .from(attemptAnswers)
+    .innerJoin(attempts, eq(attempts.id, attemptAnswers.attemptId))
+    .innerJoin(questions, eq(questions.id, attemptAnswers.questionId))
+    .where(
+      and(
+        eq(attempts.userId, userId),
+        isNotNull(attempts.submittedAt),
+        isNotNull(attemptAnswers.chosenIndex),
+        eq(questions.subjectId, subjectId),
+      ),
+    );
+  const acc = ans.length ? ans.filter((a) => a.correct).length / ans.length : null;
+  let level: LessonLevel =
+    profile.experience === 'iniciante' || !profile.experience
+      ? 'basico'
+      : profile.experience === 'aprovado_anterior'
+        ? 'avancado'
+        : 'intermediario';
+  let reason = 'pelo seu diagnóstico inicial';
+  if (acc !== null && ans.length >= 10) {
+    level = acc >= 0.8 ? 'avancado' : acc < 0.5 ? 'basico' : 'intermediario';
+    reason = `pelos seus ${Math.round(acc * 100)}% de acerto em ${ans.length} questões da disciplina`;
+  }
+  const learner = [
+    profile.education ? `escolaridade: ${profile.education}` : '',
+    profile.experience ? `experiência: ${profile.experience}` : '',
+    acc !== null
+      ? `acerto na disciplina: ${Math.round(acc * 100)}% em ${ans.length} questões`
+      : 'sem questões respondidas na disciplina',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  return { level, reason: `${LEVEL_LABEL[level]} ${reason}`, learner };
+}
+
+/** Leitura complementar (Wikipédia, API pública e gratuita). Falhas não afetam a aula. */
+export async function curateReadings(
+  db: Db,
+  userId: string,
+  lessonId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LessonDto> {
+  const l = await ownedLesson(db, userId, lessonId);
+  const { subject } = await ownedSubject(db, userId, l.subjectId);
+  const topics = json<string[]>(l.topicsJson, []);
+  const q = `${topics[0] ?? l.title} ${/direito/i.test(subject.name) ? '' : subject.name}`.trim();
+  const t0 = Date.now();
+  const found = await searchWikipedia(q, 3, fetchImpl);
+  await recordUsage(db, {
+    userId,
+    provider: 'wikipedia',
+    operation: 'wikipedia.search',
+    status: found.length ? 'ok' : 'error',
+    latencyMs: Date.now() - t0,
+  });
+  if (found.length) {
+    await db.transaction(async (tx) => {
+      await tx.delete(lessonReadings).where(eq(lessonReadings.lessonId, lessonId));
+      await tx
+        .insert(lessonReadings)
+        .values(
+          found.map((r, i) => ({
+            id: newId(),
+            lessonId,
+            source: 'wikipedia' as const,
+            title: r.title,
+            extract: r.extract,
+            url: r.url,
+            sortOrder: i,
+          })),
+        );
+    });
+  }
+  return getLesson(db, userId, lessonId);
 }

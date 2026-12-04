@@ -53,6 +53,8 @@ export const NAV: NavGroup[] = [
         to: '/app/bancas',
         icon: 'temple',
       },
+      { label: 'Provas Anteriores', to: '/app/bancas/provas', icon: 'scroll', sub: true },
+      { label: 'Mapa de Incidência', to: '/app/bancas/incidencia', icon: 'chart', sub: true },
     ],
   },
   {

@@ -20,7 +20,7 @@ import { generate, GeminiError, type ChatTurn, type GenerateResult } from '../ai
 import { HttpError, notFound } from '../http/errors.js';
 import { newId } from '../security/crypto.js';
 import { getSecretStatus, getSecretValue } from './secrets-store.js';
-import { getActiveGeminiModel, getFallbackGeminiModel } from './settings.js';
+import { getModelChain } from './settings.js';
 import { listContests } from './contests.js';
 import { recordUsage } from './usage.js';
 import type { OracleConversationDto, OracleMessageDto, OracleStatusDto } from '../../shared/api.js';
@@ -113,10 +113,10 @@ function toHttp(e: unknown): never {
 }
 
 export async function getOracleStatus(db: Db): Promise<OracleStatusDto> {
-  const [key, model] = await Promise.all([getSecretStatus(db, 'GEMINI_API_KEY'), getActiveGeminiModel(db)]);
+  const [key, chain] = await Promise.all([getSecretStatus(db, 'GEMINI_API_KEY'), getModelChain(db, 'tutor')]);
   if (!key.source || !key.readable) return { available: false, reason: 'no_key', model: null };
-  if (!model.model) return { available: false, reason: 'no_model', model: null };
-  return { available: true, reason: null, model: model.model };
+  if (!chain[0]) return { available: false, reason: 'no_model', model: null };
+  return { available: true, reason: null, model: chain[0] };
 }
 
 export async function listConversations(db: Db, userId: string): Promise<OracleConversationDto[]> {
@@ -188,8 +188,8 @@ export async function sendMessage(
       ).reverse()
     : [];
 
-  const active = await getActiveGeminiModel(db);
-  if (!active.model)
+  const chain = await getModelChain(db, 'tutor');
+  if (!chain.length)
     throw new HttpError(409, 'oracle_unavailable', 'O Oráculo ainda não foi configurado pelo administrador.');
 
   const prof = await getProfile(db, userId);
@@ -236,8 +236,6 @@ export async function sendMessage(
     { role: 'user', text: input.content },
   ];
   // Modelo ativo e, se ele falhar por indisponibilidade/cota, o modelo reserva configurado no painel.
-  const fallback = await getFallbackGeminiModel(db);
-  const chain = [active.model, ...(fallback && fallback !== active.model ? [fallback] : [])];
   const key = await getSecretValue(db, 'GEMINI_API_KEY');
   const start = Date.now();
   let result: GenerateResult | null = null;

@@ -225,7 +225,7 @@ export const aiUsage = sqliteTable(
   {
     id: text('id').primaryKey(),
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
-    provider: text('provider', { enum: ['gemini', 'youtube'] }).notNull(),
+    provider: text('provider', { enum: ['gemini', 'youtube', 'wikipedia'] }).notNull(),
     operation: text('operation').notNull(),
     model: text('model'),
     inputTokens: integer('input_tokens'),
@@ -461,6 +461,8 @@ export const lessons = sqliteTable(
     genStartedAt: text('gen_started_at'),
     generatedAt: text('generated_at'),
     error: text('error'),
+    /** Nível em que a aula foi escrita (adaptado ao candidato ou escolhido por ele). */
+    level: text('level', { enum: ['basico', 'intermediario', 'avancado'] }),
     quizStatus: text('quiz_status', { enum: ['none', 'generating', 'ready', 'failed'] })
       .notNull()
       .default('none'),
@@ -661,4 +663,88 @@ export const boardReports = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (t) => [index('board_reports_owner_idx').on(t.ownerId, t.positionId)],
+);
+
+// ======================= v0.3 — leituras e provas anteriores =======================
+
+/** Leitura complementar de fontes públicas e gratuitas (Wikipédia em português, CC BY-SA). */
+export const lessonReadings = sqliteTable(
+  'lesson_readings',
+  {
+    id: text('id').primaryKey(),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    source: text('source', { enum: ['wikipedia'] }).notNull(),
+    title: text('title').notNull(),
+    extract: text('extract').notNull(),
+    url: text('url').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('lesson_readings_lesson_idx').on(t.lessonId)],
+);
+
+/** Provas anteriores importadas (PDF ou link) para o Mapa de Incidência. O arquivo é apagado após a análise. */
+export const pastExams = sqliteTable(
+  'past_exams',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    positionId: text('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    source: text('source', { enum: ['upload', 'link'] }).notNull(),
+    sourceUrl: text('source_url'),
+    fileName: text('file_name').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    totalChunks: integer('total_chunks').notNull(),
+    status: text('status', { enum: ['uploading', 'ready', 'analyzing', 'analyzed', 'failed'] }).notNull(),
+    year: integer('year'),
+    board: text('board'),
+    agency: text('agency'),
+    positionName: text('position_name'),
+    questionCount: integer('question_count'),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    error: text('error'),
+    startedAt: text('started_at'),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('past_exams_owner_idx').on(t.ownerId, t.positionId)],
+);
+
+export const pastExamChunks = sqliteTable(
+  'past_exam_chunks',
+  {
+    examId: text('exam_id')
+      .notNull()
+      .references(() => pastExams.id, { onDelete: 'cascade' }),
+    idx: integer('idx').notNull(),
+    data: blob('data', { mode: 'buffer' }).notNull(),
+    bytes: integer('bytes').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.examId, t.idx] })],
+);
+
+/** Classificação de cada questão da prova (sem copiar o enunciado: só número, disciplina, assunto e dificuldade). */
+export const pastQuestions = sqliteTable(
+  'past_questions',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id')
+      .notNull()
+      .references(() => pastExams.id, { onDelete: 'cascade' }),
+    number: integer('number'),
+    subjectId: text('subject_id').references(() => syllabusSubjects.id, { onDelete: 'set null' }),
+    subjectName: text('subject_name').notNull(),
+    topic: text('topic').notNull(),
+    difficulty: text('difficulty', { enum: ['facil', 'media', 'dificil'] }).notNull(),
+    annulled: integer('annulled', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [index('past_questions_exam_idx').on(t.examId), index('past_questions_subject_idx').on(t.subjectId)],
 );

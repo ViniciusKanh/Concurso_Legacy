@@ -5,7 +5,7 @@
 import type { Db } from '../db/client.js';
 import { HttpError } from '../http/errors.js';
 import { getSecretValue } from '../services/secrets-store.js';
-import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
+import { getModelChain, type GeminiRole } from '../services/settings.js';
 import { recordUsage } from '../services/usage.js';
 import { generate, GeminiError, type ChatTurn, type GenerateResult } from './gemini.js';
 
@@ -27,17 +27,16 @@ export async function runGemini(
   operation: string,
   input: RunInput,
   fetchImpl: typeof fetch = fetch,
+  role: GeminiRole = 'content',
 ): Promise<GenerateResult> {
-  const active = await getActiveGeminiModel(db);
-  if (!active.model)
+  const chain = await getModelChain(db, role);
+  if (!chain.length)
     throw new HttpError(
       409,
       'gemini_model_missing',
       'Nenhum modelo Gemini ativo. Peça ao administrador para escolher em Configurações.',
     );
   const key = await getSecretValue(db, 'GEMINI_API_KEY');
-  const fallback = await getFallbackGeminiModel(db);
-  const chain = [active.model, ...(fallback && fallback !== active.model ? [fallback] : [])];
   let lastError: unknown = null;
   for (const model of chain) {
     const t0 = Date.now();

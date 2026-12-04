@@ -22,7 +22,7 @@ import { deleteFile, generate, GeminiError, uploadFile, type GenerateResult } fr
 import { buildEscribaPrompt, ESCRIBA_PROMPT_VERSION, parseExtraction } from '../ai/escriba.js';
 import { fetchPdf, isPdf } from '../research/fetch-pdf.js';
 import { getSecretValue } from './secrets-store.js';
-import { getActiveGeminiModel, getFallbackGeminiModel } from './settings.js';
+import { getModelChain } from './settings.js';
 import { recordUsage } from './usage.js';
 import { audit } from './audit.js';
 import { findOwnedPosition } from './contests.js';
@@ -313,14 +313,12 @@ export async function extractEdital(
       .set({ status: 'failed', error: message.slice(0, 600), updatedAt: nowIso() })
       .where(eq(editais.id, id));
   };
-  const active = await getActiveGeminiModel(db);
-  if (!active.model) {
+  const chain = await getModelChain(db, 'content');
+  if (!chain.length) {
     await fail('Nenhum modelo Gemini ativo. Peça ao administrador para escolher em Configurações.');
     throw new HttpError(409, 'gemini_model_missing', 'Nenhum modelo Gemini ativo.');
   }
   const key = await getSecretValue(db, 'GEMINI_API_KEY');
-  const fallback = await getFallbackGeminiModel(db);
-  const chain = [active.model, ...(fallback && fallback !== active.model ? [fallback] : [])];
 
   let fileName: string | null = null;
   try {

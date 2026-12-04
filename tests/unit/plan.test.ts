@@ -13,7 +13,9 @@ describe('planejador', () => {
     expect(p.reduce((a, s) => a + s.weeklyMinutes, 0)).toBeLessThanOrEqual(600);
     expect(p.find((s) => s.id === 'b')!.priority).toBe('Alta');
     expect(p.find((s) => s.id === 'c')!.priority).toBe('Baixa');
-    expect(p.find((s) => s.id === 'b')!.weeklyMinutes).toBeGreaterThan(p.find((s) => s.id === 'a')!.weeklyMinutes);
+    expect(p.find((s) => s.id === 'b')!.weeklyMinutes).toBeGreaterThan(
+      p.find((s) => s.id === 'a')!.weeklyMinutes,
+    );
   });
   it('monta blocos de até 50 min somando exatamente o tempo do dia e roda as disciplinas', () => {
     const p = distribute(S, 600);

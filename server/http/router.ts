@@ -28,7 +28,9 @@ import {
   labGenerate,
   labListModels,
   labSetActiveModel,
+  labAutoRole,
   labSetFallbackModel,
+  labSetRoleModel,
   labYouTubeSearch,
 } from '../services/lab.js';
 import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
@@ -41,9 +43,11 @@ import * as reviews from '../services/reviews.js';
 import * as bancas from '../services/bancas.js';
 import { getToday } from '../services/today.js';
 import { getSkills } from '../services/skills.js';
+import * as provas from '../services/provas.js';
 import { claimMission, getMissions, getWallet, listAchievements } from '../services/rewards.js';
 import {
   answerSchema,
+  generateLessonSchema,
   generatePracticeSchema,
   missionClaimSchema,
   practiceSchema,
@@ -53,6 +57,7 @@ import {
 } from '../../shared/schemas/academia.js';
 import {
   EDITAL_CHUNK_BYTES,
+  EDITAL_MAX_BYTES,
   editalApproveSchema,
   editalCreateSchema,
   editalLinkSchema,
@@ -484,10 +489,16 @@ route(
 route('GET', '/api/lessons/:id', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await academia.getLesson(db, requireUser(session).id, paramId(params, 'id'))),
 );
-route('POST', '/api/lessons/:id/generate', { auth: true }, async ({ ctx, db, session, params }) => {
+route('POST', '/api/lessons/:id/generate', { auth: true }, async ({ ctx, db, session, params, body }) => {
   const user = requireUser(session);
+  const { level } = parse(generateLessonSchema, body ?? {});
   await aiQuota(db, user.id, 'professor', 80);
-  return ok(ctx, await academia.generateLesson(db, user.id, paramId(params, 'id')));
+  return ok(ctx, await academia.generateLesson(db, user.id, paramId(params, 'id'), fetch, level));
+});
+route('POST', '/api/lessons/:id/readings', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `wiki:${user.id}`, 60, 86400);
+  return ok(ctx, await academia.curateReadings(db, user.id, paramId(params, 'id')));
 });
 route('POST', '/api/lessons/:id/quiz', { auth: true }, async ({ ctx, db, session, params }) => {
   const user = requireUser(session);
@@ -586,6 +597,76 @@ route('GET', '/api/skills', { auth: true }, async ({ ctx, db, session }) =>
 route('GET', '/api/today', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await getToday(db, requireUser(session).id)),
 );
+// ---------- Provas anteriores e Mapa de Incidência ----------
+route('GET', '/api/provas', { auth: true }, async ({ ctx, db, session }) =>
+  ok(ctx, await provas.listExams(db, requireUser(session).id)),
+);
+route('POST', '/api/provas', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `prova-create:${user.id}`, 30, 3600);
+  const input = parse(
+    zod.object({
+      fileName: zod
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .refine((n) => /\.pdf$/i.test(n), 'Envie um arquivo .pdf.'),
+      sizeBytes: zod.number().int().min(100).max(EDITAL_MAX_BYTES, 'O PDF deve ter no máximo 30 MB.'),
+      sha256: zod.string().regex(/^[a-f0-9]{64}$/),
+    }),
+    body,
+  );
+  return ok(ctx, await provas.createExamUpload(db, user.id, input), 201);
+});
+route('POST', '/api/provas/link', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `prova-link:${user.id}`, 20, 3600);
+  const { url } = parse(
+    zod.object({ url: zod.string().trim().max(2000).url('Informe um link válido.') }),
+    body,
+  );
+  return ok(ctx, await provas.createExamFromLink(db, user.id, { url }), 201);
+});
+route(
+  'PUT',
+  '/api/provas/:id/chunks/:idx',
+  { auth: true, rawMaxBytes: EDITAL_CHUNK_BYTES },
+  async ({ ctx, db, session, params, body }) =>
+    ok(
+      ctx,
+      await provas.putExamChunk(
+        db,
+        requireUser(session).id,
+        paramId(params, 'id'),
+        Number(params.idx),
+        body as Uint8Array,
+      ),
+    ),
+);
+route('POST', '/api/provas/:id/finalize', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await provas.finalizeExam(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('POST', '/api/provas/:id/analyze', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await aiQuota(db, user.id, 'analista', 30);
+  return ok(ctx, await provas.analyzeExam(db, user.id, paramId(params, 'id')));
+});
+route('DELETE', '/api/provas/:id', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await provas.deleteExam(db, requireUser(session).id, paramId(params, 'id'))),
+);
+route('GET', '/api/incidencia', { auth: true }, async ({ ctx, db, session, request }) => {
+  const sp = new URL(request.url).searchParams;
+  const sid = sp.get('subjectId');
+  const yearsRaw = Number(sp.get('anos') ?? '0');
+  return ok(
+    ctx,
+    await provas.getIncidence(db, requireUser(session).id, {
+      subjectId: sid && idSchema.safeParse(sid).success ? sid : null,
+      lastYears: [3, 5, 10].includes(yearsRaw) ? yearsRaw : null,
+    }),
+  );
+});
 route('GET', '/api/bancas', { auth: true }, async ({ ctx, db, session }) =>
   ok(ctx, await bancas.getBoard(db, requireUser(session).id)),
 );
@@ -639,6 +720,26 @@ route('PUT', '/api/admin/settings/gemini-fallback', { auth: true }, async ({ ctx
   const admin = requireAdmin(session);
   const { model } = parse(setGeminiFallbackSchema, body);
   return ok(ctx, await labSetFallbackModel(db, admin.id, model));
+});
+route('PUT', '/api/admin/settings/gemini-role', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const input = parse(
+    zod.object({
+      role: zod.enum(['content', 'tutor']),
+      model: zod
+        .string()
+        .regex(/^[a-zA-Z0-9.\-_]{2,120}$/)
+        .nullable(),
+    }),
+    body,
+  );
+  return ok(ctx, await labSetRoleModel(db, admin.id, input.role, input.model));
+});
+route('POST', '/api/admin/lab/gemini/auto', { auth: true }, async ({ ctx, db, session, body }) => {
+  const admin = requireAdmin(session);
+  const { role } = parse(zod.object({ role: zod.enum(['content', 'tutor']) }), body);
+  await consumeRateLimit(db, `lab:auto:${admin.id}`, 10, 3600);
+  return ok(ctx, await labAutoRole(db, admin.id, role));
 });
 route('POST', '/api/admin/lab/gemini/generate', { auth: true }, async ({ ctx, db, session, body }) => {
   const admin = requireAdmin(session);

@@ -105,6 +105,18 @@ Fluxo real a partir do edital aprovado (Gemini só no servidor, prompts versiona
 
 Requer a migração `0007_academia` (`npm run db:migrate`). Limites de custo por usuário: estruturação 60/dia, aulas 80/dia, avaliações/treinos 80/dia, pesquisa de banca 10/dia.
 
+## Mapa de Incidência, níveis de aula e modelos por papel (v0.3)
+
+1. **Provas Anteriores** (Inteligência de Bancas › Provas Anteriores) — envie o PDF de uma prova da banca (upload em partes) ou importe por link oficial (inclusive as encontradas pelo Explorador). O **Analista** (`analista-v1`) lê a prova pelo File API do Gemini e classifica cada questão em disciplina do seu edital (ou "fora do edital"), assunto e dificuldade, ignorando anuladas. O texto das questões **não é armazenado** e o PDF é apagado após a análise.
+2. **Mapa de Incidência** — calculado de forma determinística no servidor: incidência por disciplina, por assunto dentro da disciplina em foco, tendência (anos recentes × antigos, exige ≥2 anos), evolução por ano, distribuição de dificuldade e insights. Filtro por período (3/5/10 anos). Sem provas analisadas, mostra a distribuição **oficial do edital**, identificada como tal. Incidência histórica não é garantia de cobrança.
+3. **Aplicar ao Plano** — o Planejador (`/app/planejador?incidencia=1`) passa a pesar as disciplinas pela incidência histórica, sem ultrapassar a disponibilidade.
+4. **Aulas por nível** — Básico, Intermediário ou Avançado. O nível é sugerido pelo seu acerto na disciplina (≥10 questões) ou pelo diagnóstico; o **Professor** (`professor-v2`) escreve 5–9 seções de 250–600 palavras adaptadas ao nível. Dá para reescrever a aula em outro nível (o progresso nas etapas é mantido).
+5. **Leitura complementar** — artigos da Wikipédia em português via API pública e gratuita (sem chave), com atribuição CC BY-SA.
+6. **Modelos por papel** (Laboratório de APIs) — um modelo para **criação de conteúdo** (Professor, Pedagogo, Examinador, Escriba, Analista, Explorador) e outro para **tutoria** (Oráculo). "Mais poderoso disponível" / "Mais rápido disponível" testam os candidatos com uma geração real e gravam o primeiro que a sua chave consegue usar. Ordem de uso: modelo do papel → modelo ativo → reserva.
+7. **Central da Jornada** — "Continue sua Campanha" (próxima aula real com as 8 etapas), Mapa das Disciplinas (trilha de módulos por disciplina) e Ritmo do Herói (sequência, XP dos últimos 7 dias, revisões e monstros pendentes).
+
+Requer a migração `0008_provas_e_niveis` (`npm run db:migrate`). Limite: 30 análises de prova por dia por usuário.
+
 ## Oráculo IA
 
 Chat de tutoria em **/app/oraculo**, com a Gemini chamada somente no servidor. Requer a chave Gemini (painel ou `.env`) e um **modelo ativo** escolhido no Laboratório de APIs; sem isso, a tela mostra que o Oráculo está "adormecido". As conversas ficam no banco (migração `0005`), podem ser apagadas pelo usuário e entram na exportação/exclusão de conta. Limites: 6 mensagens por minuto e 100 por dia por usuário.

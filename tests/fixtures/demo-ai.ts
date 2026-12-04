@@ -359,6 +359,7 @@ function answerFor(prompt: string): string {
   }
   if (prompt.includes('Você é o Professor')) return JSON.stringify(LESSON);
   if (prompt.includes('Você é o Examinador')) return JSON.stringify(QUIZ);
+  if (prompt.includes('Você é o Analista')) return JSON.stringify(analysisFor(prompt));
   return '{}';
 }
 
@@ -366,11 +367,29 @@ function answerFor(prompt: string): string {
 export function fakeGeminiAcademia(calls: string[] = []): typeof fetch {
   return (async (input: unknown, init?: RequestInit) => {
     const url = String(input);
-    const body = init?.body
-      ? (JSON.parse(String(init.body)) as { contents?: Array<{ parts: Array<{ text?: string }> }> })
-      : {};
+    type Body = { contents?: Array<{ parts: Array<{ text?: string }> }> };
+    let body: Body;
+    try {
+      body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Body) : {};
+    } catch {
+      body = {}; // upload binário do File API
+    }
     const prompt = body.contents?.[0]?.parts.map((p) => p.text ?? '').join('') ?? '';
     calls.push(prompt.slice(0, 40));
+    if (url.endsWith('/upload/v1beta/files'))
+      return new Response('{}', { headers: { 'x-goog-upload-url': 'https://upload.example/prova' } });
+    if (url.startsWith('https://upload.example/'))
+      return new Response(
+        JSON.stringify({
+          file: {
+            name: 'files/prova1',
+            uri: 'https://g/files/prova1',
+            mimeType: 'application/pdf',
+            state: 'ACTIVE',
+          },
+        }),
+      );
+    if (init?.method === 'DELETE') return new Response('{}');
     if (url.includes(':generateContent'))
       return new Response(
         JSON.stringify({
@@ -379,4 +398,35 @@ export function fakeGeminiAcademia(calls: string[] = []): typeof fetch {
       );
     return new Response('{}', { status: 404 });
   }) as unknown as typeof fetch;
+}
+
+let examSeq = 0;
+/** Classificação simulada de uma prova: usa as disciplinas listadas no prompt (ano muda a cada prova). */
+function analysisFor(prompt: string) {
+  const subjects = [...prompt.matchAll(/^- ([^:\n]+):/gm)].map((m) => m[1]!.trim());
+  const year = 2021 + (examSeq++ % 4);
+  const first = subjects.find((x) => /administrativo/i.test(x)) ?? subjects[0] ?? 'Direito Administrativo';
+  const second = subjects.find((x) => /portuguesa/i.test(x)) ?? subjects.find((x) => x !== first) ?? first;
+  const questions = [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      n: i + 1,
+      subject: first,
+      topic: i < 3 ? 'Atos administrativos' : 'Licitações',
+      difficulty: i % 3 === 0 ? 'dificil' : 'media',
+      annulled: false,
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      n: 7 + i,
+      subject: second,
+      topic: 'Crase',
+      difficulty: 'facil',
+      annulled: false,
+    })),
+    { n: 10, subject: 'Outra', topic: 'Atualidades', difficulty: 'media', annulled: false },
+    { n: 11, subject: first, topic: 'Poderes', difficulty: 'media', annulled: true },
+  ];
+  // provas mais recentes cobram mais "Licitações" (para exercitar a tendência)
+  if (year >= 2023)
+    questions.push({ n: 12, subject: first, topic: 'Licitações', difficulty: 'media', annulled: false });
+  return { year, board: 'Cebraspe', agency: 'TRF', position: 'Analista', warning: '', questions };
 }

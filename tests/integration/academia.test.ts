@@ -20,33 +20,29 @@ let subjectId: string;
 
 async function seedSyllabus(pid: string) {
   const sid = newId();
-  await db
-    .insert(syllabusSubjects)
-    .values({
-      id: sid,
-      positionId: pid,
-      name: 'Direito Administrativo',
-      weight: 2,
-      questions: 20,
-      page: 10,
-      sortOrder: 0,
-    });
+  await db.insert(syllabusSubjects).values({
+    id: sid,
+    positionId: pid,
+    name: 'Direito Administrativo',
+    weight: 2,
+    questions: 20,
+    page: 10,
+    sortOrder: 0,
+  });
   const labels = ['Princípios', 'Atos administrativos', 'Poderes', 'Agentes públicos', 'Licitações'];
   await db
     .insert(syllabusTopics)
     .values(labels.map((label, i) => ({ id: newId(), subjectId: sid, label, page: 10, sortOrder: i })));
   const s2 = newId();
-  await db
-    .insert(syllabusSubjects)
-    .values({
-      id: s2,
-      positionId: pid,
-      name: 'Língua Portuguesa',
-      weight: 1,
-      questions: 10,
-      page: 9,
-      sortOrder: 1,
-    });
+  await db.insert(syllabusSubjects).values({
+    id: s2,
+    positionId: pid,
+    name: 'Língua Portuguesa',
+    weight: 1,
+    questions: 10,
+    page: 9,
+    sortOrder: 1,
+  });
   return sid;
 }
 
@@ -121,7 +117,10 @@ describe('Academia — Pedagogo, Professor e Examinador', () => {
     expect(dash.json.data.hero.xp).toBe(7 * 5 + 100);
     expect(dash.json.data.hero.coins).toBe(20);
     expect(dash.json.data.performance.lessonsCompleted).toEqual({ done: 1, total: expect.any(Number) });
-    const skills = (await client.call('GET', '/api/skills')).json.data.topics as Record<string, { level: number }>;
+    const skills = (await client.call('GET', '/api/skills')).json.data.topics as Record<
+      string,
+      { level: number }
+    >;
     expect(Object.values(skills).some((t) => t.level === 1)).toBe(true);
     const ach = await client.call('GET', '/api/achievements');
     expect(ach.json.data.find((a: { code: string }) => a.code === 'primeira_aula').earnedAt).not.toBeNull();

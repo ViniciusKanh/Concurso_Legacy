@@ -87,6 +87,8 @@ const TOUR: Array<[string, Route, ((p: Page) => Promise<void>)?]> = [
   ['26-conquistas', '/app/conquistas'],
   ['27-biblioteca', '/app/biblioteca'],
   ['28-bancas', '/app/bancas'],
+  ['29-mapa-de-incidencia', '/app/bancas/incidencia'],
+  ['30-provas-anteriores', '/app/bancas/provas'],
 ];
 
 test('captura de telas, GIF e vídeo para a documentação', async ({ browser }) => {

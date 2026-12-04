@@ -1,11 +1,13 @@
-import { and, desc, eq, gte, inArray, isNotNull, sum } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, sql, sum } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
   achievements,
   attemptAnswers,
   attempts,
+  courseModules,
   courseSubjects,
   editais,
+  flashcards,
   lessonProgress,
   lessons,
   progressEvents,
@@ -13,7 +15,10 @@ import {
   users,
   xpEvents,
 } from '../db/schema.js';
-import { getWallet } from './rewards.js';
+import { getWallet, studyDays } from './rewards.js';
+import { getAcademia } from './academia.js';
+import { getBestiary } from './arena.js';
+import { streakFrom } from './time.js';
 import { getSyllabus } from './editais.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
@@ -116,6 +121,7 @@ export async function getDashboard(db: Db, userId: string, now = new Date()): Pr
       ? { minutesByWeekday: minutes, weeklyMinutes: minutes.reduce((a, b) => a + b, 0) }
       : null,
     performance: await performance(db, userId, profile.timezone, today, syllabus, now),
+    campaign: await campaign(db, userId, profile.timezone, now),
     achievements: earned,
     setupMissions: [
       {
@@ -238,5 +244,130 @@ async function performance(
     lessonsCompleted: ls.length ? { done: done.length, total: ls.length } : null,
     syllabusCoverage: allTopics.size && ls.length ? covered.size / allTopics.size : null,
     last7Days: any ? days.map((d) => ({ date: d, minutes: Math.round(minutes.get(d)!) })) : null,
+  };
+}
+
+/** Campanha: onde o candidato parou, módulos por disciplina, XP por dia e pendências. */
+async function campaign(db: Db, userId: string, tz: string, now: Date): Promise<DashboardDto['campaign']> {
+  const ac = await getAcademia(db, userId);
+  const ids = ac.subjects.map((s) => s.id);
+  const mods = ids.length
+    ? await db
+        .select({
+          id: courseModules.id,
+          subjectId: courseModules.subjectId,
+          title: courseModules.title,
+          o: courseModules.sortOrder,
+        })
+        .from(courseModules)
+        .where(inArray(courseModules.subjectId, ids))
+    : [];
+  const ls = ids.length
+    ? await db
+        .select({
+          id: lessons.id,
+          moduleId: lessons.moduleId,
+          subjectId: lessons.subjectId,
+          title: lessons.title,
+          o: lessons.sortOrder,
+          status: lessons.status,
+        })
+        .from(lessons)
+        .where(inArray(lessons.subjectId, ids))
+    : [];
+  const prog = ls.length
+    ? await db
+        .select()
+        .from(lessonProgress)
+        .where(
+          and(
+            eq(lessonProgress.userId, userId),
+            inArray(
+              lessonProgress.lessonId,
+              ls.map((l) => l.id),
+            ),
+          ),
+        )
+    : [];
+  const done = new Set(prog.filter((p) => p.completedAt).map((p) => p.lessonId));
+  const modOrder = new Map(mods.map((m) => [m.id, m.o]));
+  const ordered = [...ls].sort(
+    (a, b) =>
+      ids.indexOf(a.subjectId) - ids.indexOf(b.subjectId) ||
+      (modOrder.get(a.moduleId) ?? 0) - (modOrder.get(b.moduleId) ?? 0) ||
+      a.o - b.o,
+  );
+  // Continuar: última aula iniciada e não concluída; senão, a próxima da disciplina mais avançada; senão, a primeira.
+  const inProgress = prog
+    .filter((p) => !p.completedAt)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  const lastDone = prog
+    .filter((p) => p.completedAt)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  let target = inProgress ? ordered.find((l) => l.id === inProgress.lessonId) : undefined;
+  if (!target && lastDone) {
+    const s = ordered.find((l) => l.id === lastDone.lessonId)?.subjectId;
+    target = ordered.find((l) => l.subjectId === s && !done.has(l.id));
+  }
+  target ??= ordered.find((l) => !done.has(l.id));
+  const tp = target ? prog.find((p) => p.lessonId === target!.id) : undefined;
+  const tm = target ? mods.find((m) => m.id === target!.moduleId) : undefined;
+  const subjMods = (sid: string) => mods.filter((m) => m.subjectId === sid).sort((a, b) => a.o - b.o);
+
+  const since = new Date(now.getTime() - 8 * 86400_000).toISOString();
+  const xpRows = await db
+    .select({ xp: xpEvents.xp, at: xpEvents.createdAt })
+    .from(xpEvents)
+    .where(and(eq(xpEvents.userId, userId), gte(xpEvents.createdAt, since)));
+  const days = Array.from({ length: 7 }, (_, i) =>
+    todayInTimezone(tz, new Date(now.getTime() - (6 - i) * 86400_000)),
+  );
+  const xpByDay = days.map((d) => ({
+    date: d,
+    xp: xpRows.filter((r) => todayInTimezone(tz, new Date(r.at)) === d).reduce((a, r) => a + r.xp, 0),
+  }));
+  const today = todayInTimezone(tz, now);
+  const due = Number(
+    (
+      await db
+        .select({ n: sql<number>`count(*)` })
+        .from(flashcards)
+        .where(and(eq(flashcards.userId, userId), sql`${flashcards.dueOn} <= ${today}`))
+    )[0]?.n ?? 0,
+  );
+  return {
+    continue:
+      target && tm
+        ? {
+            lessonId: target.id,
+            title: target.title,
+            subjectId: target.subjectId,
+            subjectName: ac.subjects.find((s) => s.id === target!.subjectId)!.name,
+            moduleTitle: tm.title,
+            moduleIndex: subjMods(target.subjectId).findIndex((m) => m.id === tm.id),
+            lessonIndex: target.o,
+            stepsDone: tp ? (JSON.parse(tp.stepsJson) as string[]).length : 0,
+            totalSteps: 8,
+            status: target.status,
+            started: !!tp,
+          }
+        : null,
+    subjects: ac.subjects.map((s) => ({
+      id: s.id,
+      name: s.name,
+      structured: s.status === 'ready',
+      progress: s.progress,
+      lessonsDone: s.lessonsDone,
+      lessons: s.lessons,
+      accuracy: s.accuracy,
+      modules: subjMods(s.id).map((m) => {
+        const ml = ls.filter((l) => l.moduleId === m.id);
+        return { title: m.title, done: ml.filter((l) => done.has(l.id)).length, total: ml.length };
+      }),
+    })),
+    xpByDay,
+    streak: streakFrom(await studyDays(db, userId, tz, 60), today),
+    flashcardsDue: due,
+    monsters: (await getBestiary(db, userId)).items.length,
   };
 }

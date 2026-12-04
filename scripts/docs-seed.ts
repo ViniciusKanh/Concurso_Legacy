@@ -4,6 +4,7 @@
  * Nenhuma chamada real à Gemini: a conversa do Oráculo usa uma resposta pré-escrita.
  */
 import { rmSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { getDb } from '../server/db/client.js';
 import { runMigrations } from '../server/db/migrate.js';
 import { signup } from '../server/auth/service.js';
@@ -282,7 +283,6 @@ const fakeEscriba = (async (input: unknown) => {
 const pdf = new Uint8Array(
   Buffer.from('%PDF-1.7\n% edital fictício de demonstração\n' + 'x'.repeat(4000) + '\n%%EOF'),
 );
-const { createHash } = await import('node:crypto');
 const sha = createHash('sha256').update(pdf).digest('hex');
 for (const [name, approve] of [
   ['edital-trt15-2027.pdf', true],
@@ -353,6 +353,19 @@ ids.attempt = open.id;
 const deck = await reviews.getDeck(db, userId);
 for (const c of deck.due.slice(0, 3)) await reviews.gradeCard(db, userId, c.id, 'good');
 await rewards.claimMission(db, userId, 'aula_do_dia');
+// ---------- Provas anteriores analisadas (Mapa de Incidência) ----------
+const provas = await import('../server/services/provas.js');
+for (let i = 0; i < 4; i++) {
+  const pdf = new Uint8Array(Buffer.from(`%PDF-1.7\ncaderno de prova ${i} ` + 'questão '.repeat(400) + '\n%%EOF'));
+  const e = await provas.createExamUpload(db, userId, {
+    fileName: `prova-${2021 + i}.pdf`,
+    sizeBytes: pdf.byteLength,
+    sha256: createHash('sha256').update(pdf).digest('hex'),
+  });
+  await provas.putExamChunk(db, userId, e.id, 0, pdf);
+  await provas.finalizeExam(db, userId, e.id);
+  await provas.analyzeExam(db, userId, e.id, ai);
+}
 const { writeFileSync } = await import('node:fs');
 writeFileSync('.data/docs-ids.json', JSON.stringify(ids, null, 2));
 console.info('[docs-seed] dados de demonstração prontos em .data/docs.db');

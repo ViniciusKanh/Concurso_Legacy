@@ -164,3 +164,12 @@ export const simuladoSchema = z.object({
 export const reviewGradeSchema = z.object({ grade: z.enum(['again', 'hard', 'good', 'easy']) });
 export const missionClaimSchema = z.object({ code: z.string().regex(/^[a-z_]{2,40}$/) });
 export const lessonAskSchema = z.object({ content: z.string().trim().min(2).max(1200) });
+
+export const LESSON_LEVELS = ['basico', 'intermediario', 'avancado'] as const;
+export type LessonLevel = (typeof LESSON_LEVELS)[number];
+export const LEVEL_LABEL: Record<LessonLevel, string> = {
+  basico: 'Básico',
+  intermediario: 'Intermediário',
+  avancado: 'Avançado',
+};
+export const generateLessonSchema = z.object({ level: z.enum(LESSON_LEVELS).optional() }).default({});

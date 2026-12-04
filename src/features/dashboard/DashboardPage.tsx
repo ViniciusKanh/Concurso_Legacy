@@ -17,6 +17,7 @@ import { HeroAlcove } from '@/components/pixel/HeroAlcove';
 import { formatMinutes } from '@/features/profile/AvailabilityEditor';
 import { cn } from '@/lib/cn';
 import { Ring } from './Ring';
+import { CampaignCard, RhythmCard, SubjectsMapCard } from './Campaign';
 
 function formatCivilDate(d: string): string {
   const [y, m, day] = d.split('-');
@@ -164,7 +165,7 @@ function ContestCard({
       title="Concurso Principal"
       icon="temple"
       ribbon="blue"
-      className="lg:col-span-4"
+      className="lg:col-span-5"
       action={
         contest ? (
           <PixelLinkButton to="/app/concursos" variant="ai" size="sm">
@@ -610,7 +611,10 @@ export function DashboardPage() {
               </div>
             </PixelPanel>
           ) : null}
+          <CampaignCard c={d.campaign} hero={d.hero} />
           <HeroCard hero={d.hero} />
+          <SubjectsMapCard c={d.campaign} />
+          <RhythmCard c={d.campaign} />
           <ContestCard contest={d.primaryContest} coverage={d.performance.syllabusCoverage} />
           <PerformanceCard perf={d.performance} />
           <MissionsCard missions={d.setupMissions} />

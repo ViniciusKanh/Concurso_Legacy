@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { LessonDto } from '@shared/api';
-import type { PlanItem } from '@shared/schemas/academia';
+import type { LessonLevel, PlanItem } from '@shared/schemas/academia';
+import { LevelPicker } from './LevelPicker';
 import { api, errorMessage } from '@/lib/api';
 import { useAction, useLesson } from '@/lib/academia';
 import { useDashboard } from '@/lib/session';
@@ -32,12 +34,16 @@ export function LessonPlanPage() {
   const dash = useDashboard();
   const nav = useNavigate();
   useDocumentTitle(q.data ? `Plano — ${q.data.title}` : 'Plano de Aula');
-  const generate = useAction(() => api<LessonDto>(`/api/lessons/${lessonId}/generate`, { method: 'POST' }), {
-    failure: (l) => (l.status !== 'ready' ? (l.error ?? 'Falha ao gerar a aula.') : null),
-    onDone: (l) => {
-      if (l.status === 'ready') nav(`/app/academia/aula/${lessonId}`);
+  const [level, setLevel] = useState<LessonLevel | null>(null);
+  const generate = useAction(
+    (lv: LessonLevel) => api<LessonDto>(`/api/lessons/${lessonId}/generate`, { body: { level: lv } }),
+    {
+      failure: (l) => (l.status !== 'ready' ? (l.error ?? 'Falha ao gerar a aula.') : null),
+      onDone: (l) => {
+        if (l.status === 'ready') nav(`/app/academia/aula/${lessonId}`);
+      },
     },
-  });
+  );
 
   if (q.isLoading) return <Skeleton className="h-[560px]" />;
   if (q.isError || !q.data) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
@@ -306,7 +312,11 @@ export function LessonPlanPage() {
                 {l.completedAt ? 'Rever Aula' : l.steps.length ? 'Continuar Aula' : 'Iniciar Aula'}
               </PixelLinkButton>
             ) : (
-              <PixelButton size="lg" icon="play" onClick={() => generate.mutate(undefined)}>
+              <PixelButton
+                size="lg"
+                icon="play"
+                onClick={() => generate.mutate(level ?? l.suggestedLevel.level)}
+              >
                 {l.status === 'failed' ? 'Gerar aula novamente' : 'Iniciar Aula'}
               </PixelButton>
             )}
@@ -316,6 +326,16 @@ export function LessonPlanPage() {
           </>
         )}
       </div>
+      {l.status !== 'ready' && !generate.isPending ? (
+        <div className="frame frame-sm frame-gold-night mt-3">
+          <LevelPicker
+            value={level ?? l.suggestedLevel.level}
+            suggested={l.suggestedLevel.level}
+            reason={l.suggestedLevel.reason}
+            onChange={setLevel}
+          />
+        </div>
+      ) : null}
       {l.status === 'failed' && l.error ? <p className="mt-2 text-sm text-ruby">{l.error}</p> : null}
       {l.status === 'planned' && !generate.isPending ? (
         <p className="mt-2 flex items-center gap-2 text-sm text-muted">

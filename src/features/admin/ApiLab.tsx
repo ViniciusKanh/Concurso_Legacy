@@ -7,6 +7,7 @@ import { PixelButton } from '@/components/ui/Button';
 import { EmptyState, useToast } from '@/components/ui/Feedback';
 import { StatusBadge } from '@/components/ui/Game';
 import { PixelIcon } from '@/components/pixel/PixelIcon';
+import { GeminiRoles, type ListResult } from './GeminiRoles';
 
 interface GeminiModel {
   id: string;
@@ -67,7 +68,10 @@ function GeminiLab() {
   const [maxTokens, setMaxTokens] = useState(512);
 
   const list = useMutation({
-    mutationFn: () => api<{ models: GeminiModel[]; active: ActiveModel }>('/api/admin/lab/gemini/models'),
+    mutationFn: () =>
+      api<{ models: GeminiModel[]; active: ActiveModel } & Pick<ListResult, 'roles' | 'recommendedRoles'>>(
+        '/api/admin/lab/gemini/models',
+      ),
     onSuccess: (d) => setActive(d.active),
   });
   const choose = useMutation({
@@ -109,6 +113,9 @@ function GeminiLab() {
         ) : (
           <span className="text-sm text-ink-soft">carregue a lista para ver</span>
         )}
+      </div>
+      <div className="mb-3">
+        <GeminiRoles shared={{ data: list.data, loading: list.isPending, load: () => list.mutate() }} />
       </div>
       <p className="mb-3 text-sm text-ink-soft">
         A lista vem da própria API com a sua chave: só aparecem os modelos que a conta pode usar e que
