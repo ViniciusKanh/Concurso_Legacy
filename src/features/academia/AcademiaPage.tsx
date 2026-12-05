@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { AcademiaDto, CourseSubjectDto, SubjectCourseDto } from '@shared/api';
+import type { AcademiaDto, CourseReuseDto, CourseSubjectDto, SubjectCourseDto } from '@shared/api';
+import { ConfirmDialog } from '@/components/ui/Overlay';
+import { ContestOverview } from './courseStudio';
 import { api, errorMessage } from '@/lib/api';
 import { useAcademia, useAction } from '@/lib/academia';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -14,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { AiWorking, fmtMin, pct, subjectIcon } from './kit';
 import { useScene } from '@/lib/themeAssets';
 
-type Tab = 'catalogo' | 'meus' | 'planos';
+type Tab = 'catalogo' | 'meus' | 'planos' | 'visao';
 type Filter = 'todos' | 'andamento' | 'novo' | 'concluido' | 'estruturar';
 
 function badgeOf(s: CourseSubjectDto, top: string | null) {
@@ -36,12 +38,14 @@ function CourseCard({
   top,
   working,
   onStructure,
+  onReuse,
 }: {
   s: CourseSubjectDto;
   contest: AcademiaDto['contest'];
   top: string | null;
   working: boolean;
   onStructure: () => void;
+  onReuse: (r: CourseReuseDto) => void;
 }) {
   const b = badgeOf(s, top);
   const ready = s.status === 'ready';
@@ -113,8 +117,24 @@ function CourseCard({
       ) : (
         <>
           {s.status === 'failed' && s.error ? <p className="text-xs text-ruby">{s.error}</p> : null}
-          <PixelButton variant="ai" icon="anvil" full onClick={onStructure}>
-            {s.status === 'failed' ? 'Tentar de novo' : 'Estruturar curso'}
+          {s.reuse ? (
+            <div
+              className="border-2 border-emerald-dark bg-emerald-dark/30 p-2 text-xs"
+              data-testid="reaproveitar"
+            >
+              <p className="font-display text-sm font-bold text-emerald">Disciplina em comum</p>
+              <p>
+                Você já tem <b>{s.reuse.sourceSubjectName}</b> em {s.reuse.sourceContest}: {s.reuse.lessons}{' '}
+                aulas ({s.reuse.lessonsReady} escritas), cobrindo {s.reuse.topicsCovered} de{' '}
+                {s.reuse.topicsTotal} tópicos deste edital.
+              </p>
+              <PixelButton className="mt-1.5" icon="books" full onClick={() => onReuse(s.reuse!)}>
+                Reaproveitar curso (sem IA)
+              </PixelButton>
+            </div>
+          ) : null}
+          <PixelButton variant={s.reuse ? 'ghost' : 'ai'} icon="anvil" full onClick={onStructure}>
+            {s.status === 'failed' ? 'Tentar de novo' : s.reuse ? 'Gerar curso novo' : 'Estruturar curso'}
           </PixelButton>
         </>
       )}
@@ -143,6 +163,21 @@ export function AcademiaPage() {
       failure: (o) => (o.subject.status === 'failed' ? (o.subject.error ?? 'Falha ao estruturar.') : null),
       onDone: () => setWorking(null),
       onFail: () => setWorking(null),
+    },
+  );
+  const [reuseAsk, setReuseAsk] = useState<{ s: CourseSubjectDto; r: CourseReuseDto } | null>(null);
+  const reuse = useAction(
+    (v: { targetId: string; sourceId: string }) =>
+      api<SubjectCourseDto>(`/api/academia/subjects/${v.targetId}/reuse`, {
+        body: { sourceSubjectId: v.sourceId },
+      }),
+    {
+      success: () => 'Curso reaproveitado! Suas aulas e seu progresso vieram junto.',
+      onDone: (o) => {
+        setReuseAsk(null);
+        nav(`/app/academia/${o.subject.id}`);
+      },
+      onFail: () => setReuseAsk(null),
     },
   );
   const d = q.data;
@@ -193,6 +228,7 @@ export function AcademiaPage() {
           { id: 'catalogo', label: 'Catálogo de Cursos', icon: 'atlas' },
           { id: 'meus', label: `Meus Cursos (${mine})`, icon: 'books' },
           { id: 'planos', label: 'Planos de Aula', icon: 'calendar' },
+          { id: 'visao', label: 'Visão do Curso', icon: 'map' },
           { id: 'forja', label: 'Forja do Conhecimento', icon: 'anvil', to: '/app/academia/forja' },
         ]}
       />
@@ -267,6 +303,10 @@ export function AcademiaPage() {
         />
       ) : tab === 'planos' ? (
         <LessonPlans d={d} />
+      ) : tab === 'visao' ? (
+        <section className="frame frame-parchment">
+          <ContestOverview d={d} />
+        </section>
       ) : (
         <>
           <div className="frame frame-sm mb-3 flex flex-wrap items-center gap-2 bg-surface text-parchment">
@@ -332,6 +372,7 @@ export function AcademiaPage() {
                   top={top}
                   working={structure.isPending && working === s.id}
                   onStructure={() => structure.mutate(s.id)}
+                  onReuse={(r) => setReuseAsk({ s, r })}
                 />
               ))}
               {tab === 'catalogo' && !search && filter === 'todos' ? (
@@ -387,6 +428,46 @@ export function AcademiaPage() {
           </p>
         </>
       )}
+      <ConfirmDialog
+        open={!!reuseAsk}
+        title={reuseAsk ? `Reaproveitar ${reuseAsk.r.sourceSubjectName}?` : ''}
+        confirmLabel="Reaproveitar"
+        variant="primary"
+        loading={reuse.isPending}
+        onCancel={() => setReuseAsk(null)}
+        onConfirm={() =>
+          reuseAsk && reuse.mutate({ targetId: reuseAsk.s.id, sourceId: reuseAsk.r.sourceSubjectId })
+        }
+        description={
+          reuseAsk ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <p>
+                O curso de <b>{reuseAsk.r.sourceSubjectName}</b> ({reuseAsk.r.sourceContest}) será copiado
+                para <b>{reuseAsk.s.name}</b> deste concurso: módulos, planos, aulas já escritas, vídeos e seu
+                progresso. Nenhum token de IA é usado e o curso original não muda.
+              </p>
+              {reuseAsk.r.missingTopics.length ? (
+                <div>
+                  <p className="font-semibold">
+                    {reuseAsk.r.missingTopics.length} tópico(s) deste edital não estão no curso de origem e
+                    viram aulas planejadas em “Tópicos exclusivos deste edital”:
+                  </p>
+                  <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs">
+                    {reuseAsk.r.missingTopics.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p>Todos os tópicos deste edital estão cobertos pelo curso de origem.</p>
+              )}
+              <p className="text-xs">
+                As avaliações das aulas são refeitas para este concurso quando você abrir cada aula.
+              </p>
+            </div>
+          ) : null
+        }
+      />
     </>
   );
 }

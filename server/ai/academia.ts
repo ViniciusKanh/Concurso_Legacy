@@ -8,14 +8,17 @@ import {
   lessonContentSchema,
   quizSchema,
   structureSchema,
+  studioSchema,
   type BoardReport,
   type CourseStructure,
   type LessonContent,
+  type LessonStudio,
 } from '../../shared/schemas/academia.js';
 import { parseJsonLoose } from './run.js';
 
 export const PEDAGOGO_PROMPT_VERSION = 'pedagogo-v1';
-export const PROFESSOR_PROMPT_VERSION = 'professor-v2';
+export const PROFESSOR_PROMPT_VERSION = 'professor-v3';
+export const ESTUDIO_PROMPT_VERSION = 'estudio-v1';
 export const EXAMINADOR_PROMPT_VERSION = 'examinador-v1';
 export const EXPLORADOR_PROMPT_VERSION = 'explorador-v1';
 
@@ -111,27 +114,86 @@ Objetivos: ${lesson.objectives.join('; ')}
 Pré-requisitos: ${lesson.prerequisites.join('; ') || 'nenhum'}
 </dados>
 
+Método de ensino (siga nesta ordem; é o que torna a aula eficaz):
+1. Ativação: "hook" é uma pergunta-desafio ou situação real que o candidato tenta responder ANTES da teoria.
+2. Explicação em camadas: do concreto ao abstrato, do fundamento à exceção; cada seção constrói sobre a anterior.
+3. Prática de recuperação: TODA seção termina com "checkpoint" (1 pergunta curta de memória/raciocínio + resposta).
+4. Exemplos trabalhados com retirada gradual: primeiro resolvidos passo a passo; nos guiados, o aluno completa mais etapas.
+5. Elaboração: explique o PORQUÊ das regras; compare institutos confundíveis.
+6. Codificação dupla: esquema ("diagram"), "mindMap" e "infographic" resumem a aula visualmente.
+7. Técnica Feynman: "feynman" pede que o aluno explique com as próprias palavras e traz uma resposta-modelo simples.
+8. Mnemônicos só quando ajudarem de verdade (siglas, associações); nunca inventar regra para caber na sigla.
+9. Intercalação: "connections" liga o tema a outros tópicos da disciplina/edital.
+10. Repetição espaçada: "flashcards" objetivos (uma ideia por cartão).
+
 Requisitos de conteúdo:
-- "intro": fala curta do mago-professor dando boas-vindas e dizendo o que será aprendido (2 a 3 frases).
+- "intro": fala curta do professor dando boas-vindas e dizendo o que será aprendido (2 a 3 frases).
+- "hook": pergunta-desafio inicial (1 a 2 frases), sem a resposta.
 - "context": por que o assunto importa e onde se encaixa (Markdown, 1 a 2 parágrafos).
-- "sections": 5 a 9 seções de teoria detalhada em Markdown (parágrafos, listas, **negritos**, tabelas simples quando úteis), progressivas do fundamento à aplicação, com conceitos, fundamentos legais/doutrinários e nuances cobradas em prova. Cada seção com 250 a 600 palavras.
+- "sections": 6 a 10 seções de teoria detalhada em Markdown (parágrafos, listas, **negritos**, tabelas simples quando úteis), progressivas, com conceitos, fundamentos legais/doutrinários e nuances cobradas em prova. Cada seção com 300 a 700 palavras e um "checkpoint" {"question","answer"}.
 - "definition": definição central formal (com a fonte: lei, artigo ou doutrina conhecida) ou null.
 - "keyPoints": 3 a 7 características/pontos-chave curtos.
 - "diagram": quando pertinente, 3 a 6 elementos de um esquema visual (rótulo de até 2 palavras + descrição curta); senão null.
-- "examples": 2 a 4 exemplos práticos; "counterexamples": 1 a 3 contraexemplos ("isto NÃO é...").
+- "examples": 3 a 5 exemplos práticos resolvidos; "counterexamples": 1 a 3 contraexemplos ("isto NÃO é...").
 - "comparison": tabela comparativa (cabeçalhos + linhas) quando houver conceitos confundíveis; senão null.
-- "guided": 2 a 3 exercícios guiados no estilo da banca, com passos de raciocínio e resposta.
-- "mistakes": 3 a 6 erros frequentes e pegadinhas.
+- "guided": 3 exercícios guiados no estilo da banca, do mais fácil ao mais difícil, com passos de raciocínio e resposta.
+- "mistakes": 4 a 7 erros frequentes e pegadinhas.
 - "examImportance": como a banca costuma cobrar o tema (sem estatísticas inventadas).
-- "summary": 5 a 10 tópicos de resumo final.
-- "flashcards": 6 a 10 cartões pergunta/resposta objetivos.
+- "summary": 6 a 10 tópicos de resumo final.
+- "flashcards": 8 a 12 cartões pergunta/resposta objetivos.
+- "mnemonics": 0 a 3 mnemônicos {"name","text"}.
+- "feynman": {"prompt","modelAnswer"}.
+- "connections": 2 a 4 conexões {"topic","note"} com outros assuntos.
+- "mindMap": {"root": tema da aula, "branches": 4 a 7 ramos, cada um com "children" (2 a 5 sub-ramos) que podem ter "children" (folhas)}; rótulos de até 6 palavras.
+- "infographic": {"title","headline": a ideia central em uma frase,"blocks": 5 a 8 blocos {"kind": conceito|etapa|numero|alerta|comparacao|dica, "title", "text", "value"}}. Use "value" APENAS para números que constam da norma ou regra (prazos, idades, quóruns, fórmulas); senão "".
 - "references": 2 a 5 referências REAIS (leis, artigos, súmulas, obras clássicas) que você tem certeza que existem; sem URLs; nunca invente.
 - "videoQuery": consulta curta para buscar videoaula no YouTube (ex.: "atos administrativos elementos concurso").
 Seja preciso. Se houver divergência doutrinária, apresente as correntes. Não invente números de questões ou estatísticas.
 
 ${SAFETY}
 Formato:
-{"intro":"","context":"","sections":[{"heading":"","body":""}],"definition":{"term":"","text":"","source":""},"keyPoints":[""],"diagram":{"title":"","items":[{"label":"","description":""}]},"examples":[{"title":"","body":""}],"counterexamples":[{"title":"","body":""}],"comparison":{"title":"","headers":[""],"rows":[[""]]},"guided":[{"question":"","steps":[""],"answer":""}],"mistakes":[""],"examImportance":"","summary":[""],"flashcards":[{"front":"","back":""}],"references":[{"title":"","detail":""}],"videoQuery":""}`;
+{"intro":"","hook":"","context":"","sections":[{"heading":"","body":"","checkpoint":{"question":"","answer":""}}],"definition":{"term":"","text":"","source":""},"keyPoints":[""],"diagram":{"title":"","items":[{"label":"","description":""}]},"examples":[{"title":"","body":""}],"counterexamples":[{"title":"","body":""}],"comparison":{"title":"","headers":[""],"rows":[[""]]},"guided":[{"question":"","steps":[""],"answer":""}],"mistakes":[""],"examImportance":"","summary":[""],"flashcards":[{"front":"","back":""}],"mnemonics":[{"name":"","text":""}],"feynman":{"prompt":"","modelAnswer":""},"connections":[{"topic":"","note":""}],"mindMap":{"root":"","branches":[{"label":"","children":[{"label":"","children":[{"label":""}]}]}]},"infographic":{"title":"","headline":"","blocks":[{"kind":"conceito","title":"","text":"","value":""}]},"references":[{"title":"","detail":""}],"videoQuery":""}`;
+}
+
+// ---------------- Estúdio (aulas já escritas) ----------------
+/** Gera os materiais do Estúdio a partir da aula salva, sem reescrever a teoria (bem mais barato que regerar). */
+export function buildEstudioPrompt(
+  c: CourseContext,
+  lesson: { title: string; content: LessonContent },
+): string {
+  const secs = lesson.content.sections
+    .map((x, i) => `### ${i + 1}. ${x.heading}\n${x.body.slice(0, 1800)}`)
+    .join('\n\n');
+  return `Você é o Professor do Concurso Legacy. A aula abaixo JÁ ESTÁ ESCRITA. Crie apenas os materiais de estudo ativo dela,
+fiéis ao texto (não acrescente regras que não estejam na aula ou na norma citada).
+
+<dados>
+${ctxBlock(c)}
+Aula: ${lesson.title}
+Pontos-chave: ${lesson.content.keyPoints.join('; ')}
+Seções:
+${secs}
+</dados>
+
+Produza:
+- "hook": pergunta-desafio inicial (1 a 2 frases), sem a resposta.
+- "checkpoints": para CADA seção numerada acima, {"section": número, "question", "answer"} (prática de recuperação).
+- "mnemonics": 0 a 3 {"name","text"} só se ajudarem de verdade.
+- "feynman": {"prompt","modelAnswer"}.
+- "connections": 2 a 4 {"topic","note"} com outros assuntos.
+- "mindMap": {"root","branches": 4 a 7 ramos com "children" (2 a 5) que podem ter "children" (folhas)}; rótulos de até 6 palavras.
+- "infographic": {"title","headline","blocks": 5 a 8 {"kind": conceito|etapa|numero|alerta|comparacao|dica,"title","text","value"}}; "value" apenas para números presentes na norma/regra, senão "".
+
+${SAFETY}
+Formato:
+{"hook":"","checkpoints":[{"section":1,"question":"","answer":""}],"mnemonics":[],"feynman":{"prompt":"","modelAnswer":""},"connections":[],"mindMap":{"root":"","branches":[]},"infographic":{"title":"","headline":"","blocks":[]}}`;
+}
+
+export function parseEstudio(text: string): LessonStudio {
+  const r = studioSchema.parse(parseJsonLoose(text));
+  if (!r.mindMap && !r.infographic && !r.checkpoints.length)
+    throw new Error('O Estúdio veio vazio. Tente novamente.');
+  return r;
 }
 
 export function parseLessonContent(text: string): LessonContent {

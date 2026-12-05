@@ -312,6 +312,20 @@ export interface CourseSubjectDto {
   progress: number | null;
   nextLesson: { id: string; title: string } | null;
   lastActivityAt: string | null;
+  /** Curso equivalente já pronto em outro concurso do usuário (só para disciplinas ainda sem curso). */
+  reuse?: CourseReuseDto | null;
+}
+
+/** Origem possível para reaproveitar um curso (D023): cobertura determinística dos tópicos do edital-alvo. */
+export interface CourseReuseDto {
+  sourceSubjectId: string;
+  sourceSubjectName: string;
+  sourceContest: string;
+  lessons: number;
+  lessonsReady: number;
+  topicsCovered: number;
+  topicsTotal: number;
+  missingTopics: string[];
 }
 
 export interface AcademiaDto {
@@ -389,6 +403,10 @@ export interface LessonDto {
   content: LessonContent | null;
   version: number;
   level: LessonLevel | null;
+  /** Todas as versões salvas do conteúdo (D023): nenhuma geração é descartada. */
+  versions: Array<{ version: number; level: LessonLevel | null; createdAt: string; current: boolean }>;
+  /** O Estúdio (mapa mental, infográfico, checkpoints) já existe para a versão atual. */
+  hasStudio: boolean;
   suggestedLevel: { level: LessonLevel; reason: string };
   /** Leitura complementar de fontes públicas (Wikipédia), com link e licença CC BY-SA. */
   readings: Array<{ title: string; extract: string; url: string; source: 'wikipedia' }>;

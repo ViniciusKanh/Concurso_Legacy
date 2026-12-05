@@ -10,6 +10,7 @@ import { Drawer } from '@/components/ui/Overlay';
 import { PixelButton } from '@/components/ui/Button';
 import { LoadingState, useToast } from '@/components/ui/Feedback';
 import { Sidebar, SidebarNav } from './Sidebar';
+import { ContestSwitcher } from './ContestSwitcher';
 import { HeroHUD } from './HeroHUD';
 
 const COLLAPSE_KEY = 'cl.sidebar.collapsed';
@@ -90,6 +91,9 @@ export function AppShell() {
       </div>
 
       <Drawer open={drawer} onClose={() => setDrawer(false)} title="Menu do Reino">
+        <div className="mb-3">
+          <ContestSwitcher onSwitched={() => setDrawer(false)} />
+        </div>
         <SidebarNav onNavigate={() => setDrawer(false)} />
         <PixelButton
           variant="danger"

@@ -35,6 +35,7 @@ import {
 } from '../services/lab.js';
 import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
 import * as oracle from '../services/oracle.js';
+import * as courseReuse from '../services/course-reuse.js';
 import * as editaisSvc from '../services/editais.js';
 import { getJourney, getObservatory } from '../services/journey.js';
 import * as academia from '../services/academia.js';
@@ -728,6 +729,18 @@ route(
     return ok(ctx, await academia.structureSubject(db, user.id, paramId(params, 'id')));
   },
 );
+route(
+  'POST',
+  '/api/academia/subjects/:id/reuse',
+  { auth: true },
+  async ({ ctx, db, session, params, body }) => {
+    const user = requireUser(session);
+    const { sourceSubjectId } = parse(zod.object({ sourceSubjectId: idSchema }), body);
+    await consumeRateLimit(db, `reuse:${user.id}`, 30, 3600);
+    await courseReuse.reuseCourse(db, user.id, paramId(params, 'id'), sourceSubjectId);
+    return ok(ctx, await academia.getSubjectCourse(db, user.id, paramId(params, 'id')));
+  },
+);
 route('GET', '/api/lessons/:id', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await academia.getLesson(db, requireUser(session).id, paramId(params, 'id'))),
 );
@@ -737,6 +750,22 @@ route('POST', '/api/lessons/:id/generate', { auth: true }, async ({ ctx, db, ses
   await aiQuota(db, user.id, 'professor', 80);
   return ok(ctx, await academia.generateLesson(db, user.id, paramId(params, 'id'), fetch, level));
 });
+route('POST', '/api/lessons/:id/studio', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  await aiQuota(db, user.id, 'estudio', 80);
+  return ok(ctx, await academia.generateStudio(db, user.id, paramId(params, 'id')));
+});
+route(
+  'POST',
+  '/api/lessons/:id/versions/:version/restore',
+  { auth: true },
+  async ({ ctx, db, session, params }) => {
+    const user = requireUser(session);
+    const version = parse(zod.coerce.number().int().min(0).max(10_000), params.version);
+    await consumeRateLimit(db, `restore:${user.id}`, 60, 3600);
+    return ok(ctx, await academia.restoreLessonVersion(db, user.id, paramId(params, 'id'), version));
+  },
+);
 route('POST', '/api/lessons/:id/readings', { auth: true }, async ({ ctx, db, session, params }) => {
   const user = requireUser(session);
   await consumeRateLimit(db, `wiki:${user.id}`, 60, 86400);

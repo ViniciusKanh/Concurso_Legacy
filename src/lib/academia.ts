@@ -37,15 +37,37 @@ export const akeys = {
   result: (id: string) => ['result', id] as const,
 };
 
+/**
+ * Geração continua no servidor mesmo se o estudante sair da tela; ao voltar, enquanto houver algo "gerando",
+ * a tela consulta de novo a cada 5 s até o conteúdo salvo aparecer (sem nova chamada à IA).
+ */
+const POLL_MS = 5000;
 export const useAcademia = () =>
-  useQuery({ queryKey: akeys.academia, queryFn: () => api<AcademiaDto>('/api/academia') });
+  useQuery({
+    queryKey: akeys.academia,
+    queryFn: () => api<AcademiaDto>('/api/academia'),
+    refetchInterval: (q) => (q.state.data?.subjects.some((s) => s.status === 'generating') ? POLL_MS : false),
+  });
 export const useCourse = (id: string) =>
   useQuery({
     queryKey: akeys.course(id),
     queryFn: () => api<SubjectCourseDto>(`/api/academia/subjects/${id}`),
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (!d) return false;
+      const busy =
+        d.subject.status === 'generating' ||
+        d.modules.some((m) => m.lessons.some((l) => l.status === 'generating'));
+      return busy ? POLL_MS : false;
+    },
   });
 export const useLesson = (id: string) =>
-  useQuery({ queryKey: akeys.lesson(id), queryFn: () => api<LessonDto>(`/api/lessons/${id}`) });
+  useQuery({
+    queryKey: akeys.lesson(id),
+    queryFn: () => api<LessonDto>(`/api/lessons/${id}`),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'generating' || q.state.data?.quizStatus === 'generating' ? POLL_MS : false,
+  });
 export const useArena = () => useQuery({ queryKey: akeys.arena, queryFn: () => api<ArenaDto>('/api/arena') });
 export const useSimuladoSetup = () =>
   useQuery({ queryKey: akeys.simulados, queryFn: () => api<SimuladoSetupDto>('/api/simulados') });

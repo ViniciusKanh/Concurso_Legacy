@@ -75,6 +75,7 @@ export function BoardTitle({
 }) {
   return (
     <header className="frame frame-gold-night relative mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 py-2">
+      <span className="theme-inv-only dossier-kicker w-full">Dossiê de estudos · arquivo do candidato</span>
       <span className="flex items-center gap-3">
         <PixelIcon name={icon} size={44} />
         <h1 className="font-display text-3xl font-bold text-gold text-shadow-pixel sm:text-[2.3rem] sm:leading-none">

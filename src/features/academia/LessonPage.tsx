@@ -1,4 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  Checkpoint,
+  Connections,
+  Feynman,
+  FlashcardDeck,
+  Hook,
+  Infographic,
+  LessonMindMap,
+  Mnemonics,
+} from './studio';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AttemptDto, LessonDto, OracleSendResultDto, RewardDto, VideoDto } from '@shared/api';
@@ -46,13 +56,24 @@ const STEP_TAB: Record<LessonStep, string> = {
   avaliacao: 'questoes',
 };
 
-function Section({ n, heading, body }: { n: number; heading: string; body: string }) {
+function Section({
+  n,
+  heading,
+  body,
+  checkpoint,
+}: {
+  n: number;
+  heading: string;
+  body: string;
+  checkpoint?: { question: string; answer: string } | null;
+}) {
   return (
     <article className="mb-4">
       <h3 className="mb-1 font-display text-2xl font-bold text-ruby-dark">
         {n}. {heading}
       </h3>
       <SafeMarkdown text={body} />
+      {checkpoint ? <Checkpoint n={n} question={checkpoint.question} answer={checkpoint.answer} /> : null}
     </article>
   );
 }
@@ -82,26 +103,6 @@ function Diagram({ d }: { d: NonNullable<LessonContent['diagram']> }) {
       </ul>
       <div className="h-3 border-2 border-outline bg-parchment-3" aria-hidden="true" />
     </figure>
-  );
-}
-
-function Flashcard({ front, back }: { front: string; back: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={() => setOpen((o) => !o)}
-      aria-pressed={open}
-      className={cn(
-        'flex min-h-[120px] flex-col justify-center border-[3px] border-outline p-3 text-left',
-        open ? 'bg-emerald/30' : 'bg-paper-soft hover:bg-gold/20',
-      )}
-    >
-      <span className="mb-1 font-display text-xs font-bold text-ink-soft">
-        {open ? 'Resposta' : 'Pergunta'} · toque para virar
-      </span>
-      <span className="font-semibold">{open ? back : front}</span>
-    </button>
   );
 }
 
@@ -310,6 +311,22 @@ export function LessonPage() {
     success: (l) => (l.videos.length ? null : 'Nenhuma videoaula adequada encontrada para este tema.'),
     onDone: setLesson,
   });
+  const studio = useAction(() => api<LessonDto>(`/api/lessons/${lessonId}/studio`, { method: 'POST' }), {
+    success: () => 'Estúdio pronto e salvo nesta aula!',
+    onDone: setLesson,
+  });
+  const [restoreAsk, setRestoreAsk] = useState<number | null>(null);
+  const restore = useAction(
+    (v: number) => api<LessonDto>(`/api/lessons/${lessonId}/versions/${v}/restore`, { method: 'POST' }),
+    {
+      success: (o) => `Versão ${o.version} restaurada.`,
+      onDone: (o) => {
+        setRestoreAsk(null);
+        setLesson(o);
+      },
+      onFail: () => setRestoreAsk(null),
+    },
+  );
   const step = useAction(
     (s: LessonStep) =>
       api<LessonDto & { reward: RewardDto }>(`/api/lessons/${lessonId}/steps`, { body: { step: s } }),
@@ -549,11 +566,11 @@ export function LessonPage() {
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
         {sidebar}
         <div className="flex min-w-0 flex-col gap-3">
-          <header className="frame frame-gold-night flex items-center gap-3">
+          <header className="frame frame-gold-night flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-outline bg-violet-dark shadow-[inset_0_0_0_2px_var(--color-gold)]">
               <PixelIcon name="scales" size={32} />
             </span>
-            <h1 className="min-w-0 flex-1 font-display text-xl leading-tight font-bold text-gold text-shadow-pixel sm:text-2xl">
+            <h1 className="min-w-[12rem] flex-1 font-display text-xl leading-tight font-bold text-gold text-shadow-pixel sm:text-2xl">
               Aula {lessonNumber(l)} — {l.title}
             </h1>
             {l.level ? (
@@ -596,13 +613,20 @@ export function LessonPage() {
                           ))}
                         </ul>
                       </div>
+                      {c.hook ? <Hook text={c.hook} /> : null}
                       {c.context ? (
                         <div className="mb-3">
                           <SafeMarkdown text={c.context} />
                         </div>
                       ) : null}
                       {c.sections.slice(0, 1).map((s) => (
-                        <Section key={s.heading} n={1} heading={s.heading} body={s.body} />
+                        <Section
+                          key={s.heading}
+                          n={1}
+                          heading={s.heading}
+                          body={s.body}
+                          checkpoint={s.checkpoint}
+                        />
                       ))}
                       {c.definition ? (
                         <aside className="mb-4 flex gap-3 border-2 border-gold-dark bg-[#fff5d8] p-3">
@@ -638,7 +662,13 @@ export function LessonPage() {
                         </div>
                       ) : null}
                       {c.sections.slice(1).map((s, i) => (
-                        <Section key={s.heading} n={i + 2} heading={s.heading} body={s.body} />
+                        <Section
+                          key={s.heading}
+                          n={i + 2}
+                          heading={s.heading}
+                          body={s.body}
+                          checkpoint={s.checkpoint}
+                        />
                       ))}
                       {c.comparison && c.comparison.rows.length ? (
                         <div className="mb-4 overflow-x-auto">
@@ -803,19 +833,45 @@ export function LessonPage() {
                   ),
                 },
                 {
-                  id: 'flashcards',
-                  label: 'Flashcards',
-                  icon: 'cycle',
+                  id: 'estudio',
+                  label: 'Estúdio',
+                  icon: 'wizard',
                   content: (
-                    <div className="mt-2">
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {c.flashcards.map((f) => (
-                          <Flashcard key={f.front} front={f.front} back={f.back} />
-                        ))}
-                      </div>
-                      <PixelLinkButton to="/app/revisoes" variant="secondary" icon="cycle" className="mt-3">
-                        Revisar com repetição espaçada ({l.flashcards})
-                      </PixelLinkButton>
+                    <div className="mt-2 flex flex-col gap-4" data-testid="estudio">
+                      {!l.hasStudio ? (
+                        studio.isPending ? (
+                          <AiWorking
+                            title="O Professor está montando o Estúdio desta aula"
+                            detail="Mapa mental, infográfico, checkpoints, Feynman e mnemônicos a partir do texto salvo."
+                          />
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-3 border-2 border-dashed border-violet-dark bg-violet/10 p-3">
+                            <PixelIcon name="wizard" size={36} />
+                            <p className="min-w-[200px] flex-1 text-sm">
+                              Esta aula foi escrita antes do Estúdio. Gere o mapa mental, o infográfico e os
+                              checkpoints a partir do texto já salvo — bem mais barato que reescrever a aula,
+                              e fica guardado.
+                            </p>
+                            <PixelButton variant="ai" icon="wizard" onClick={() => studio.mutate(undefined)}>
+                              Montar Estúdio
+                            </PixelButton>
+                          </div>
+                        )
+                      ) : null}
+                      {c.infographic ? <Infographic g={c.infographic} /> : null}
+                      {c.mindMap ? <LessonMindMap m={c.mindMap} /> : null}
+                      <section>
+                        <p className="mb-1 flex items-center gap-2 font-display text-lg font-bold">
+                          <PixelIcon name="cycle" size={20} /> Flashcards da aula
+                        </p>
+                        <FlashcardDeck cards={c.flashcards} />
+                        <PixelLinkButton to="/app/revisoes" variant="secondary" icon="cycle" className="mt-2">
+                          Revisar com repetição espaçada ({l.flashcards})
+                        </PixelLinkButton>
+                      </section>
+                      {c.feynman ? <Feynman f={c.feynman} /> : null}
+                      {c.mnemonics?.length ? <Mnemonics items={c.mnemonics} /> : null}
+                      {c.connections?.length ? <Connections items={c.connections} /> : null}
                     </div>
                   ),
                 },
@@ -899,6 +955,36 @@ export function LessonPage() {
               }}
             />
           </section>
+          {l.versions.length ? (
+            <section className="frame frame-sm frame-parchment" aria-labelledby="versoes-titulo">
+              <p id="versoes-titulo" className="flex items-center gap-2 font-display font-bold">
+                <PixelIcon name="bookmark" size={20} /> Versões salvas
+              </p>
+              <p className="text-xs text-ink-soft">Toda aula gerada fica guardada. Restaurar não usa IA.</p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {l.versions.map((v) => (
+                  <li key={v.version} className="flex items-center justify-between gap-2 text-sm">
+                    <span>
+                      v{v.version} · {v.level ? LEVEL_LABEL[v.level] : 'nível padrão'} ·{' '}
+                      {new Date(v.createdAt).toLocaleDateString('pt-BR')}
+                    </span>
+                    {v.current ? (
+                      <span className="text-xs font-bold text-emerald-dark">em uso</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="min-h-[32px] border-2 border-outline bg-paper-soft px-2 text-xs font-semibold"
+                        disabled={restore.isPending || generate.isPending}
+                        onClick={() => setRestoreAsk(v.version)}
+                      >
+                        Restaurar
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <OracleMini l={l} />
         </aside>
       </div>
@@ -984,6 +1070,21 @@ export function LessonPage() {
         etapa para ir até ela; “Próxima Etapa” registra seu progresso (+XP).
       </p>
       <ConfirmDialog
+        open={restoreAsk !== null}
+        title={`Restaurar a versão ${restoreAsk ?? ''}?`}
+        confirmLabel="Restaurar"
+        variant="primary"
+        loading={restore.isPending}
+        onCancel={() => setRestoreAsk(null)}
+        onConfirm={() => restoreAsk !== null && restore.mutate(restoreAsk)}
+        description={
+          <p>
+            O conteúdo volta para a versão escolhida. A versão atual continua salva e pode ser restaurada
+            depois. Seu progresso nas etapas é mantido.
+          </p>
+        }
+      />
+      <ConfirmDialog
         open={!!confirmLevel}
         onCancel={() => {
           setConfirmLevel(null);
@@ -999,8 +1100,9 @@ export function LessonPage() {
         confirmLabel="Reescrever aula"
         description={
           <p>
-            O Professor escreve uma nova versão desta aula no nível escolhido (leva de 30 s a 2 min). Seu
-            progresso nas etapas é mantido; os flashcards ainda não revisados são substituídos.
+            O Professor escreve uma nova versão desta aula no nível escolhido (leva de 30 s a 2 min). A versão
+            atual fica salva em “Versões salvas” e pode ser restaurada sem custo. Seu progresso nas etapas é
+            mantido.
           </p>
         }
       />

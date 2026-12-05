@@ -49,8 +49,9 @@ export function RealmBanner({
       ) : null}
       <div className="relative flex flex-col items-center gap-3 px-3 py-3 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col items-center text-center lg:pl-[16%]">
+          <span className="theme-inv-only dossier-kicker">Dossiê de estudos · arquivo do candidato</span>
           <div
-            className="inline-flex items-center gap-3 border-[3px] border-gold bg-purple-deep px-6 py-1.5 shadow-[0_3px_0_var(--color-outline),inset_0_-4px_0_rgb(0_0_0_/_0.25)]"
+            className="banner-ribbon inline-flex items-center gap-3 border-[3px] border-gold bg-purple-deep px-6 py-1.5 shadow-[0_3px_0_var(--color-outline),inset_0_-4px_0_rgb(0_0_0_/_0.25)]"
             style={{
               clipPath:
                 'polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%)',
@@ -76,7 +77,7 @@ export function ActiveContestCard({ compact }: { compact?: boolean }) {
   return (
     <Link
       to="/app/concursos"
-      className="relative flex min-w-[260px] items-center gap-3 border-[3px] border-gold-dark bg-parchment py-2 pr-12 pl-3 text-ink shadow-[3px_3px_0_var(--color-outline)] hover:brightness-105"
+      className="contest-card relative flex min-w-[260px] items-center gap-3 border-[3px] border-gold-dark bg-parchment py-2 pr-12 pl-3 text-ink shadow-[3px_3px_0_var(--color-outline)] hover:brightness-105"
     >
       <PixelIcon name="target" size={compact ? 30 : 38} />
       <span className="min-w-0">
@@ -88,7 +89,7 @@ export function ActiveContestCard({ compact }: { compact?: boolean }) {
       </span>
       <span
         aria-hidden="true"
-        className="absolute top-0 right-2 flex h-16 w-9 items-start justify-center bg-gold pt-1.5"
+        className="contest-ribbon absolute top-0 right-2 flex h-16 w-9 items-start justify-center bg-gold pt-1.5"
         style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)' }}
       >
         <PixelIcon name="crown" size={22} />
@@ -111,9 +112,9 @@ export function RealmTabs<T extends string>({
 }) {
   const cls = (on: boolean) =>
     cn(
-      'flex min-h-[48px] items-center justify-center gap-2 border-[3px] border-outline px-3 font-display text-base font-bold sm:text-lg',
+      'realm-tab flex min-h-[48px] items-center justify-center gap-2 border-[3px] border-outline px-3 font-display text-base font-bold sm:text-lg',
       on
-        ? 'bg-gold text-ink shadow-[inset_0_-4px_0_var(--color-gold-dark)]'
+        ? 'realm-tab-on bg-gold text-ink shadow-[inset_0_-4px_0_var(--color-gold-dark)]'
         : 'bg-surface-2 text-parchment shadow-[inset_0_0_0_2px_var(--color-gold-dark)] hover:bg-surface-3',
     );
   return (

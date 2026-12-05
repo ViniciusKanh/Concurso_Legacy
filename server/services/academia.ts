@@ -4,7 +4,7 @@
  * Cada geração é uma etapa idempotente, reservada atomicamente e retomável (estado persistido).
  */
 import { resolveYouTubeKey } from './ai-access.js';
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
   attemptAnswers,
@@ -16,6 +16,7 @@ import {
   lessonProgress,
   lessons,
   lessonReadings,
+  lessonVersions,
   lessonVideos,
   pastQuestions,
   positions,
@@ -29,8 +30,11 @@ import { newId, nowIso } from '../security/crypto.js';
 import {
   buildExaminadorPrompt,
   buildPedagogoPrompt,
+  buildEstudioPrompt,
   buildProfessorPrompt,
+  ESTUDIO_PROMPT_VERSION,
   EXAMINADOR_PROMPT_VERSION,
+  parseEstudio,
   parseLessonContent,
   parseQuiz,
   parseStructure,
@@ -67,6 +71,8 @@ import type {
   SubjectCourseDto,
   VideoDto,
 } from '../../shared/api.js';
+
+import { reuseCandidates } from './course-reuse.js';
 
 const STALE_MS = 6 * 60 * 1000;
 export const QUIZ_SIZE = 10;
@@ -277,6 +283,14 @@ export async function getAcademia(db: Db, userId: string): Promise<AcademiaDto> 
     .where(eq(syllabusSubjects.positionId, pos.id))
     .orderBy(asc(syllabusSubjects.sortOrder));
   const stats = await subjectStats(db, userId, subjects);
+  // Disciplinas sem curso: oferece reaproveitar o curso equivalente de outro concurso (sem IA).
+  const reuse = await reuseCandidates(
+    db,
+    userId,
+    pos.id,
+    stats.filter((s) => s.status === 'none').map((s) => ({ id: s.id, name: s.name })),
+  );
+  for (const s of stats) s.reuse = reuse.get(s.id) ?? null;
   const ids = subjects.map((s) => s.id);
   const ls = ids.length
     ? await db
@@ -723,6 +737,17 @@ export async function getLesson(db: Db, userId: string, lessonId: string): Promi
   const quizStale =
     l.quizStatus === 'generating' && l.quizStartedAt && Date.now() - Date.parse(l.quizStartedAt) > STALE_MS;
   const content = l.contentJson ? lessonContentSchema.safeParse(JSON.parse(l.contentJson)) : null;
+  const versions = (
+    await db
+      .select({
+        version: lessonVersions.version,
+        level: lessonVersions.level,
+        createdAt: lessonVersions.createdAt,
+      })
+      .from(lessonVersions)
+      .where(eq(lessonVersions.lessonId, lessonId))
+      .orderBy(desc(lessonVersions.version))
+  ).map((v) => ({ ...v, current: v.version === l.version }));
   const pos = await db
     .select({ agency: contests.agency, name: positions.name, board: contests.boardName })
     .from(positions)
@@ -749,6 +774,8 @@ export async function getLesson(db: Db, userId: string, lessonId: string): Promi
     status: stale ? 'failed' : l.status,
     error: stale ? 'A geração foi interrompida. Tente novamente.' : l.error,
     content: content?.success ? content.data : null,
+    versions,
+    hasStudio: !!(content?.success && (content.data.mindMap || content.data.infographic)),
     version: l.version,
     level: l.level,
     suggestedLevel: await suggestLevel(db, userId, l.subjectId).then((x) => ({
@@ -865,7 +892,7 @@ export async function generateLesson(
             }),
           },
         ],
-        maxOutputTokens: 32_768,
+        maxOutputTokens: 49_152,
         temperature: 0.4,
         json: true,
       },
@@ -899,20 +926,43 @@ export async function generateLesson(
           updatedAt: nowIso(),
         })
         .where(eq(lessons.id, lessonId));
-      // Cartões ainda não revisados são substituídos; os já revisados permanecem (histórico de memória).
-      await tx.delete(flashcards).where(and(eq(flashcards.lessonId, lessonId), eq(flashcards.reps, 0)));
-      if (content.flashcards.length)
-        await tx.insert(flashcards).values(
-          content.flashcards.map((f) => ({
+      // Histórico: a versão anterior (se ainda não registrada) e a nova ficam salvas para sempre.
+      if (l.contentJson)
+        await tx
+          .insert(lessonVersions)
+          .values({
             id: newId(),
-            userId,
             lessonId,
-            subjectId: l.subjectId,
-            front: f.front,
-            back: f.back,
-            dueOn: today,
-          })),
-        );
+            ownerId: userId,
+            version: l.version,
+            level: l.level,
+            contentJson: l.contentJson,
+            model: l.model,
+            promptVersion: l.promptVersion,
+          })
+          .onConflictDoNothing();
+      await tx
+        .insert(lessonVersions)
+        .values({
+          id: newId(),
+          lessonId,
+          ownerId: userId,
+          version: l.version + 1,
+          level,
+          contentJson: JSON.stringify(content),
+          model: r.model,
+          promptVersion: PROFESSOR_PROMPT_VERSION,
+        })
+        .onConflictDoUpdate({
+          target: [lessonVersions.lessonId, lessonVersions.version],
+          set: {
+            contentJson: JSON.stringify(content),
+            level,
+            model: r.model,
+            promptVersion: PROFESSOR_PROMPT_VERSION,
+          },
+        });
+      await replaceNewFlashcards(tx, userId, lessonId, l.subjectId, content, today);
     });
     await audit(db, {
       actorId: userId,
@@ -930,6 +980,160 @@ export async function generateLesson(
       })
       .where(eq(lessons.id, lessonId));
   }
+  return getLesson(db, userId, lessonId);
+}
+
+/** Cartões ainda não revisados são substituídos; os já revisados permanecem (histórico de memória). */
+async function replaceNewFlashcards(
+  tx: Db | Tx,
+  userId: string,
+  lessonId: string,
+  subjectId: string,
+  content: LessonContent,
+  today: string,
+) {
+  await tx.delete(flashcards).where(and(eq(flashcards.lessonId, lessonId), eq(flashcards.reps, 0)));
+  if (content.flashcards.length)
+    await tx.insert(flashcards).values(
+      content.flashcards.map((f) => ({
+        id: newId(),
+        userId,
+        lessonId,
+        subjectId,
+        front: f.front,
+        back: f.back,
+        dueOn: today,
+      })),
+    );
+}
+
+/** Restaura uma versão salva da aula (sem IA). A versão atual continua no histórico. */
+export async function restoreLessonVersion(
+  db: Db,
+  userId: string,
+  lessonId: string,
+  version: number,
+): Promise<LessonDto> {
+  const l = await ownedLesson(db, userId, lessonId);
+  if (l.status === 'generating')
+    throw new HttpError(409, 'already_processing', 'Aguarde a geração terminar.');
+  const v = (
+    await db
+      .select()
+      .from(lessonVersions)
+      .where(and(eq(lessonVersions.lessonId, lessonId), eq(lessonVersions.version, version)))
+      .limit(1)
+  )[0];
+  if (!v) throw notFound('Versão não encontrada.');
+  const parsed = lessonContentSchema.safeParse(JSON.parse(v.contentJson));
+  if (!parsed.success) throw new HttpError(422, 'invalid_version', 'Esta versão não pôde ser lida.');
+  const today = todayInTimezone((await getProfile(db, userId)).timezone);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(lessons)
+      .set({
+        status: 'ready',
+        contentJson: v.contentJson,
+        level: v.level,
+        version: v.version,
+        model: v.model,
+        promptVersion: v.promptVersion,
+        error: null,
+        updatedAt: nowIso(),
+      })
+      .where(eq(lessons.id, lessonId));
+    await replaceNewFlashcards(tx, userId, lessonId, l.subjectId, parsed.data, today);
+  });
+  await audit(db, {
+    actorId: userId,
+    action: 'lesson.version_restored',
+    resourceType: 'lesson',
+    resourceId: lessonId,
+  });
+  return getLesson(db, userId, lessonId);
+}
+
+/**
+ * Estúdio para aulas já escritas: mapa mental, infográfico, checkpoints, Feynman, mnemônicos e conexões,
+ * gerados a partir do texto salvo (muito mais barato do que reescrever). Se já existir, nada é gerado.
+ */
+export async function generateStudio(
+  db: Db,
+  userId: string,
+  lessonId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LessonDto> {
+  const l = await ownedLesson(db, userId, lessonId);
+  if (l.status !== 'ready' || !l.contentJson)
+    throw new HttpError(409, 'lesson_not_ready', 'Gere a aula antes de montar o Estúdio.');
+  const cur = lessonContentSchema.parse(JSON.parse(l.contentJson));
+  if (cur.mindMap && cur.infographic) return getLesson(db, userId, lessonId);
+  const { ctx } = await ownedSubject(db, userId, l.subjectId);
+  const r = await runGemini(
+    db,
+    userId,
+    'professor',
+    {
+      turns: [{ role: 'user', text: buildEstudioPrompt(ctx, { title: l.title, content: cur }) }],
+      maxOutputTokens: 12_288,
+      temperature: 0.3,
+      json: true,
+    },
+    fetchImpl,
+  );
+  let st;
+  try {
+    st = parseEstudio(r.text);
+  } catch (e) {
+    throw new HttpError(502, 'ai_invalid', (e as Error).message);
+  }
+  const merged: LessonContent = {
+    ...cur,
+    hook: cur.hook || st.hook,
+    mnemonics: cur.mnemonics?.length ? cur.mnemonics : st.mnemonics,
+    feynman: cur.feynman ?? st.feynman,
+    connections: cur.connections?.length ? cur.connections : st.connections,
+    mindMap: cur.mindMap ?? st.mindMap,
+    infographic: cur.infographic ?? st.infographic,
+    sections: cur.sections.map((sec, i) => {
+      const cp = st.checkpoints.find((c) => c.section === i + 1);
+      return sec.checkpoint || !cp
+        ? sec
+        : { ...sec, checkpoint: { question: cp.question, answer: cp.answer } };
+    }),
+  };
+  // Concorrência: só grava se a aula não mudou de versão enquanto o Estúdio era gerado.
+  const json = JSON.stringify(merged);
+  await db.transaction(async (tx) => {
+    const upd = await tx
+      .update(lessons)
+      .set({ contentJson: json, updatedAt: nowIso() })
+      .where(and(eq(lessons.id, lessonId), eq(lessons.version, l.version)))
+      .returning({ id: lessons.id });
+    if (!upd.length) return;
+    await tx
+      .insert(lessonVersions)
+      .values({
+        id: newId(),
+        lessonId,
+        ownerId: userId,
+        version: l.version,
+        level: l.level,
+        contentJson: json,
+        model: l.model,
+        promptVersion: `${l.promptVersion ?? ''}+${ESTUDIO_PROMPT_VERSION}`.slice(0, 80),
+      })
+      .onConflictDoUpdate({
+        target: [lessonVersions.lessonId, lessonVersions.version],
+        set: { contentJson: json },
+      });
+  });
+  await audit(db, {
+    actorId: userId,
+    action: 'lesson.studio_generated',
+    resourceType: 'lesson',
+    resourceId: lessonId,
+  });
   return getLesson(db, userId, lessonId);
 }
 

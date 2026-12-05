@@ -7,7 +7,7 @@
 Plataforma web **gratuita** e gamificada de preparação para concursos públicos brasileiros, com visual de **RPG medieval de 16 bits**.
 Você envia o edital — a IA monta o curso, as aulas, as questões, os simulados e o plano de estudos, e o seu herói evolui com estudo real.
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-E9B95E?style=flat-square)
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.8.0-E9B95E?style=flat-square)
 ![Vite](https://img.shields.io/badge/Vite-8-75A9DF?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-75A9DF?style=flat-square)
 ![Turso](https://img.shields.io/badge/Turso-libSQL-65B987?style=flat-square)
@@ -142,6 +142,11 @@ Todas as imagens são geradas por `npm run docs:capture` com **dados fictícios*
 - **Pedagogo** estrutura cada disciplina em módulos e aulas cobrindo **todos** os tópicos do edital (o sistema confere a cobertura).
 - **Professor** escreve a aula no seu **nível** (Básico, Intermediário, Avançado — sugerido pelo seu acerto): teoria, definições, exemplos e contraexemplos, comparações, exercícios guiados, erros frequentes, resumo, flashcards e referências.
 - **Curador** busca videoaulas reais no YouTube; **leitura complementar** da Wikipédia (CC BY-SA). A aula funciona sem vídeo.
+- **Aulas com técnicas de aprendizagem:** desafio inicial, checkpoint de recuperação ao fim de cada seção, exemplos resolvidos, técnica Feynman, mnemônicos e conexões entre assuntos.
+- **Estúdio da aula:** infográfico, mapa mental, baralho de flashcards, Feynman e mnemônicos. Aulas antigas ganham o Estúdio a partir do texto já salvo, sem reescrever.
+- **Estúdio do curso e do concurso:** infográfico e mapa mental montados com os dados reais (módulos, aulas, tópicos, pesos e progresso), sem IA.
+- **Nada se perde:** toda aula gerada fica em **Versões salvas** e pode ser restaurada sem custo; se você sair durante a geração, ela continua no servidor e a tela se atualiza ao voltar.
+- **Vários concursos:** escolha o **concurso em estudo** no menu lateral; disciplinas em comum (ex.: Português) podem **reaproveitar** o curso de outro concurso sem gastar tokens.
 - Botão **Reportar erro** em toda aula.
 
 </details>
@@ -225,7 +230,7 @@ server/
   services/     regras de negócio (acesso à IA, planos, relatos, monitoramento, retenção…)
 shared/         contratos Zod, tipos da API e regras de domínio (usados no cliente e no servidor)
 src/            app (rotas), components (ui, layout, pixel), features (uma pasta por área), lib, styles, assets
-drizzle/        migrações SQL versionadas (0000 → 0009)
+drizzle/        migrações SQL versionadas (0000 → 0011)
 tests/          unit · integration (banco real) · e2e · flows (fluxos críticos + axe) · docs (capturas)
 docs/           decisões, entregas, mídia, protótipos
 scripts/        setup, migração, admin, backup/restauração, capturas, diagnóstico
@@ -300,6 +305,8 @@ O estudante cria a chave em [aistudio.google.com/apikey](https://aistudio.google
 | `0007`        | Academia, Arena, Revisões e gamificação                                                                       |
 | `0008`        | Provas anteriores, níveis de aula, leituras                                                                   |
 | `0009`        | **Público:** idade, chaves por usuário, relatos, plano versionado, monitoramento, questões oficiais, retenção |
+| `0010`        | Central de Atendimento (chamados, mensagens, Base de Conhecimento)                                            |
+| `0011`        | Versões das aulas (`lesson_versions`), com backfill das aulas já escritas                                     |
 
 **Sempre aplique a migração antes do push** (o deploy não migra sozinho):
 
@@ -394,15 +401,16 @@ Nunca versione `.env` nem `.env.vercel`. Não cadastre `AUTH_DEV_EMAIL_LOG` nem 
 
 ## Histórico de versões e documentação
 
-| Versão  | Entrega                                                                                                                                                                                                                                                           |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1     | Fundação do Reino — autenticação, perfil, layout, Turso, Oráculo, Arquivo Real                                                                                                                                                                                    |
-| 0.2     | Academia do Reino — cursos, aulas, Arena, simulados, revisões, gamificação                                                                                                                                                                                        |
-| 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                           |
-| 0.4     | Pronto para o público — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe |
-| 0.5     | Central de Atendimento e Central de Operações (chamados, SLA, CSAT, Base de Conhecimento), missões semanais/especiais e baú, novos Meu Dia, Atlas, Arquivo Real e Central da Jornada                                                                              |
-| 0.6     | Redesign do Reino (UI Kit) — novos Planejador, Academia, Forja e Biblioteca (videoteca com aula selecionada, resumos, referências e baralhos de flashcards), tokens de cor e componentes do kit                                                                   |
-| **0.7** | **Dois temas de aparência** — Reino Legacy e Investigação Clássica, seção Configurações › Aparência (contraste, densidade, fonte, tamanho, texturas, animações, movimento), salvos na conta, atalho no HUD                                                        |
+| Versão  | Entrega                                                                                                                                                                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.1     | Fundação do Reino — autenticação, perfil, layout, Turso, Oráculo, Arquivo Real                                                                                                                                                                                                 |
+| 0.2     | Academia do Reino — cursos, aulas, Arena, simulados, revisões, gamificação                                                                                                                                                                                                     |
+| 0.3     | Mapa de Incidência, provas anteriores, aulas por nível, modelos por papel, nova Central                                                                                                                                                                                        |
+| 0.4     | Pronto para o público — chave Gemini por estudante, Gmail, idade 18+, painel de uso da IA, manutenção, LGPD completa, Reportar erro + Revisor, plano versionado e adaptativo, questões oficiais, monitoramento, retenção, backup, status, FAQ, CAPTCHA, E2E + axe              |
+| 0.5     | Central de Atendimento e Central de Operações (chamados, SLA, CSAT, Base de Conhecimento), missões semanais/especiais e baú, novos Meu Dia, Atlas, Arquivo Real e Central da Jornada                                                                                           |
+| 0.6     | Redesign do Reino (UI Kit) — novos Planejador, Academia, Forja e Biblioteca (videoteca com aula selecionada, resumos, referências e baralhos de flashcards), tokens de cor e componentes do kit                                                                                |
+| 0.7     | Dois temas de aparência — Reino Legacy e Investigação Clássica, seção Configurações › Aparência (contraste, densidade, fonte, tamanho, texturas, animações, movimento), salvos na conta, atalho no HUD                                                                         |
+| **0.8** | **Vários concursos e Estúdio** — seletor do concurso em estudo, reaproveitamento de disciplinas em comum, aulas com técnicas de aprendizagem, Estúdio da aula/curso/concurso (mapa mental, infográfico, flashcards), versões salvas, tema Investigação com elementos de dossiê |
 
 - Relatórios de entrega: [`docs/entregas/`](docs/entregas/)
 - Registro de decisões: [`docs/00_DECISOES.md`](docs/00_DECISOES.md)

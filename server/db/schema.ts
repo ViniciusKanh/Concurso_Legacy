@@ -481,6 +481,30 @@ export const lessons = sqliteTable(
   ],
 );
 
+/**
+ * Histórico de versões do conteúdo de cada aula (D023). Toda geração do Professor é guardada aqui: reescrever
+ * em outro nível nunca descarta a versão anterior, e o estudante pode restaurá-la sem gastar tokens.
+ */
+export const lessonVersions = sqliteTable(
+  'lesson_versions',
+  {
+    id: text('id').primaryKey(),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    level: text('level', { enum: ['basico', 'intermediario', 'avancado'] }),
+    contentJson: text('content_json').notNull(),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('lesson_versions_uq').on(t.lessonId, t.version)],
+);
+
 export const lessonProgress = sqliteTable(
   'lesson_progress',
   {

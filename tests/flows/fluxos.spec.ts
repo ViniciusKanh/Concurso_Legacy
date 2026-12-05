@@ -116,6 +116,18 @@ test('fluxo completo do estudante', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/aula/${lessonId}$`), { timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 1, name: /Aula 01/ })).toBeVisible({ timeout: 60_000 });
   await axe(page, 'aula');
+  // 4b) D023: checkpoint de recuperação e Estúdio (infográfico, mapa mental, flashcards, Feynman).
+  await page.getByRole('button', { name: 'Mostrar resposta' }).first().click();
+  await expect(page.getByRole('button', { name: 'Acertei' }).first()).toBeVisible();
+  await page.getByRole('tab', { name: /Estúdio/ }).click();
+  const estudio = page.getByTestId('estudio');
+  await expect(estudio.getByRole('figure', { name: /Infográfico/ })).toBeVisible();
+  await expect(estudio.getByRole('tree')).toBeVisible();
+  await estudio.getByRole('button', { name: /Pergunta · clique/ }).click();
+  await expect(estudio.getByText(/Resposta · clique/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Versões salvas' })).toContainText('em uso');
+  await axe(page, 'aula-estudio');
+  await page.getByRole('tab', { name: /Conteúdo/ }).click();
   await page.getByRole('button', { name: 'Reportar', exact: true }).click();
   await page.getByLabel('O que está errado?').fill('O exemplo do item 2 cita a lei antiga de licitações.');
   await page.getByRole('button', { name: 'Enviar relato' }).click();
@@ -183,6 +195,22 @@ test('fluxo completo do estudante', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await axe(page, path);
   }
+
+  // 7b2) D023: segundo concurso e seletor do concurso em estudo (troca e volta).
+  const second = await apiCall<{ positionId: string }>(page, 'POST', '/api/contests', {
+    agency: 'Tribunal de Contas do Estado',
+    positionName: 'Auditor',
+    makePrimary: false,
+  });
+  await page.goto('/app/academia');
+  const seletor = page.getByRole('complementary', { name: 'Menu lateral' }).getByLabel('Concurso em estudo');
+  const original = await seletor.inputValue();
+  await seletor.selectOption(second.positionId);
+  await expect(page.getByText(/Agora estudando para Tribunal de Contas do Estado/)).toBeVisible();
+  await expect(page.getByTestId('concurso-ativo').first()).toContainText('Tribunal de Contas do Estado');
+  await axe(page, 'academia-concurso-2');
+  await seletor.selectOption(original);
+  await expect(page.getByTestId('concurso-ativo').first()).not.toContainText('Tribunal de Contas do Estado');
 
   // 7c) Aparência (D022): prévia sem salvar, aplicar, persistir após recarregar, atalho do HUD.
   const html = page.locator('html');

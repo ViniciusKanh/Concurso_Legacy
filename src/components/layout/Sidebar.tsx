@@ -5,6 +5,7 @@ import { Logo } from '@/components/brand/Logo';
 import { useSession } from '@/lib/session';
 import bannersUrl from '@/assets/scenes/banners.png';
 import { ADMIN_ITEM, NAV, STAFF_GROUP } from './navigation';
+import { ContestSwitcher } from './ContestSwitcher';
 
 /** Menu temático (protótipos): grupos com filete dourado, itens separados, ativo em barra dourada. */
 export function SidebarNav({
@@ -102,6 +103,7 @@ export function Sidebar({
           <Logo variant="brasao" decorative className={collapsed ? 'w-12' : 'w-[132px]'} />
         </NavLink>
       </div>
+      <ContestSwitcher collapsed={collapsed} />
       <div className="side-panel min-h-0 flex-1 overflow-y-auto px-2 py-2.5 [scrollbar-width:thin]">
         <SidebarNav collapsed={collapsed} />
       </div>

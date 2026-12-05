@@ -395,3 +395,174 @@ html[data-textures='false'] .decor {
   opacity: 0.85;
   mix-blend-mode: multiply;
 }
+
+/* ===================== Investigação: elementos de dossiê (v0.8) =====================
+ * Clipes, pautas de papel, alfinetes, abas de pasta, etiquetas datilografadas e numeração de seções.
+ * Puramente decorativos (pseudo-elementos ou texto aria-hidden), nunca representam status de negócio.
+ */
+@scope ([data-theme='investigacao']) to ([data-theme='reino-legacy']) {
+  /* Rótulo datilografado acima dos títulos de página */
+  .dossier-kicker {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-family: var(--cl-font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--cl-accent);
+  }
+  /* Fita do título vira etiqueta de papel presa com fita adesiva */
+  .banner-ribbon {
+    position: relative;
+    clip-path: none !important;
+    background: linear-gradient(180deg, #f3e3c0, var(--cl-paper)) !important;
+    border: 1px solid var(--cl-paper-border) !important;
+    box-shadow:
+      0 2px 0 #0b1117,
+      0 8px 18px rgb(0 0 0 / 0.35) !important;
+    transform: rotate(-0.6deg);
+  }
+  .banner-ribbon h1 {
+    color: var(--cl-ink) !important;
+    text-shadow: none !important;
+  }
+  .banner-ribbon::before,
+  .banner-ribbon::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    width: 58px;
+    height: 18px;
+    background: rgb(236 222 190 / 0.72);
+    border: 1px solid rgb(120 95 60 / 0.25);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  }
+  .banner-ribbon::before {
+    left: 12px;
+    transform: rotate(-8deg);
+  }
+  .banner-ribbon::after {
+    right: 12px;
+    transform: rotate(7deg);
+  }
+
+  /* Abas da seção como abas de pasta-arquivo */
+  .realm-tab {
+    border-radius: 6px 6px 0 0;
+    border-width: 1px !important;
+    border-color: var(--cl-border) !important;
+    font-family: var(--cl-font-heading);
+    font-weight: 400;
+  }
+  .realm-tab-on {
+    background: linear-gradient(180deg, #f3e3c0, var(--cl-paper)) !important;
+    color: var(--cl-ink) !important;
+    box-shadow: inset 0 3px 0 var(--cl-stamp) !important;
+  }
+
+  /* Cartão do concurso ativo: etiqueta de pasta com selo vermelho */
+  .contest-card {
+    border-width: 1px !important;
+    border-color: var(--cl-paper-border) !important;
+    background: linear-gradient(180deg, #e9d3a5, #dcc28e) !important;
+    box-shadow:
+      0 2px 0 #0b1117,
+      0 6px 14px rgb(0 0 0 / 0.3) !important;
+  }
+  .contest-ribbon {
+    background: var(--cl-stamp) !important;
+  }
+  .contest-switcher {
+    background: linear-gradient(180deg, #24333d, #17222a) !important;
+  }
+
+  /* Folhas de dossiê: clipe metálico no canto (somente painéis grandes) */
+  .frame-parchment:not(.frame-sm) {
+    position: relative;
+  }
+  .frame-parchment:not(.frame-sm)::before {
+    content: '';
+    position: absolute;
+    top: -16px;
+    right: 10px;
+    width: 18px;
+    height: 46px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 46'%3E%3Cpath d='M5 40V9a4 4 0 0 1 8 0v26a2.5 2.5 0 0 1-5 0V12' fill='none' stroke='%239aa3a8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M5 40V9a4 4 0 0 1 8 0v26' fill='none' stroke='%23e4e9ec' stroke-width='0.8' stroke-linecap='round' opacity='.8'/%3E%3C/svg%3E")
+      no-repeat center / contain;
+    filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.35));
+  }
+  /* Papel pautado com margem vermelha (só com texturas ativadas) */
+  :scope[data-textures='true'] .frame-parchment:not(.frame-sm) {
+    background-image:
+      linear-gradient(90deg, transparent 22px, rgb(133 45 50 / 0.28) 22px 23px, transparent 23px),
+      repeating-linear-gradient(180deg, transparent 0 27px, rgb(80 110 140 / 0.1) 27px 28px),
+      radial-gradient(ellipse at 15% 10%, rgb(255 250 235 / 0.55), transparent 55%);
+  }
+
+  /* Cartões em grade presos com alfinete, como num quadro de evidências */
+  li.frame-gold-night {
+    position: relative;
+  }
+  li.frame-gold-night::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle at 35% 35%, #e07a7d, var(--cl-stamp) 55%, #4a1518);
+    box-shadow: 0 2px 2px rgb(0 0 0 / 0.5);
+  }
+
+  /* Seções do menu numeradas como fichas de arquivo */
+  .side-panel nav {
+    counter-reset: dossie;
+  }
+  .side-heading {
+    font-family: var(--cl-font-mono);
+    letter-spacing: 0.14em;
+  }
+  .side-heading::before {
+    counter-increment: dossie;
+    content: counter(dossie, decimal-leading-zero);
+    width: auto;
+    height: auto;
+    background: none;
+    color: #e07a7d;
+  }
+  /* Barras de progresso sobre papel: trilho claro, como régua impressa */
+  .frame-parchment .pixel-bar,
+  .infographic .pixel-bar {
+    background: #d6c29a;
+    box-shadow:
+      0 0 0 1px #8a7350,
+      inset 0 1px 0 rgb(0 0 0 / 0.15);
+  }
+
+  /* Mesa: anel de café e luz da luminária no canto (sutil; some sem texturas) */
+  :scope[data-textures='true'] .wall-bg {
+    background-image:
+      radial-gradient(circle at 92% 88%, transparent 34px, rgb(120 80 40 / 0.1) 35px 38px, transparent 39px),
+      radial-gradient(ellipse at 85% -10%, rgb(240 190 110 / 0.14), transparent 45%),
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, #0f1820 0%, #101820 60%, #0c1319 100%);
+  }
+
+  /* Estúdio: mapa mental e infográfico com cara de ficha técnica */
+  .mindmap figcaption,
+  .infographic figcaption p:first-child {
+    font-family: var(--cl-font-heading);
+  }
+  .infographic figcaption {
+    background: linear-gradient(180deg, #1c2a33, #101820);
+    border-bottom: 3px double var(--cl-accent);
+  }
+  .checkpoint {
+    border-style: solid;
+    border-left-width: 6px;
+  }
+}

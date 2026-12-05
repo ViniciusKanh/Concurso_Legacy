@@ -384,6 +384,33 @@ await platform.updatePlatformSettings(db, userId, {
   'ai.globalDailyLimit': '3000',
   'ai.userDailyLimit': '150',
 });
+// Segundo concurso (D023): mesmo programa de demonstração, para o seletor de concurso e o reaproveitamento.
+const contest2 = await createContest(
+  db,
+  userId,
+  contestCreateSchema.parse({
+    agency: 'Tribunal Regional Eleitoral de São Paulo',
+    positionName: 'Analista Judiciário — Área Administrativa',
+    level: 'superior',
+    boardName: 'FCC',
+    examDate: '2027-09-12',
+    makePrimary: false,
+  }),
+);
+{
+  const up = await createUpload(db, userId, {
+    positionId: contest2.positionId,
+    fileName: 'edital-tre-sp-2027.pdf',
+    sizeBytes: pdf.byteLength,
+    sha256: sha,
+    isCurrent: true,
+  });
+  await putChunk(db, userId, up.id, 0, pdf);
+  await finalizeUpload(db, userId, up.id);
+  await extractEdital(db, userId, up.id, fakeEscriba);
+  await approveEdital(db, userId, up.id, { positionIndex: 0, applyToContest: false });
+}
+ids.contest2 = contest2.positionId;
 const { writeFileSync } = await import('node:fs');
 writeFileSync('.data/docs-ids.json', JSON.stringify(ids, null, 2));
 console.info('[docs-seed] dados de demonstração prontos em .data/docs.db');

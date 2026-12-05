@@ -3,6 +3,24 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-05',
+    kind: 'novo',
+    text: 'Seletor do concurso em estudo e reaproveitamento de disciplinas em comum',
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-05',
+    kind: 'novo',
+    text: 'Estúdio: mapa mental, infográfico e flashcards por aula, curso e concurso',
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-05',
+    kind: 'atualizacao',
+    text: 'Aulas com checkpoints, Feynman e mnemônicos; versões salvas sem perder conteúdo',
+  },
+  {
     version: '0.7.0',
     date: '2026-12-04',
     kind: 'novo',

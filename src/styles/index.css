@@ -418,3 +418,10 @@
     transform: translateY(2px);
   }
 }
+
+/* Celular/tablet: a barra de navegação fixa no rodapé não pode esconder o elemento focado ou rolado até a vista. */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: 96px;
+  }
+}

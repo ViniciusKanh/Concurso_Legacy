@@ -44,7 +44,7 @@ test('cadastro → onboarding → Central → concurso → logout → login', as
   await page.getByLabel('Cargo pretendido').fill('Auditor Fiscal');
   await page.getByRole('button', { name: 'Salvar concurso' }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText('Secretaria da Fazenda')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Secretaria da Fazenda').first()).toBeVisible();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);

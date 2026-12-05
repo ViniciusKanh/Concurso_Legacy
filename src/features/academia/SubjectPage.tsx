@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CourseOverview } from './courseStudio';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { AttemptDto, ModuleDto, SubjectCourseDto } from '@shared/api';
 import { api, errorMessage } from '@/lib/api';
@@ -257,6 +258,12 @@ export function SubjectPage() {
                       )}
                     </ol>
                   ),
+                },
+                {
+                  id: 'estudio',
+                  label: 'Estúdio do curso',
+                  icon: 'wizard',
+                  content: <CourseOverview d={d} />,
                 },
                 {
                   id: 'programa',
