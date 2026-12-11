@@ -92,6 +92,13 @@
       "when": 1797012542270,
       "tag": "0012_salao_dos_mestres",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797014439816,
+      "tag": "0013_duelos_do_mestre",
+      "breakpoints": true
     }
   ]
 }

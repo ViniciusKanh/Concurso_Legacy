@@ -51,8 +51,20 @@ export function avatarPalette(a: AvatarConfig): Palette {
   return { ...FIXED, K, k, H: Hh, h, j, E: EYE_COLORS[a.eyes][1], A, P, p, T, S, s };
 }
 
+/** Quadro de caminhada: 0 = parado; 1 = perna esquerda erguida; 2 = perna direita erguida. */
+export type WalkFrame = 0 | 1 | 2;
+const LEG_TOP = 31;
+
+/** Ergue uma perna 1 px (colunas da metade esquerda ou direita, das linhas das pernas para baixo). */
+function liftLeg(grid: string[][], frame: WalkFrame) {
+  if (!frame) return;
+  const [c0, c1] = frame === 1 ? [0, W / 2] : [W / 2, W];
+  for (let r = LEG_TOP; r < H; r++)
+    for (let c = c0; c < c1; c++) grid[r]![c] = r + 1 < H ? grid[r + 1]![c]! : '.';
+}
+
 /** Compõe as camadas e aplica contorno automático de 1 pixel (estilo 16 bits). */
-export function composeAvatar(a: AvatarConfig): string[] {
+export function composeAvatar(a: AvatarConfig, frame: WalkFrame = 0): string[] {
   const grid: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'));
   for (const name of avatarLayers(a)) {
     const rows = layers[name] as string[];
@@ -60,6 +72,7 @@ export function composeAvatar(a: AvatarConfig): string[] {
       for (let c = 0; c < row.length; c++) if (row[c] !== '.') grid[r]![c] = row[c]!;
     });
   }
+  liftLeg(grid, frame);
   const out = grid.map((row) => row.slice());
   for (let r = 0; r < H; r++) {
     for (let c = 0; c < W; c++) {

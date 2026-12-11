@@ -10,6 +10,7 @@ import {
   profilePhotos,
   oracleConversations,
   tutorAssignments,
+  tutorDuels,
   tutors,
   oracleMessages,
   editais,
@@ -200,6 +201,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
       );
       await tx.delete(oracleConversations).where(eq(oracleConversations.userId, userId));
     }
+    await tx.delete(tutorDuels).where(eq(tutorDuels.ownerId, userId));
     await tx.delete(tutors).where(eq(tutors.ownerId, userId));
     await tx.delete(profilePhotos).where(eq(profilePhotos.userId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));

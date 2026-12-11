@@ -9,6 +9,7 @@ import {
   syllabusSubjects,
   syllabusTopics,
   tutorAssignments,
+  tutorDuels,
   tutors,
 } from '../../server/db/schema.js';
 import { setSetting } from '../../server/services/settings.js';
@@ -273,5 +274,106 @@ describe('Mestre novo sob pedido', () => {
     await expect(tutorsSvc.convokeTutors(db, userId, posB, fakeConvoke(), [mat])).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe('Duelo do Mestre, vínculo e Estúdio', () => {
+  function fakeDuel(calls: Array<{ system: string; user: string }> = []) {
+    return (async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        systemInstruction: { parts: Array<{ text: string }> };
+        contents: Array<{ parts: Array<{ text: string }> }>;
+      };
+      calls.push({ system: body.systemInstruction.parts[0]!.text, user: body.contents[0]!.parts[0]!.text });
+      const q = {
+        topic: 'Crase',
+        statement: 'Assinale a frase em que o acento indicativo de crase está correto.',
+        options: ['Vou à praia.', 'Vou à pé.', 'Refiro-me à ele.', 'Começou à chover.'],
+        correctIndex: 0,
+        explanation: 'Só "Vou à praia" tem preposição + artigo feminino; as demais não admitem artigo.',
+        provocation: 'Prepare-se, aprendiz!',
+      };
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(q) }] }, finishReason: 'STOP' }],
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 200, totalTokenCount: 300 },
+          modelVersion: 'modelo-a',
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+  }
+
+  async function oneTutor() {
+    await subject(posA, 'Língua Portuguesa', ['Crase', 'Ortografia'], 0);
+    const r = await tutorsSvc.convokeTutors(db, userId, posA, fakeConvoke());
+    return r.hall.tutors[0]!.id;
+  }
+
+  it('cria o duelo sem expor o gabarito, reaproveita o pendente e corrige uma única vez', async () => {
+    const tutorId = await oneTutor();
+    const calls: Array<{ system: string; user: string }> = [];
+    const duel = await tutorsSvc.startDuel(db, userId, tutorId, fakeDuel(calls));
+    expect(duel).not.toHaveProperty('correctIndex');
+    expect(duel).not.toHaveProperty('explanation');
+    expect(duel.options).toHaveLength(4);
+    expect(calls[0]!.user).toMatch(/Crase|Ortografia/);
+    // Pendente: nova chamada não gasta IA.
+    const again = await tutorsSvc.startDuel(db, userId, tutorId, fakeDuel(calls));
+    expect(again.id).toBe(duel.id);
+    expect(calls).toHaveLength(1);
+
+    const right = duel.options.indexOf('Vou à praia.');
+    const res = await client.call('POST', `/api/tutors/duels/${duel.id}/answer`, { choice: right });
+    expect(res.status).toBe(200);
+    expect(res.json.data.correct).toBe(true);
+    expect(res.json.data.reward.xp).toBe(15);
+    expect(res.json.data.bond.duelsWon).toBe(1);
+    // Repetir (mesmo com outra letra) não muda o resultado nem paga de novo.
+    const rep = await client.call('POST', `/api/tutors/duels/${duel.id}/answer`, { choice: (right + 1) % 4 });
+    expect(rep.json.data.correct).toBe(true);
+    expect(rep.json.data.reward.xp).toBe(0);
+    const row = (await db.select().from(tutorDuels).where(eq(tutorDuels.id, duel.id)))[0]!;
+    expect(row.chosenIndex).toBe(right);
+  });
+
+  it('isola duelos por conta e bloqueia duelo de Mestre alheio', async () => {
+    const tutorId = await oneTutor();
+    const duel = await tutorsSvc.startDuel(db, userId, tutorId, fakeDuel());
+    const other = new TestClient();
+    await signupUser(other, 'rival@exemplo.com');
+    expect((await other.call('POST', `/api/tutors/duels/${duel.id}/answer`, { choice: 0 })).status).toBe(404);
+    expect((await other.call('POST', `/api/tutors/${tutorId}/duels`)).status).toBe(404);
+  });
+
+  it('o Estúdio altera persona e modo de ensino, e isso entra na instrução do modelo', async () => {
+    const tutorId = await oneTutor();
+    const r = await client.call('PATCH', `/api/tutors/${tutorId}`, {
+      persona: { catchphrase: 'Crase não é enfeite!', ambientLines: ['Linha um aqui.', 'Linha dois aqui.'] },
+      teaching: { level: 'avancado', method: 'socratico', length: 'curta' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.data.persona.catchphrase).toBe('Crase não é enfeite!');
+    expect(r.json.data.persona.greeting).toBe('Saudações, aprendiz! Vamos começar?');
+    expect(r.json.data.teaching).toEqual({ level: 'avancado', method: 'socratico', length: 'curta' });
+    const bad = await client.call('PATCH', `/api/tutors/${tutorId}`, {
+      persona: { ambientLines: ['só uma'] },
+    });
+    expect(bad.status).toBe(422);
+
+    const calls: Array<{ systemInstruction: { parts: Array<{ text: string }> } }> = [];
+    await sendMessage(
+      db,
+      userId,
+      { tutorId, content: 'Me ajuda com crase?' },
+      fakeChat('Pense comigo…', calls),
+    );
+    const sys = calls[0]!.systemInstruction.parts[0]!.text;
+    expect(sys).toContain('método socrático');
+    expect(sys).toContain('nível avançado');
+    expect(sys).toContain('Crase não é enfeite!');
+    // A pergunta conta para o vínculo.
+    const hall = await tutorsSvc.getHall(db, userId, posA);
+    expect(hall.tutors[0]!.bond.points).toBe(1);
   });
 });

@@ -9,6 +9,7 @@ import type { ContestSummary, ConvokeResultDto, HallDto, TutorDto } from '@share
 import { api, errorMessage } from '@/lib/api';
 import { tutorKeys, useHall } from '@/lib/tutors';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { useProfile } from '@/lib/session';
 import { RealmBanner, StatusChip } from '@/components/ui/Realm';
 import { ParchmentCard, PixelPanel } from '@/components/ui/Panel';
 import { PixelButton, PixelLinkButton } from '@/components/ui/Button';
@@ -19,6 +20,8 @@ import { cn } from '@/lib/cn';
 import { HallRoom } from './HallRoom';
 import { TutorChat } from './TutorChat';
 import { TutorEditor } from './TutorEditor';
+import { DialogueBox } from './DialogueBox';
+import { TEACHING_LENGTHS, TEACHING_LEVELS, TEACHING_METHODS } from '@shared/schemas/tutor';
 
 export function TutorHallPage() {
   useDocumentTitle('Salão dos Mestres');
@@ -34,6 +37,12 @@ export function TutorHallPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [talkId, setTalkId] = useState<string | null>(null);
+  const profile = useProfile();
+  const talk = (id: string) => {
+    setTalkId(id);
+    setSelectedId(id);
+  };
 
   const setHall = (h: HallDto) => {
     qc.setQueryData(tutorKeys.hall(positionId), h);
@@ -233,9 +242,29 @@ export function TutorHallPage() {
                 <HallRoom
                   key={present.map((t) => t.id).join('|')}
                   tutors={present}
+                  hero={profile.data?.avatar ?? null}
+                  heroName={profile.data?.displayName ?? 'Você'}
                   subjectOf={subjectOf}
-                  selectedId={selected?.id ?? null}
-                  onSelect={setSelectedId}
+                  engagedId={talkId}
+                  onTalk={talk}
+                  dialog={
+                    talkId && byId.get(talkId) ? (
+                      <DialogueBox
+                        key={talkId}
+                        tutor={byId.get(talkId)!}
+                        subjectName={subjectOf(talkId)}
+                        onClose={() => setTalkId(null)}
+                        onLearn={() => {
+                          setChatId(talkId);
+                          setTalkId(null);
+                        }}
+                        onStudio={() => {
+                          setEditId(talkId);
+                          setTalkId(null);
+                        }}
+                      />
+                    ) : null
+                  }
                 />
               ) : (
                 <EmptyState
@@ -250,6 +279,7 @@ export function TutorHallPage() {
               <TutorSheet
                 tutor={selected}
                 subject={subjectOf(selected.id)}
+                onTalk={() => talk(selected.id)}
                 onChat={() => setChatId(selected.id)}
                 onEdit={() => setEditId(selected.id)}
               />
@@ -373,11 +403,13 @@ export function TutorHallPage() {
 function TutorSheet({
   tutor,
   subject,
+  onTalk,
   onChat,
   onEdit,
 }: {
   tutor: TutorDto;
   subject: string;
+  onTalk: () => void;
   onChat: () => void;
   onEdit: () => void;
 }) {
@@ -400,6 +432,22 @@ function TutorSheet({
       <p className="mt-2 text-sm">
         <span className="font-semibold">Como ensina:</span> {tutor.persona.teachingStyle}
       </p>
+      <p className="mt-2 text-sm">
+        <span className="font-semibold">Vínculo:</span>{' '}
+        <span className="text-ruby-dark" aria-label={`${tutor.bond.level} de 5`}>
+          {'♥'.repeat(tutor.bond.level)}
+          {'♡'.repeat(5 - tutor.bond.level)}
+        </span>{' '}
+        <span className="text-xs text-ink-soft">
+          ({tutor.bond.duelsWon}/{tutor.bond.duelsPlayed} duelos
+          {tutor.bond.nextAt ? ` · próximo nível em ${tutor.bond.nextAt - tutor.bond.points} pts` : ''})
+        </span>
+      </p>
+      <p className="mt-1 text-xs text-ink-soft">
+        Ensino: {TEACHING_LEVELS[tutor.teaching.level]} ·{' '}
+        {TEACHING_METHODS[tutor.teaching.method].split(' — ')[0]} ·{' '}
+        {TEACHING_LENGTHS[tutor.teaching.length].toLowerCase()}
+      </p>
       <blockquote className="mt-2 border-l-4 border-violet-dark pl-2 text-sm italic">
         “{tutor.persona.catchphrase}”
       </blockquote>
@@ -407,11 +455,14 @@ function TutorSheet({
         <p className="mt-2 text-xs text-ink-soft">Também leciona em: {contests.join(' · ')}</p>
       ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
+        <PixelButton variant="gold" icon="swords" onClick={onTalk}>
+          Falar no salão
+        </PixelButton>
         <PixelButton variant="ai" icon="chat" onClick={onChat}>
           Conversar
         </PixelButton>
         <PixelButton variant="secondary" icon="gear" onClick={onEdit}>
-          Personalizar
+          Estúdio
         </PixelButton>
       </div>
     </ParchmentCard>

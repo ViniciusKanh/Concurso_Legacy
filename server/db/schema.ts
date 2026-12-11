@@ -997,3 +997,34 @@ export const tutorAssignments = sqliteTable(
   },
   (t) => [index('tutor_assign_tutor_idx').on(t.tutorId), index('tutor_assign_owner_idx').on(t.ownerId)],
 );
+
+/**
+ * Duelos do Mestre (D025): uma questão de treino gerada pela Gemini. O gabarito fica só no servidor até a
+ * resposta; a correção é determinística. Não é avaliação formal (não entra em notas nem no Bestiário).
+ */
+export const tutorDuels = sqliteTable(
+  'tutor_duels',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tutorId: text('tutor_id')
+      .notNull()
+      .references(() => tutors.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id').references(() => syllabusSubjects.id, { onDelete: 'set null' }),
+    topic: text('topic').notNull(),
+    questionJson: text('question_json').notNull(),
+    correctIndex: integer('correct_index').notNull(),
+    chosenIndex: integer('chosen_index'),
+    correct: integer('correct', { mode: 'boolean' }),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    createdAt: createdAt(),
+    answeredAt: text('answered_at'),
+  },
+  (t) => [
+    index('tutor_duels_tutor_idx').on(t.tutorId, t.createdAt),
+    index('tutor_duels_owner_idx').on(t.ownerId),
+  ],
+);

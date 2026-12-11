@@ -185,7 +185,26 @@ export interface TutorDto {
   persona: import('./schemas/tutor.js').TutorPersona;
   /** Disciplinas (de qualquer concurso do usuário) que este Mestre leciona. */
   teaches: Array<{ subjectId: string; subjectName: string; agency: string; positionName: string }>;
+  /** Vínculo (0–5) calculado de interações reais: perguntas feitas e duelos respondidos/vencidos. */
+  bond: { level: number; points: number; nextAt: number | null; duelsWon: number; duelsPlayed: number };
+  teaching: import('./schemas/tutor.js').TeachingPrefs;
   createdAt: string;
+}
+export interface DuelDto {
+  id: string;
+  tutorId: string;
+  topic: string;
+  statement: string;
+  options: string[];
+  provocation: string | null;
+}
+export interface DuelResultDto {
+  correct: boolean;
+  correctIndex: number;
+  explanation: string;
+  reaction: string;
+  reward: RewardDto;
+  bond: TutorDto['bond'];
 }
 export interface HallSubjectDto {
   subjectId: string;

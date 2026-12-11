@@ -85,7 +85,12 @@ import {
 } from '../../shared/schemas/edital.js';
 import { z as zod } from 'zod';
 import { oracleSendSchema } from '../../shared/schemas/oracle.js';
-import { assignSchema, convokeSchema, tutorUpdateSchema } from '../../shared/schemas/tutor.js';
+import {
+  assignSchema,
+  convokeSchema,
+  duelAnswerSchema,
+  tutorUpdateSchema,
+} from '../../shared/schemas/tutor.js';
 import {
   geminiConfigTestSchema,
   geminiTestSchema,
@@ -992,6 +997,28 @@ route('PUT', '/api/tutors/subjects/:id', { auth: true }, async ({ ctx, db, sessi
     ),
   ),
 );
+route('POST', '/api/tutors/:id/duels', { auth: true }, async ({ ctx, db, session, params }) => {
+  const user = requireUser(session);
+  const tutorId = paramId(params, 'id');
+  await tutorsSvc.ownedTutor(db, user.id, tutorId); // posse antes de cota/IA (IDOR → 404)
+  // Duelo é treino, mas também não acontece durante avaliação formal (mesma trava do Oráculo).
+  if (await arena.hasOpenFormalAttempt(db, user.id))
+    throw new HttpError(
+      409,
+      'evaluation_in_progress',
+      'Os Mestres não duelam durante avaliações e simulados. Entregue a prova para voltar ao salão.',
+    );
+  await aiQuota(db, user.id, 'duelo', 60);
+  return ok(ctx, await tutorsSvc.startDuel(db, user.id, tutorId));
+});
+route('POST', '/api/tutors/duels/:id/answer', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `duel-answer:${user.id}`, 30, 60);
+  return ok(
+    ctx,
+    await tutorsSvc.answerDuel(db, user.id, paramId(params, 'id'), parse(duelAnswerSchema, body).choice),
+  );
+});
 route('GET', '/api/tutors/:id/conversations', { auth: true }, async ({ ctx, db, session, params }) =>
   ok(ctx, await oracle.listTutorConversations(db, requireUser(session).id, paramId(params, 'id'))),
 );

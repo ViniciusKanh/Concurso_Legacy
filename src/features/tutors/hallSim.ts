@@ -79,11 +79,68 @@ export function initialAgents(input: Array<{ id: string; lines: string[] }>, rng
   });
 }
 
+/** Posição do herói do jogador (mesmo sistema de coordenadas) e com quem ele está conversando. */
+export interface PlayerState {
+  x: number;
+  y: number;
+  /** Mestre em diálogo com o jogador: fica parado, virado para ele. */
+  engagedId: string | null;
+}
+
+/** Proporção altura/largura do piso em px: corrige a distância vertical (em %) para a horizontal. */
+export const TALK_RANGE = 10;
+
+export function distance(ax: number, ay: number, bx: number, by: number, aspect: number) {
+  return Math.hypot(ax - bx, (ay - by) * aspect);
+}
+
+/** Mestre mais próximo dentro do alcance de conversa (ou nulo). */
+export function nearestAgent(
+  agents: SimAgent[],
+  p: { x: number; y: number },
+  aspect: number,
+  range = TALK_RANGE,
+) {
+  let best: SimAgent | null = null;
+  let bd = range;
+  for (const a of agents) {
+    const d = distance(a.x, a.y, p.x, p.y, aspect);
+    if (d <= bd) {
+      bd = d;
+      best = a;
+    }
+  }
+  return best;
+}
+
 /** Avança um tique. Retorna um novo array (imutável para o React). */
-export function stepAgents(agents: SimAgent[], tick: number, rng: Rng): SimAgent[] {
+export function stepAgents(
+  agents: SimAgent[],
+  tick: number,
+  rng: Rng,
+  player: PlayerState | null = null,
+  aspect = 0.45,
+): SimAgent[] {
   const next = agents.map((a) => ({ ...a }));
   for (const a of next) {
     if (a.bubble && tick >= a.bubble.to) a.bubble = null;
+    // O jogador chegou perto (ou está conversando): o Mestre para e se vira para ele.
+    if (player) {
+      const near = distance(a.x, a.y, player.x, player.y, aspect) <= TALK_RANGE;
+      if (player.engagedId === a.id || (near && a.mode !== 'talk')) {
+        a.mode = 'idle';
+        a.until = tick + 8;
+        a.step = 0;
+        a.tx = a.x;
+        a.ty = a.y;
+        if (Math.abs(player.x - a.x) > 0.5) a.face = player.x > a.x ? 1 : -1;
+        if (player.engagedId === a.id) {
+          a.bubble = null;
+          a.partner = null;
+        }
+        continue;
+      }
+    }
     if (a.mode === 'talk') {
       if (tick >= a.until) {
         a.mode = 'idle';
@@ -125,10 +182,10 @@ export function stepAgents(agents: SimAgent[], tick: number, rng: Rng): SimAgent
   // Encontros: dois Mestres livres e próximos param e "conversam" com as próprias falas.
   for (let i = 0; i < next.length; i++) {
     const a = next[i]!;
-    if (a.mode === 'talk' || tick < a.cooldown) continue;
+    if (a.mode === 'talk' || tick < a.cooldown || a.id === player?.engagedId) continue;
     for (let j = i + 1; j < next.length; j++) {
       const b = next[j]!;
-      if (b.mode === 'talk' || tick < b.cooldown) continue;
+      if (b.mode === 'talk' || tick < b.cooldown || b.id === player?.engagedId) continue;
       if (Math.abs(a.x - b.x) > MEET_DX || Math.abs(a.y - b.y) > MEET_DY) continue;
       const la = pick(rng, a.lines);
       const lb = pick(rng, b.lines);
@@ -151,3 +208,21 @@ export function stepAgents(agents: SimAgent[], tick: number, rng: Rng): SimAgent
 /** Bolha visível neste tique? (a resposta do parceiro aparece com atraso). */
 export const bubbleVisible = (a: SimAgent, tick: number) =>
   !!a.bubble && tick >= a.bubble.from && tick < a.bubble.to;
+
+/** Passo do herói (teclado ou clique) em %/segundo convertido pelo tamanho real do piso. */
+export function movePlayer(
+  p: { x: number; y: number },
+  dir: { dx: number; dy: number },
+  dtMs: number,
+  floorPx: { w: number; h: number },
+  pxPerSecond = 190,
+) {
+  const len = Math.hypot(dir.dx, dir.dy);
+  if (!len) return p;
+  const vx = ((dir.dx / len) * pxPerSecond * dtMs) / 1000;
+  const vy = ((dir.dy / len) * pxPerSecond * dtMs) / 1000;
+  return {
+    x: Math.min(FLOOR.maxX, Math.max(FLOOR.minX, p.x + (vx / floorPx.w) * 100)),
+    y: Math.min(FLOOR.maxY, Math.max(FLOOR.minY, p.y + (vy / floorPx.h) * 100)),
+  };
+}

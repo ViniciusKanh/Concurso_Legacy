@@ -3,6 +3,18 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-11',
+    kind: 'novo',
+    text: 'Salão jogável: ande com o seu herói, fale com os Mestres e enfrente duelos de conhecimento',
+  },
+  {
+    version: '0.10.0',
+    date: '2026-12-11',
+    kind: 'novo',
+    text: 'Estúdio do Mestre: personalidade, falas e modo de ensino (nível, método e tamanho das respostas)',
+  },
+  {
     version: '0.9.0',
     date: '2026-12-11',
     kind: 'novo',
