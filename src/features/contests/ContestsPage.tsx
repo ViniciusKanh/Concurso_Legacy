@@ -201,6 +201,15 @@ export function ContestsPage() {
                   >
                     Ver detalhes
                   </PixelLinkButton>
+                  <PixelLinkButton
+                    to={`/app/salao?c=${p.positionId}`}
+                    size="sm"
+                    variant="ai"
+                    icon="users"
+                    className="mt-2 ml-2"
+                  >
+                    Salão dos Mestres
+                  </PixelLinkButton>
                 </>
               ) : (
                 <h2 id="ativo-titulo" className="mt-1 font-display text-xl">

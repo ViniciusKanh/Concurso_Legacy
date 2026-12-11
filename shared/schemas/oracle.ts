@@ -7,6 +7,8 @@ export const oracleSendSchema = z.object({
   conversationId: idSchema.optional(),
   /** Disciplina do programa aprovado em foco (contexto ativo). */
   subjectId: idSchema.optional(),
+  /** Conversa com um Mestre do Salão (D024) em vez do Oráculo. */
+  tutorId: idSchema.optional(),
   content: z
     .string({ error: 'Escreva sua pergunta.' })
     .trim()

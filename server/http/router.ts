@@ -35,6 +35,7 @@ import {
 } from '../services/lab.js';
 import { getActiveGeminiModel, getFallbackGeminiModel } from '../services/settings.js';
 import * as oracle from '../services/oracle.js';
+import * as tutorsSvc from '../services/tutors.js';
 import * as courseReuse from '../services/course-reuse.js';
 import * as editaisSvc from '../services/editais.js';
 import { getJourney, getObservatory } from '../services/journey.js';
@@ -84,6 +85,7 @@ import {
 } from '../../shared/schemas/edital.js';
 import { z as zod } from 'zod';
 import { oracleSendSchema } from '../../shared/schemas/oracle.js';
+import { assignSchema, convokeSchema, tutorUpdateSchema } from '../../shared/schemas/tutor.js';
 import {
   geminiConfigTestSchema,
   geminiTestSchema,
@@ -958,6 +960,42 @@ route('POST', '/api/bancas/research', { auth: true }, async ({ ctx, db, session 
 });
 
 // ---------- Oráculo (Mentor) ----------
+// ---------- Salão dos Mestres (D024) ----------
+route('GET', '/api/tutors/hall', { auth: true }, async ({ ctx, db, session, request }) => {
+  const q = new URL(request.url).searchParams.get('positionId');
+  const positionId = q && idSchema.safeParse(q).success ? q : null;
+  if (q && !positionId) throw notFound();
+  return ok(ctx, await tutorsSvc.getHall(db, requireUser(session).id, positionId));
+});
+route('POST', '/api/tutors/convoke', { auth: true }, async ({ ctx, db, session, body }) => {
+  const user = requireUser(session);
+  const input = parse(convokeSchema, body);
+  await aiQuota(db, user.id, 'mestres', 20);
+  return ok(ctx, await tutorsSvc.convokeTutors(db, user.id, input.positionId, fetch, input.newFor));
+});
+route('PATCH', '/api/tutors/:id', { auth: true }, async ({ ctx, db, session, params, body }) => {
+  const user = requireUser(session);
+  await consumeRateLimit(db, `tutor-edit:${user.id}`, 60, 600);
+  return ok(
+    ctx,
+    await tutorsSvc.updateTutor(db, user.id, paramId(params, 'id'), parse(tutorUpdateSchema, body)),
+  );
+});
+route('PUT', '/api/tutors/subjects/:id', { auth: true }, async ({ ctx, db, session, params, body }) =>
+  ok(
+    ctx,
+    await tutorsSvc.assignTutor(
+      db,
+      requireUser(session).id,
+      paramId(params, 'id'),
+      parse(assignSchema, body).tutorId,
+    ),
+  ),
+);
+route('GET', '/api/tutors/:id/conversations', { auth: true }, async ({ ctx, db, session, params }) =>
+  ok(ctx, await oracle.listTutorConversations(db, requireUser(session).id, paramId(params, 'id'))),
+);
+
 route('GET', '/api/oracle/status', { auth: true }, async ({ ctx, db, session }) => {
   requireUser(session);
   return ok(ctx, await oracle.getOracleStatus(db, requireUser(session).id));

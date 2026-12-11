@@ -281,10 +281,15 @@ export const oracleConversations = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    /** Conversa com um Mestre do Salão (D024); nulo = Oráculo. */
+    tutorId: text('tutor_id').references(() => tutors.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
     updatedAt: text('updated_at').notNull(),
   },
-  (t) => [index('oracle_conv_user_idx').on(t.userId, t.updatedAt)],
+  (t) => [
+    index('oracle_conv_user_idx').on(t.userId, t.updatedAt),
+    index('oracle_conv_tutor_idx').on(t.tutorId, t.updatedAt),
+  ],
 );
 
 /** Mensagens do Oráculo. As do modelo guardam modelo e tokens para auditoria de custo. */
@@ -946,3 +951,49 @@ export const kbArticles = sqliteTable('kb_articles', {
   createdAt: createdAt(),
   updatedAt: text('updated_at').notNull(),
 });
+
+// ======================= Salão dos Mestres (v0.9, D024) =======================
+
+/**
+ * Mestres: tutores-personagem do usuário, um por especialidade (disciplina). A persona e a aparência são
+ * geradas uma única vez pela Gemini (prompt `mestres-v1`) e reaproveitadas entre concursos sem nova chamada.
+ */
+export const tutors = sqliteTable(
+  'tutors',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    epithet: text('epithet').notNull(),
+    /** Nome da disciplina de origem: base do reaproveitamento determinístico (subject-match). */
+    specialty: text('specialty').notNull(),
+    personaJson: text('persona_json').notNull(),
+    avatarJson: text('avatar_json').notNull(),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('tutors_owner_idx').on(t.ownerId)],
+);
+
+/** Qual Mestre leciona cada disciplina do programa (no máximo um por disciplina). */
+export const tutorAssignments = sqliteTable(
+  'tutor_assignments',
+  {
+    subjectId: text('subject_id')
+      .primaryKey()
+      .references(() => syllabusSubjects.id, { onDelete: 'cascade' }),
+    tutorId: text('tutor_id')
+      .notNull()
+      .references(() => tutors.id, { onDelete: 'cascade' }),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reused: integer('reused', { mode: 'boolean' }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index('tutor_assign_tutor_idx').on(t.tutorId), index('tutor_assign_owner_idx').on(t.ownerId)],
+);

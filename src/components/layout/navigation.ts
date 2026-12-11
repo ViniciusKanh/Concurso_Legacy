@@ -76,6 +76,7 @@ export const NAV: NavGroup[] = [
         to: '/app/biblioteca',
         icon: 'books',
       },
+      { label: 'Salão dos Mestres', to: '/app/salao', icon: 'users' },
       {
         label: 'Oráculo IA',
         to: '/app/oraculo',

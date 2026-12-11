@@ -1,2 +1,2 @@
 /** Versão exibida em /api/health e na página de status (mantenha igual ao package.json). */
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.9.0';

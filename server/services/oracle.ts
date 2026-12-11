@@ -6,7 +6,7 @@
  * - Só persiste a troca quando a resposta chega: falha não deixa mensagens órfãs.
  */
 import { getAiReadiness, resolveGeminiKey } from './ai-access.js';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
   contests as contestsTable,
@@ -23,6 +23,7 @@ import { newId } from '../security/crypto.js';
 import { getModelChain } from './settings.js';
 import { listContests } from './contests.js';
 import { recordUsage } from './usage.js';
+import { loadTutorContext, TUTOR_CHAT_PROMPT_VERSION, tutorPersonaBlock } from './tutors.js';
 import type { OracleConversationDto, OracleMessageDto, OracleStatusDto } from '../../shared/api.js';
 
 export const ORACLE_PROMPT_VERSION = 'mentor-v2';
@@ -123,9 +124,25 @@ export async function listConversations(db: Db, userId: string): Promise<OracleC
   const rows = await db
     .select()
     .from(oracleConversations)
-    .where(eq(oracleConversations.userId, userId))
+    // Conversas com Mestres do Salão (D024) ficam no Salão, não na lista do Oráculo.
+    .where(and(eq(oracleConversations.userId, userId), isNull(oracleConversations.tutorId)))
     .orderBy(desc(oracleConversations.updatedAt))
     .limit(50);
+  return rows.map((r) => ({ id: r.id, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+}
+
+/** Conversas com um Mestre do próprio usuário (D024). */
+export async function listTutorConversations(
+  db: Db,
+  userId: string,
+  tutorId: string,
+): Promise<OracleConversationDto[]> {
+  const rows = await db
+    .select()
+    .from(oracleConversations)
+    .where(and(eq(oracleConversations.userId, userId), eq(oracleConversations.tutorId, tutorId)))
+    .orderBy(desc(oracleConversations.updatedAt))
+    .limit(30);
   return rows.map((r) => ({ id: r.id, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
 }
 
@@ -173,10 +190,14 @@ export async function deleteConversation(db: Db, userId: string, id: string) {
 export async function sendMessage(
   db: Db,
   userId: string,
-  input: { conversationId?: string; content: string; subjectId?: string },
+  input: { conversationId?: string; content: string; subjectId?: string; tutorId?: string },
   fetchImpl: typeof fetch = fetch,
 ) {
   const existing = input.conversationId ? await ownedConversation(db, userId, input.conversationId) : null;
+  // Mestre do Salão (D024): a conversa pertence a um Mestre do próprio usuário; não se troca de Mestre no meio.
+  const tutorId = existing ? existing.tutorId : (input.tutorId ?? null);
+  if (existing && input.tutorId !== undefined && input.tutorId !== existing.tutorId) throw notFound();
+  const tutor = tutorId ? await loadTutorContext(db, userId, tutorId) : null;
   const history = existing
     ? (
         await db
@@ -198,7 +219,7 @@ export async function sendMessage(
   const mins = prof.availability?.minutesByWeekday ?? null;
   const weeklyMinutes = mins ? mins.reduce((x, y) => x + y, 0) : null;
   // Disciplina em foco: só do programa aprovado de um cargo do próprio usuário (anti-IDOR).
-  let subject: { name: string; topics: string[] } | null = null;
+  let subject: { name: string; topics: string[] } | null = tutor?.subject ?? null;
   if (input.subjectId) {
     const row = (
       await db
@@ -217,7 +238,7 @@ export async function sendMessage(
       .orderBy(asc(syllabusTopics.sortOrder));
     subject = { name: row.name, topics: tps.map((t) => t.label) };
   }
-  const systemInstruction = buildSystemInstruction({
+  const baseInstruction = buildSystemInstruction({
     subject,
     displayName: prof.displayName,
     contest: primary
@@ -230,6 +251,8 @@ export async function sendMessage(
       : null,
     weeklyMinutes,
   });
+  const systemInstruction = tutor ? `${tutorPersonaBlock(tutor)}\n\n${baseInstruction}` : baseInstruction;
+  const operation = tutor ? 'generateContent.mestre' : 'generateContent.oracle';
 
   const turns: ChatTurn[] = [
     ...history.map((h) => ({ role: h.role, text: h.content })),
@@ -255,7 +278,7 @@ export async function sendMessage(
       await recordUsage(db, {
         userId,
         provider: 'gemini',
-        operation: 'generateContent.oracle',
+        operation,
         model,
         status: 'error',
         errorCode: e instanceof GeminiError ? e.code : 'internal',
@@ -269,7 +292,7 @@ export async function sendMessage(
   await recordUsage(db, {
     userId,
     provider: 'gemini',
-    operation: 'generateContent.oracle',
+    operation,
     model: result.model,
     inputTokens: result.usage.promptTokens,
     outputTokens: result.usage.outputTokens,
@@ -297,7 +320,7 @@ export async function sendMessage(
     role: 'model' as const,
     content: text,
     model: result.model,
-    promptVersion: ORACLE_PROMPT_VERSION,
+    promptVersion: tutor ? TUTOR_CHAT_PROMPT_VERSION : ORACLE_PROMPT_VERSION,
     inputTokens: result.usage.promptTokens,
     outputTokens: result.usage.outputTokens,
     finishReason: result.finishReason,
@@ -314,6 +337,7 @@ export async function sendMessage(
         id: conversationId,
         userId,
         title: titleFrom(input.content),
+        tutorId,
         createdAt: userAt,
         updatedAt: modelAt,
       });

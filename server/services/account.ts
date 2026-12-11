@@ -9,6 +9,8 @@ import {
   positions,
   profilePhotos,
   oracleConversations,
+  tutorAssignments,
+  tutors,
   oracleMessages,
   editais,
   editalChunks,
@@ -39,6 +41,7 @@ import {
 import { purgeSubjects } from './academia.js';
 import { audit } from './audit.js';
 import { exportOracle } from './oracle.js';
+import { exportTutors } from './tutors.js';
 import { getProfile } from './profile.js';
 import { listContests } from './contests.js';
 
@@ -62,6 +65,7 @@ export async function exportAccount(db: Db, userId: string) {
     })(),
     contests: await listContests(db, userId),
     oracle: await exportOracle(db, userId),
+    tutors: await exportTutors(db, userId),
     editais: (await db.select().from(editais).where(eq(editais.ownerId, userId))).map(
       ({ extractionJson, ...rest }) => ({
         ...rest,
@@ -126,6 +130,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
     const owned = await tx.select({ id: contests.id }).from(contests).where(eq(contests.ownerId, userId));
     const contestIds = owned.map((c) => c.id);
     await tx.update(profiles).set({ activePositionId: null }).where(eq(profiles.userId, userId));
+    // Salão dos Mestres (D024): designações antes das disciplinas; Mestres depois das conversas.
+    await tx.delete(tutorAssignments).where(eq(tutorAssignments.ownerId, userId));
     // Academia, Arena e gamificação (exclusão explícita).
     const myAttempts = (
       await tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.userId, userId))
@@ -194,6 +200,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
       );
       await tx.delete(oracleConversations).where(eq(oracleConversations.userId, userId));
     }
+    await tx.delete(tutors).where(eq(tutors.ownerId, userId));
     await tx.delete(profilePhotos).where(eq(profilePhotos.userId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));
     await tx.update(auditEvents).set({ actorId: null }).where(eq(auditEvents.actorId, userId));

@@ -175,6 +175,49 @@ export interface OracleSendResultDto {
   reply: OracleMessageDto;
 }
 
+// ---------- Salão dos Mestres (D024) ----------
+export interface TutorDto {
+  id: string;
+  name: string;
+  epithet: string;
+  specialty: string;
+  avatar: AvatarConfig;
+  persona: import('./schemas/tutor.js').TutorPersona;
+  /** Disciplinas (de qualquer concurso do usuário) que este Mestre leciona. */
+  teaches: Array<{ subjectId: string; subjectName: string; agency: string; positionName: string }>;
+  createdAt: string;
+}
+export interface HallSubjectDto {
+  subjectId: string;
+  name: string;
+  weight: number | null;
+  topicCount: number;
+  tutorId: string | null;
+  /** Mestre de outro concurso com especialidade equivalente (reaproveitável sem IA). */
+  reuseTutorId: string | null;
+  reused: boolean;
+}
+export interface HallDto {
+  position: {
+    positionId: string;
+    agency: string;
+    positionName: string;
+    boardName: string | null;
+    examDate: string | null;
+  } | null;
+  /** O programa (disciplinas) do cargo ainda não foi aprovado. */
+  hasSyllabus: boolean;
+  subjects: HallSubjectDto[];
+  /** Todos os Mestres do usuário (o salão mostra os do concurso; a guilda, todos). */
+  tutors: TutorDto[];
+  ai: { available: boolean; reason: 'no_key' | 'no_model' | null };
+}
+export interface ConvokeResultDto {
+  reused: number;
+  created: number;
+  hall: HallDto;
+}
+
 // ---------- Arquivo Real ----------
 export type EditalStatus =
   'uploading' | 'ready' | 'extracting' | 'review' | 'approved' | 'failed' | 'canceled';

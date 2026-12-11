@@ -10,11 +10,22 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   side?: 'center' | 'left' | 'right';
+  /** Largura do diálogo central ('lg' para editores com pré-visualização). */
+  size?: 'md' | 'lg';
   className?: string;
 }
 
 /** Usa <dialog> nativo: foco preso, Esc fecha, fundo inerte. */
-export function Modal({ open, onClose, title, children, footer, side = 'center', className }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  side = 'center',
+  size = 'md',
+  className,
+}: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -36,7 +47,8 @@ export function Modal({ open, onClose, title, children, footer, side = 'center',
       aria-labelledby="modal-title"
       className={cn(
         'm-0 max-h-[100dvh] bg-transparent p-0 text-parchment backdrop:bg-night-deep/80',
-        side === 'center' && 'm-auto w-[min(94vw,560px)]',
+        side === 'center' && size === 'md' && 'm-auto w-[min(94vw,560px)]',
+        side === 'center' && size === 'lg' && 'm-auto w-[min(96vw,940px)]',
         side === 'left' && 'h-[100dvh] w-[min(88vw,320px)]',
         side === 'right' && 'ml-auto h-[100dvh] w-[min(88vw,360px)]',
         className,

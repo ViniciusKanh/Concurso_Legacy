@@ -3,6 +3,18 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-11',
+    kind: 'novo',
+    text: 'Salão dos Mestres: um tutor-personagem por disciplina, criado pela IA a partir do edital',
+  },
+  {
+    version: '0.9.0',
+    date: '2026-12-11',
+    kind: 'novo',
+    text: 'Mestres reaproveitados entre concursos sem gastar tokens e personalizáveis no editor do herói',
+  },
+  {
     version: '0.8.0',
     date: '2026-12-05',
     kind: 'novo',

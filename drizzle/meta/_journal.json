@@ -85,6 +85,13 @@
       "when": 1796484111381,
       "tag": "0011_versoes_de_aula",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797012542270,
+      "tag": "0012_salao_dos_mestres",
+      "breakpoints": true
     }
   ]
 }

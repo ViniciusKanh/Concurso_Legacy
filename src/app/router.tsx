@@ -27,6 +27,9 @@ const ContestsPage = lazy(() =>
 const NewContestPage = lazy(() =>
   import('@/features/contests/NewContestPage').then((m) => ({ default: m.NewContestPage })),
 );
+const TutorHallPage = lazy(() =>
+  import('@/features/tutors/TutorHallPage').then((m) => ({ default: m.TutorHallPage })),
+);
 const HeroPage = lazy(() => import('@/features/hero/HeroPage').then((m) => ({ default: m.HeroPage })));
 const OraclePage = lazy(() =>
   import('@/features/oracle/OraclePage').then((m) => ({ default: m.OraclePage })),
@@ -189,6 +192,7 @@ export const router = createBrowserRouter([
           { index: true, element: <DashboardPage /> },
           { path: 'concursos', element: <ContestsPage /> },
           { path: 'concursos/novo', element: <NewContestPage /> },
+          { path: 'salao', element: <TutorHallPage /> },
           { path: 'heroi', element: <HeroPage /> },
           { path: 'oraculo', element: <OraclePage /> },
           { path: 'editais', element: <EditaisPage /> },
