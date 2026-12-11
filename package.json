@@ -1,7 +1,7 @@
 {
   "name": "concurso-legacy",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Concurso Legacy — plataforma gamificada de preparação para concursos públicos. Cada estudo constrói seu legado.",
   "type": "module",
   "engines": {

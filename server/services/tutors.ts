@@ -27,9 +27,16 @@ import { grant } from './rewards.js';
 import { HttpError, notFound } from '../http/errors.js';
 import { newId, nowIso } from '../security/crypto.js';
 import { parseJsonLoose, runGemini } from '../ai/run.js';
+import { GeminiError } from '../ai/gemini.js';
 import { getAiReadiness } from './ai-access.js';
 import { getModelChain } from './settings.js';
-import { normalizeAvatar, DEFAULT_AVATAR, type AvatarConfig } from '../../shared/domain/avatar.js';
+import {
+  avatarSchema,
+  DEFAULT_AVATAR,
+  normalizeAvatar,
+  randomAvatar,
+  type AvatarConfig,
+} from '../../shared/domain/avatar.js';
 import { sameSubject } from '../../shared/domain/subject-match.js';
 import {
   DEFAULT_TEACHING,
@@ -62,6 +69,8 @@ export function bondFrom(points: number) {
 export const TUTOR_CHAT_PROMPT_VERSION = 'mestre-chat-v1';
 /** Teto de disciplinas por convocação (custo de saída da IA). Convocar de novo completa o restante. */
 export const CONVOKE_BATCH_MAX = 16;
+/** Disciplinas por chamada à Gemini (lotes rodam em paralelo). */
+export const CONVOKE_CHUNK = 4;
 
 type TutorRow = typeof tutors.$inferSelect;
 
@@ -379,88 +388,249 @@ export async function convokeTutors(
     } else toCreate.push(s);
   }
 
-  // 2) Criação com IA (um lote).
-  let created = 0;
+  // 2) Criação com IA: lotes pequenos em paralelo (modelos com "raciocínio" gastam parte do limite de
+  // saída pensando; lotes grandes chegavam truncados). Cada lote é salvo assim que termina.
   const batch = toCreate.slice(0, CONVOKE_BATCH_MAX);
-  if (batch.length) {
-    const prompt = buildConvokePrompt({
-      agency: pos.agency,
-      positionName: pos.positionName,
-      boardName: pos.boardName,
-      subjects: batch.map((s, index) => ({ index, name: s.name, topics: s.topics })),
-      existingNames: all.map((t) => t.name),
-    });
-    const res = await runGemini(
-      db,
-      userId,
-      'mestres',
-      {
-        systemInstruction: prompt.system,
-        turns: [{ role: 'user', text: prompt.user }],
-        maxOutputTokens: Math.min(8192, 700 + batch.length * 450),
-        temperature: 0.9,
-        json: true,
-      },
-      fetchImpl,
-      'content',
-    );
-    const raw = parseJsonLoose(res.text) as { tutors?: unknown };
-    const items = Array.isArray(raw?.tutors) ? raw.tutors : [];
-    const used = new Set(all.map((t) => t.name.toLowerCase()));
-    const byIndex = new Map<number, ReturnType<typeof generatedTutorSchema.parse>>();
-    for (const it of items) {
-      const p = generatedTutorSchema.safeParse(it);
-      if (p.success && p.data.index < batch.length && !byIndex.has(p.data.index))
-        byIndex.set(p.data.index, p.data);
+  const used = new Set(all.map((t) => t.name.toLowerCase()));
+  const existingNames = all.map((t) => t.name);
+  const chunks: Array<typeof batch> = [];
+  for (let i = 0; i < batch.length; i += CONVOKE_CHUNK) chunks.push(batch.slice(i, i + CONVOKE_CHUNK));
+  const outcomes = await Promise.allSettled(
+    chunks.map((c) => generateChunk(db, userId, pos, c, existingNames, fetchImpl)),
+  );
+  let created = 0;
+  let failed = 0;
+  let lastError: unknown = null;
+  for (const [i, o] of outcomes.entries()) {
+    if (o.status === 'rejected') {
+      failed += chunks[i]!.length;
+      lastError = o.reason;
+      continue;
     }
-    if (!byIndex.size)
-      throw new HttpError(
-        502,
-        'tutors_invalid',
-        'A IA não devolveu Mestres válidos. Tente convocar de novo.',
-      );
-    const now = nowIso();
-    await db.transaction(async (tx) => {
-      for (const [index, g] of byIndex) {
-        const s = batch[index]!;
-        const taken = await tx
-          .select({ id: tutorAssignments.subjectId })
-          .from(tutorAssignments)
-          .where(eq(tutorAssignments.subjectId, s.id))
-          .limit(1);
-        if (taken[0]) continue; // outra convocação simultânea já resolveu esta disciplina
-        const id = newId();
-        const persona: TutorPersona = {
-          bio: g.bio,
-          teachingStyle: g.teachingStyle,
-          temperament: g.temperament,
-          catchphrase: g.catchphrase,
-          greeting: g.greeting,
-          ambientLines: g.ambientLines,
-          ...(g.winLine ? { winLine: g.winLine } : {}),
-          ...(g.loseLine ? { loseLine: g.loseLine } : {}),
-        };
-        await tx.insert(tutors).values({
-          id,
-          ownerId: userId,
-          name: uniqueName(g.name, used),
-          epithet: g.epithet,
-          specialty: s.name,
-          personaJson: JSON.stringify(persona),
-          avatarJson: JSON.stringify(g.avatar),
-          model: res.model,
-          promptVersion: TUTOR_PROMPT_VERSION,
-          createdAt: now,
-          updatedAt: now,
-        });
-        await tx
-          .insert(tutorAssignments)
-          .values({ subjectId: s.id, tutorId: id, ownerId: userId, reused: false });
-        created++;
-      }
-    });
+    failed += chunks[i]!.length - o.value.items.size;
+    created += await saveGenerated(db, userId, chunks[i]!, o.value.items, o.value.model, used);
   }
-  return { reused, created, hall: await getHall(db, userId, pos.positionId) };
+  if (batch.length && !created) {
+    if (lastError instanceof HttpError || lastError instanceof GeminiError) throw lastError;
+    throw new HttpError(
+      502,
+      'tutors_invalid',
+      'A IA não devolveu Mestres válidos. Tente convocar de novo (ou escolha outro modelo em Configurações).',
+    );
+  }
+  return { reused, created, failed, hall: await getHall(db, userId, pos.positionId) };
+}
+
+type Generated = ReturnType<typeof generatedTutorSchema.parse>;
+type SubjectRow = { id: string; name: string; topics: string[] };
+
+/**
+ * Um lote de disciplinas → Mestres. Se a resposta vier truncada sem nenhum item aproveitável, divide o lote
+ * ao meio e tenta de novo (até lotes de 1).
+ */
+async function generateChunk(
+  db: Db,
+  userId: string,
+  pos: { agency: string; positionName: string; boardName: string | null },
+  subjects: SubjectRow[],
+  existingNames: string[],
+  fetchImpl: typeof fetch,
+): Promise<{ items: Map<number, Generated>; model: string }> {
+  const prompt = buildConvokePrompt({
+    agency: pos.agency,
+    positionName: pos.positionName,
+    boardName: pos.boardName,
+    subjects: subjects.map((s, index) => ({ index, name: s.name, topics: s.topics })),
+    existingNames,
+  });
+  const res = await runGemini(
+    db,
+    userId,
+    'mestres',
+    {
+      systemInstruction: prompt.system,
+      turns: [{ role: 'user', text: prompt.user }],
+      maxOutputTokens: 16_384,
+      temperature: 0.9,
+      json: true,
+    },
+    fetchImpl,
+    'content',
+  );
+  const items = new Map<number, Generated>();
+  for (const it of salvageTutorItems(res.text)) {
+    const g = coerceGenerated(it);
+    if (g && g.index < subjects.length && !items.has(g.index)) items.set(g.index, g);
+  }
+  if (!items.size && subjects.length > 1) {
+    const half = Math.ceil(subjects.length / 2);
+    const [a, b] = await Promise.all([
+      generateChunk(db, userId, pos, subjects.slice(0, half), existingNames, fetchImpl),
+      generateChunk(db, userId, pos, subjects.slice(half), existingNames, fetchImpl),
+    ]);
+    const merged = new Map(a.items);
+    for (const [k, v] of b.items) merged.set(k + half, { ...v, index: k + half });
+    return { items: merged, model: a.model };
+  }
+  if (!items.size)
+    throw new HttpError(
+      502,
+      'tutors_invalid',
+      res.finishReason === 'MAX_TOKENS'
+        ? 'A resposta da IA foi cortada pelo limite de tamanho. Tente convocar de novo.'
+        : 'A IA não devolveu Mestres válidos. Tente convocar de novo.',
+    );
+  return { items, model: res.model };
+}
+
+/**
+ * Extrai os itens de {"tutors":[...]} mesmo de uma resposta truncada ou com texto ao redor:
+ * primeiro tenta o JSON inteiro; senão, recolhe cada objeto completo do array, um a um.
+ */
+export function salvageTutorItems(text: string): unknown[] {
+  try {
+    const raw = parseJsonLoose(text) as { tutors?: unknown } | unknown[];
+    if (Array.isArray(raw)) return raw;
+    if (raw && Array.isArray((raw as { tutors?: unknown }).tutors))
+      return (raw as { tutors: unknown[] }).tutors;
+  } catch {
+    /* segue para a recuperação item a item */
+  }
+  const start = text.indexOf('[');
+  if (start < 0) return [];
+  const out: unknown[] = [];
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  let objStart = -1;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0 && objStart >= 0) {
+        try {
+          out.push(JSON.parse(text.slice(objStart, i + 1)));
+        } catch {
+          /* objeto malformado: ignora */
+        }
+        objStart = -1;
+      }
+    } else if (ch === ']' && depth === 0) break;
+  }
+  return out;
+}
+
+const clip = (v: unknown, max: number) =>
+  typeof v === 'string'
+    ? v.trim().length > max
+      ? `${v
+          .trim()
+          .slice(0, max - 1)
+          .trimEnd()}…`
+      : v.trim()
+    : v;
+
+/**
+ * Ajusta um item da IA antes de validar: corta textos longos demais e troca valores de aparência fora do
+ * catálogo por valores válidos (a IA nunca consegue injetar cores ou camadas). Itens sem o essencial caem.
+ */
+export function coerceGenerated(raw: unknown): Generated | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const fallback = randomAvatar();
+  const av = (r.avatar && typeof r.avatar === 'object' ? r.avatar : {}) as Record<string, unknown>;
+  const avatar = Object.fromEntries(
+    (Object.keys(fallback) as Array<keyof AvatarConfig>).map((k) => {
+      const ok = avatarSchema.shape[k].safeParse(av[k]).success;
+      return [k, ok ? av[k] : fallback[k]];
+    }),
+  );
+  const lines = Array.isArray(r.ambientLines)
+    ? r.ambientLines.filter((l) => typeof l === 'string' && l.trim().length >= 3).slice(0, 8)
+    : [];
+  const candidate = {
+    index: typeof r.index === 'string' ? Number(r.index) : r.index,
+    name: clip(r.name, 40),
+    epithet: clip(r.epithet, 60),
+    bio: clip(r.bio, 400),
+    teachingStyle: clip(r.teachingStyle, 260),
+    temperament: clip(r.temperament, 100),
+    catchphrase: clip(r.catchphrase, 140),
+    greeting: clip(r.greeting, 260),
+    ambientLines: lines.map((l) => clip(l, 110)),
+    ...(typeof r.winLine === 'string' && r.winLine.trim().length >= 2
+      ? { winLine: clip(r.winLine, 140) }
+      : {}),
+    ...(typeof r.loseLine === 'string' && r.loseLine.trim().length >= 2
+      ? { loseLine: clip(r.loseLine, 140) }
+      : {}),
+    avatar,
+  };
+  const p = generatedTutorSchema.safeParse(candidate);
+  return p.success ? p.data : null;
+}
+
+/** Grava os Mestres de um lote (transação), pulando disciplinas que outra convocação já resolveu. */
+async function saveGenerated(
+  db: Db,
+  userId: string,
+  subjects: SubjectRow[],
+  items: Map<number, Generated>,
+  model: string,
+  used: Set<string>,
+): Promise<number> {
+  let created = 0;
+  const now = nowIso();
+  await db.transaction(async (tx) => {
+    for (const [index, g] of items) {
+      const s = subjects[index]!;
+      const taken = await tx
+        .select({ id: tutorAssignments.subjectId })
+        .from(tutorAssignments)
+        .where(eq(tutorAssignments.subjectId, s.id))
+        .limit(1);
+      if (taken[0]) continue;
+      const id = newId();
+      const persona: TutorPersona = {
+        bio: g.bio,
+        teachingStyle: g.teachingStyle,
+        temperament: g.temperament,
+        catchphrase: g.catchphrase,
+        greeting: g.greeting,
+        ambientLines: g.ambientLines,
+        ...(g.winLine ? { winLine: g.winLine } : {}),
+        ...(g.loseLine ? { loseLine: g.loseLine } : {}),
+      };
+      await tx.insert(tutors).values({
+        id,
+        ownerId: userId,
+        name: uniqueName(g.name, used),
+        epithet: g.epithet,
+        specialty: s.name,
+        personaJson: JSON.stringify(persona),
+        avatarJson: JSON.stringify(g.avatar),
+        model,
+        promptVersion: TUTOR_PROMPT_VERSION,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await tx
+        .insert(tutorAssignments)
+        .values({ subjectId: s.id, tutorId: id, ownerId: userId, reused: false });
+      created++;
+    }
+  });
+  return created;
 }
 
 export async function ownedTutor(db: Db, userId: string, tutorId: string) {
@@ -692,7 +862,7 @@ Regras:
       turns: [
         { role: 'user', text: `DADOS:\n${JSON.stringify({ disciplina: ctx.subject.name, topico: topic })}` },
       ],
-      maxOutputTokens: 1600,
+      maxOutputTokens: 8192,
       temperature: 0.8,
       json: true,
     },

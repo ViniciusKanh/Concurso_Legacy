@@ -173,7 +173,7 @@ describe('Salão dos Mestres', () => {
     expect(r.hall.tutors[0]!.teaches).toHaveLength(2);
   });
 
-  it('descarta aparência fora do catálogo e aceita o restante', async () => {
+  it('corrige aparência fora do catálogo e textos longos em vez de descartar o Mestre', async () => {
     await subject(posA, 'Direito Constitucional', ['Direitos fundamentais'], 0);
     await subject(posA, 'Informática', ['Redes'], 1);
     const r = await tutorsSvc.convokeTutors(
@@ -181,12 +181,54 @@ describe('Salão dos Mestres', () => {
       userId,
       posA,
       fakeConvoke([], (items) => [
-        { ...(items[0] as object), avatar: { ...AVATAR, primary: '#ff0000' } },
+        { ...(items[0] as object), avatar: { ...AVATAR, primary: '#ff0000' }, bio: 'x'.repeat(900) },
         items[1]!,
       ]),
     );
-    expect(r.created).toBe(1);
-    expect(r.hall.subjects.filter((s) => !s.tutorId)).toHaveLength(1);
+    expect(r.created).toBe(2);
+    expect(r.failed).toBe(0);
+    const t = r.hall.tutors.find((x) => x.name === 'Aldora')!;
+    expect(['rubi', 'safira', 'esmeralda', 'ametista', 'ouro', 'noite', 'pergaminho']).toContain(
+      t.avatar.primary,
+    );
+    expect(t.persona.bio.length).toBeLessThanOrEqual(400);
+  });
+
+  it('divide em lotes e aproveita resposta truncada', async () => {
+    const names = ['Contabilidade', 'Estatística', 'Economia', 'Arquivologia', 'Ética', 'Redação'];
+    for (const [i, n] of names.entries()) await subject(posA, n, ['Tópico'], i);
+    const calls: Array<{ system: string; user: string }> = [];
+    // Resposta cortada no meio do 2º item: o 1º é aproveitado; o restante do lote fica para depois.
+    const truncating = (async (url: unknown, init?: RequestInit) => {
+      const res = await fakeConvoke(calls)(url as string, init);
+      const body = (await res.json()) as {
+        candidates: Array<{ content: { parts: Array<{ text: string }> } }>;
+      };
+      const full = body.candidates[0]!.content.parts[0]!.text;
+      const cut = full.slice(0, full.indexOf('"index":1') + 20);
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: cut }] }, finishReason: 'MAX_TOKENS' }],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10, totalTokenCount: 20 },
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+    const r = await tutorsSvc.convokeTutors(db, userId, posA, truncating);
+    expect(calls).toHaveLength(2); // 6 disciplinas → lotes de 4 e 2
+    expect(r.created).toBe(2);
+    expect(r.failed).toBe(4);
+    // Reconvocar completa só o que faltou.
+    const again = await tutorsSvc.convokeTutors(db, userId, posA, fakeConvoke());
+    expect(again.created).toBe(4);
+    expect(again.hall.subjects.every((s) => s.tutorId)).toBe(true);
+  });
+
+  it('recupera itens de JSON truncado ou com texto ao redor', () => {
+    expect(tutorsSvc.salvageTutorItems('ok {"tutors":[{"index":0,"a":"x}"},{"index":1,"b":"[')).toEqual([
+      { index: 0, a: 'x}' },
+    ]);
+    expect(tutorsSvc.salvageTutorItems('```json\n{"tutors":[{"index":0}]}\n```')).toEqual([{ index: 0 }]);
   });
 
   it('personaliza nome e aparência e bloqueia Mestre de outra conta (404)', async () => {

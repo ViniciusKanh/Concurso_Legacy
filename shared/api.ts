@@ -234,6 +234,8 @@ export interface HallDto {
 export interface ConvokeResultDto {
   reused: number;
   created: number;
+  /** Disciplinas que a IA não conseguiu atender nesta convocação (convocar de novo completa). */
+  failed: number;
   hall: HallDto;
 }
 

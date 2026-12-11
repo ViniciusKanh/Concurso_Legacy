@@ -3,6 +3,12 @@ import type { ChangelogEntryDto } from '../api.js';
 
 export const CHANGELOG: ChangelogEntryDto[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-11',
+    kind: 'correcao',
+    text: 'Convocação dos Mestres não falha mais com modelos que raciocinam antes de responder',
+  },
+  {
     version: '0.10.0',
     date: '2026-12-11',
     kind: 'novo',

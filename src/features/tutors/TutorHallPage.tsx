@@ -58,10 +58,13 @@ export function TutorHallPage() {
         r.created ? `${r.created} novo${r.created > 1 ? 's' : ''}` : null,
         r.reused ? `${r.reused} reaproveitado${r.reused > 1 ? 's' : ''} (sem IA)` : null,
       ].filter(Boolean);
-      toast.push(
-        'success',
-        parts.length ? `Mestres convocados: ${parts.join(' e ')}.` : 'Nenhum Mestre novo.',
-      );
+      if (parts.length) toast.push('success', `Mestres convocados: ${parts.join(' e ')}.`);
+      if (r.failed)
+        toast.push(
+          'error',
+          `${r.failed} disciplina(s) ficaram sem Mestre desta vez. Clique em Convocar de novo para completar.`,
+        );
+      if (!parts.length && !r.failed) toast.push('success', 'Nenhum Mestre novo.');
     },
     onError: (e) => toast.push('error', errorMessage(e)),
   });
