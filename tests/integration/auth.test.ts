@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { freshDatabase, signupUser, strongPassword, TestClient, ORIGIN } from './helpers.js';
 import { authTokens, sessions, users } from '../../server/db/schema.js';
@@ -119,16 +119,24 @@ describe('login e logout', () => {
   });
 
   it('limita tentativas de login por e-mail', async () => {
-    await signupUser(new TestClient(), 'eva@exemplo.com');
-    let last = 0;
-    for (let i = 0; i < 11; i++) {
-      const r = await new TestClient(`10.1.0.${i}`).call('POST', '/api/auth/login', {
-        email: 'eva@exemplo.com',
-        password: 'errada1234',
-      });
-      last = r.status;
+    // A janela do limite é fixa (15 min, alinhada ao relógio). Fixa o relógio no meio de uma janela para o
+    // teste não ficar instável quando a execução cruza a virada (ex.: 19:14:59 → 19:15:00 no CI).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T12:07:30Z'));
+    try {
+      await signupUser(new TestClient(), 'eva@exemplo.com');
+      let last = 0;
+      for (let i = 0; i < 11; i++) {
+        const r = await new TestClient(`10.1.0.${i}`).call('POST', '/api/auth/login', {
+          email: 'eva@exemplo.com',
+          password: 'errada1234',
+        });
+        last = r.status;
+      }
+      expect(last).toBe(429);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(last).toBe(429);
   });
 });
 
